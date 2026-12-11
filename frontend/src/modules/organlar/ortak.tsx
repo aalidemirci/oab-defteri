@@ -2,6 +2,7 @@
 // bağlanabilir kararların okuması, pencere formunun hata bandı ve işlerin ortak gönderim kalıbı.
 
 import { useCallback, useEffect, useState } from "react";
+import type { ReactNode } from "react";
 
 import Autocomplete from "../../ui/Autocomplete";
 import ErrorBand from "../../ui/ErrorBand";
@@ -38,11 +39,14 @@ export function KisiSecimi({
   secili,
   onSecim,
   hata,
+  bosIpucu,
 }: {
   kisiler: readonly BirlikKisisi[];
   secili: BirlikKisisi | null;
   onSecim: (kisi: BirlikKisisi | null) => void;
   hata?: string;
+  /** Eşleşen kişi yokken iletinin altındaki ipucu (Genel Kurul'un divan ve aday pencereleri). */
+  bosIpucu?: ReactNode;
 }) {
   // Arama işlevi kararlı olmalı: `Autocomplete` onu etkinin bağımlılığında tutar.
   const ara = useCallback(
@@ -66,6 +70,7 @@ export function KisiSecimi({
       getSublabel={(k) => BIRLIK_KISI_TURU_TR[k.kind]}
       getKey={(k) => k.id}
       emptyText={KISI_BULUNAMADI}
+      emptyHint={bosIpucu}
       error={hata}
     />
   );

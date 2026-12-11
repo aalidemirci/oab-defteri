@@ -1096,7 +1096,8 @@ def test_dusmus_devralinan_uyede_beyan_duzeltilince_sinir_uyarisi_kapanir() -> N
     uye = gecis.devralinan_ekle(person=kisi, organ="YK")
     gecis.sayac_beyani([gecis.SayacBeyani(kisi=kisi, yk=5)], gerekce=GEREKCE)
     (satir,) = _uyelik_satirlari(uye, YK_SAYAC)
-    uyelik_gecisleri.uyeligi_dusur(uye, drop_kind="ISTIFA", end_date=date(2026, 11, 2))
+    # Düşme günü seçilme gününden önce olamaz; sabit gün dönemin açılışına göre eskiyebilir.
+    uyelik_gecisleri.uyeligi_dusur(uye, drop_kind="ISTIFA", end_date=uye.start_date)
     gecis.sayac_beyani(
         [gecis.SayacBeyani(kisi=kisi, yk=4)], duzeltme_gerekcesi="Uydurma: defter yeniden sayıldı."
     )
@@ -1105,6 +1106,6 @@ def test_dusmus_devralinan_uyede_beyan_duzeltilince_sinir_uyarisi_kapanir() -> N
     # Beyandan önce düşmüş devralınan üyede sınır üstü beyan satır açmaz (gerekçe de istemez).
     oteki = o.kisi()
     dusmus = gecis.devralinan_ekle(person=oteki, organ="YK")
-    uyelik_gecisleri.uyeligi_dusur(dusmus, drop_kind="ISTIFA", end_date=date(2026, 11, 2))
+    uyelik_gecisleri.uyeligi_dusur(dusmus, drop_kind="ISTIFA", end_date=dusmus.start_date)
     gecis.sayac_beyani([gecis.SayacBeyani(kisi=oteki, yk=5)])
     assert _uyelik_satirlari(dusmus, YK_SAYAC) == []

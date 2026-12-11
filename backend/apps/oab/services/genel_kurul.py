@@ -849,6 +849,19 @@ def planlama_bilgileri() -> tuple[str, ...]:
     return tuple(bilgiler)
 
 
+def ilk_donem_durumu() -> str | None:
+    """Okulda hiç birlik dönemi yokken (iptal edilmemiş dönem yok) planlamanın yolu; ekran boş listede
+    doğru yolu göstersin diye (`planla`'nın aynı dallanması). `YENI_OKUL`: okul kartında açılış
+    tarihi var, ilk genel kurul açılıştan iki ay içinde (md. 9/1); `ACILIS_TARIHI_YOK`: ne dönem ne
+    açılış tarihi var, planlama `YENI_OKUL_ACILIS_TARIHI_YOK` ile reddedilir; dönem varsa `None`."""
+    if OabTerm.objects.exclude(status=TermStatus.IPTAL).exists():
+        return None
+    okul = SchoolConfig.objects.filter(pk=SchoolConfig.SINGLETON_PK).first()
+    if okul is None or okul.opened_on is None:
+        return "ACILIS_TARIHI_YOK"
+    return "YENI_OKUL"
+
+
 def _donem_adi(yil_adi: str, gun: date) -> str:
     """Hazırlık döneminin adı; aynı adlı (iptal edilmemiş) dönem varsa genel kurulun günüyle ayrılır."""
     ad = f"{yil_adi} birlik dönemi"

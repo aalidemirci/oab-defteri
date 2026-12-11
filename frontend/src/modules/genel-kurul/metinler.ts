@@ -28,6 +28,22 @@ export const GENEL_KURUL_YOK = "Genel kurul kaydı yok";
 export const GENEL_KURUL_YOK_ACIKLAMASI =
   "Olağan genel kurul her yıl en geç Ekim ayının sonuna kadar toplanır (md. 9/1). Genel kurulu " +
   "planlayarak başlayın.";
+/** Yeni açılan okulun ilk genel kurulu (okul kartında açılış tarihi var, birlik dönemi yok; md. 9/1). */
+export const GENEL_KURUL_YOK_ACIKLAMASI_YENI_OKUL =
+  "Yeni açılan okulda ilk genel kurul, okulun açılış tarihinden başlayarak en geç iki ay içinde " +
+  "toplanır (md. 9/1). Genel kurulu planlayarak başlayın.";
+/** Ne birlik dönemi ne okulun açılış tarihi var: planlama sunucuda reddedilir, önce yol gösterilir. */
+export const BIRLIK_DONEMI_YOK =
+  "Birlik dönemi yok; genel kurul henüz planlanamaz. Okul daha önce birlik dönemi açtıysa Birlik " +
+  "Dönemi → Geçiş Kurulumu'nda ilk dönemi açın; yeni açılan okulsa Ayarlar → Okul Bilgileri'nde " +
+  "okulun açılış tarihini girin (md. 9/1).";
+/** Aynı durum, geçiş kurulumunu ve okul kartını yazamayan planlayıcıda (yol öğütlenmez). */
+export const BIRLIK_DONEMI_YOK_BASVURUN =
+  "Birlik dönemi yok; genel kurul henüz planlanamaz. İlk dönemin geçiş kurulumunda açılması ya da " +
+  "yeni açılan okulda açılış tarihinin Okul Bilgileri'ne girilmesi için program yöneticisine " +
+  "başvurun (md. 9/1).";
+export const GECIS_KURULUMU_AC = "Birlik Dönemi → Geçiş Kurulumu'nu aç";
+export const OKUL_BILGILERI_AC = "Ayarlar → Okul Bilgileri'ni aç";
 export const GENEL_KURULLAR_OKUNAMADI = "Genel kurullar okunamadı.";
 export const GENEL_KURUL_OKUNAMADI = "Genel kurulun kaydı okunamadı.";
 export const SUTUN_TUR = "Tür";
@@ -207,6 +223,12 @@ export const IKINCI_ILAN_ACIKLAMASI =
   "Birinci toplantıda yeter sayı sağlanamadı. İkinci toplantı en geç otuz gün içinde yapılır; " +
   "ikinci toplantıda çoğunluk aranmaz (md. 9/2).";
 export const IKINCI_TOPLANTI_GEREKLI = "İkinci toplantının günü ve saatini girin.";
+/** Gün-saat alanında yarım giriş (ör. saat eksik): tarayıcı değeri boş döndürür (K5). */
+export const GUN_SAAT_EKSIK = "Gün ve saati tam girin.";
+/** Toplantı adımı: yeter sayı sağlanamadı ama ikinci toplantının günü ilan edilmedi. */
+export const IKINCI_ILAN_ONCE =
+  "İkinci toplantının günü ve saati ilan edilmedi. Önce ikinci toplantıyı ilan edin; toplantının " +
+  "sayıları sonra girilir.";
 export const KANIT_EKLERI = "Kanıt dosyaları";
 export const KANIT_EKI_YARDIMI =
   "İlan panosunun fotoğrafı, internet sayfasının görüntüsü ya da teslim kaydı (PDF, JPEG, PNG). " +
@@ -274,6 +296,11 @@ export const DIVAN_ACIKLAMASI =
 export const ALAN_DIVAN_BASKANI = "Divan başkanı";
 export const ALAN_KATIP = "Kâtip";
 export const KISI_SECIN = "Kişiyi seçin.";
+/** Divan ve aday pencerelerinde aranan kişi yoksa (K3): kişinin nereden ekleneceği. */
+export const KISI_YOKSA_EKLEYIN =
+  "Kişi listede yoksa önce Kişiler → Birlik Kişileri'nde veli listesinden, personelden ya da elle " +
+  "ekleyin.";
+export const BIRLIK_KISILERI_AC = "Kişiler → Birlik Kişileri'ni aç";
 export const DIVAN_KAYDEDILDI = "Divan kaydedildi.";
 export const DIVAN_KAYDEDILEMEDI = "Divan kaydedilemedi.";
 export const DUGME_DIVAN_IPTAL = "Divanı düzelt";
@@ -591,6 +618,13 @@ export function isaretOnerisi(sayi: number): string {
 /** "42 oy" */
 export function oySayisi(oy: number): string {
   return `${oy} oy`;
+}
+
+/** Gündem maddesinin ekrandaki sonucu: tahmini bütçe oylansa da "Görüşüldü"dür (U22; E10 ve E13'ün
+ * `_sonuc_metni`'yle aynı, sunucu `genel_kurul_evraki.py`); oy sayıları ayrıca gösterilir. */
+export function gundemSonucuMetni(kind: GundemTuru, result: GundemSonucu | ""): string | null {
+  if (!result) return null;
+  return kind === "TAHMINI_BUTCE" ? SONUC_TR.GORUSULDU : SONUC_TR[result];
 }
 
 /** "Kabul 40 · Ret 3 · Salonda 50" */

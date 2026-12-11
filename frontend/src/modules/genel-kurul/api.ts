@@ -93,6 +93,12 @@ export interface GenelKurulListesi {
   /** Açık dönemin kural sürümü genel kurul kurallarını taşımıyor (U1): planlamadan önce güncellenir. */
   kural_surumu_guncellenmeli: boolean;
   planlama_bilgileri: string[];
+  /**
+   * Okulda hiç birlik dönemi yokken planlamanın yolu (sunucu `genel_kurul.ilk_donem_durumu`):
+   * `YENI_OKUL` — okul kartında açılış tarihi var, ilk genel kurul açılıştan iki ay içinde (md. 9/1);
+   * `ACILIS_TARIHI_YOK` — dönem de açılış tarihi de yok, planlama reddedilir; dönem varsa `null`.
+   */
+  ilk_donem_durumu: "YENI_OKUL" | "ACILIS_TARIHI_YOK" | null;
 }
 
 /** Kullanıcı eki (kişisiz üst bilgi; özgün ad yalnız ekin satırında görünür). */

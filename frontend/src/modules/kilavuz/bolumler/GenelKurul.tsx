@@ -36,6 +36,10 @@ import {
   ADIM_TUTANAK,
   ADLI_CIKTI_ACIKLAMASI,
   ADLI_CIKTI_BASLIGI,
+  BIRLIK_DONEMI_YOK,
+  BIRLIK_DONEMI_YOK_BASVURUN,
+  GUN_SAAT_EKSIK,
+  SONUC_TR,
   ALAN_BIRINCI_TOPLANTI,
   ALAN_ELDEN_YAZILI,
   ALAN_GENEL_KURUL_TURU,
@@ -197,10 +201,11 @@ export default function GenelKurul(bolum: BolumProps) {
         <strong>{LISTE_BASLIGI}</strong> listesinde en yeni genel kurul üsttedir; satıra basınca
         genel kurulun ayrıntısı açılır. Ayrıntının üstündeki adımlar şunlardır:{" "}
         {GENEL_KURUL_ADIMLARI.join(" → ")}. Program genel kurulun durumuna göre sıradaki adımı açar;
-        tamamlanmış bir adıma basınca o adımın kayıtları görünür. Durumlar: {DURUMLAR}. İptal
-        edilmiş genel kurulun kayıtları salt okunurdur. Tutanak tamamlandıktan sonra ayrıntıda şu
-        yazar: “{TUTANAK_TAMAM_NOTU}” Belgeler yeni sürümle yeniden oluşturulabilir; yeni birlik
-        döneminin açılışı ve {ADIM_SONRASI} adımının işleri tutanaktan sonra yapılır.
+        tamamlanmış bir adıma basınca o adımın kayıtları görünür, süren adıma basınca da süren adıma
+        dönülür. Durumlar: {DURUMLAR}. İptal edilmiş genel kurulun kayıtları salt okunurdur. Tutanak
+        tamamlandıktan sonra ayrıntıda şu yazar: “{TUTANAK_TAMAM_NOTU}” Belgeler yeni sürümle
+        yeniden oluşturulabilir; yeni birlik döneminin açılışı ve {ADIM_SONRASI} adımının işleri
+        tutanaktan sonra yapılır.
       </p>
       {!yaz && (
         <p>
@@ -260,6 +265,21 @@ export default function GenelKurul(bolum: BolumProps) {
               </>
             ) : (
               <>“{KURAL_SURUMU_GUNCELLENMELI_BASVURUN}”</>
+            )}
+          </p>
+          <p>
+            Okulda hiç birlik dönemi yoksa genel kurul ancak yeni açılan okulda, Okul Bilgileri'nde
+            okulun açılış tarihi girilmişken planlanır; boş listenin öğüdü o zaman Ekim ayının
+            sonunu değil açılıştan iki ayı söyler (md. 9/1). Açılış tarihi de yoksa planlama düğmesi
+            görünmez ve şu bant çıkar:{" "}
+            {yetki.acik("birlik_donemi_yazma") || yetki.acik("okul_karti_yazma") ? (
+              <>
+                “{BIRLIK_DONEMI_YOK}” Bandın bağlantıları Geçiş Kurulumu&apos;na ve Okul
+                Bilgileri&apos;ne götürür (
+                <Ekran to="/kilavuz#gecis-kurulumu">Geçiş Kurulumu</Ekran>).
+              </>
+            ) : (
+              <>“{BIRLIK_DONEMI_YOK_BASVURUN}”</>
             )}
           </p>
         </>
@@ -346,7 +366,9 @@ export default function GenelKurul(bolum: BolumProps) {
           <>
             {" "}
             İkinci toplantının günü ilk ilanda yoksa “{DUGME_IKINCI_ILAN}” düğmesiyle ilan edilir;
-            toplantıdan sonra sayılar “{DUGME_IKINCI_TOPLANTI}” düğmesiyle girilir.
+            düğme {ADIM_ILAN} adımında ve bu durumda {ADIM_TOPLANTI} adımında da vardır. Toplantıdan
+            sonra sayılar “{DUGME_IKINCI_TOPLANTI}” düğmesiyle girilir. Gün-saat alanında gün ya da
+            saat yarım kalırsa kayıt “{GUN_SAAT_EKSIK}” uyarısıyla durur.
           </>
         )}
       </p>
@@ -374,13 +396,16 @@ export default function GenelKurul(bolum: BolumProps) {
             <>
               {" "}
               Kayıt “{DUGME_DIVAN}” düğmesiyle yapılır, yanlış kayıt “{DUGME_DIVAN_IPTAL}”
-              düğmesiyle düzeltilir. {DIVAN_IPTAL_METNI}
+              düğmesiyle düzeltilir. {DIVAN_IPTAL_METNI} Divan ve aday pencereleri kişiyi birlik
+              kişilerinden seçer; kişi yoksa önce{" "}
+              <Ekran to="/kisiler?tab=birlik">Kişiler → Birlik Kişileri</Ekran>&apos;nde eklenir.
             </>
           )}
         </li>
         <li>
           <strong>Gündem sonuçları:</strong> {SONUC_ACIKLAMASI} {GUNDEM_EKLE_ACIKLAMASI}{" "}
-          {GUNDEMDEN_CIKAR_ACIKLAMASI}
+          {GUNDEMDEN_CIKAR_ACIKLAMASI} Tahmini bütçe oylansa da ekranda ve tutanakta “
+          {SONUC_TR.GORUSULDU}” yazar; oy sayıları yanında kalır.
           {yaz && (
             <>
               {" "}

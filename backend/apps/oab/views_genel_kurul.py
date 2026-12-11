@@ -449,6 +449,7 @@ class AssemblyListView(APIView):
                 "acik_donem": None if acik is None else acik.pk,
                 "kural_surumu_guncellenmeli": guncellenmeli,
                 "planlama_bilgileri": list(genel_kurul.planlama_bilgileri()),
+                "ilk_donem_durumu": genel_kurul.ilk_donem_durumu(),
             }
         )
 

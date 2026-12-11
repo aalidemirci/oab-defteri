@@ -4,7 +4,8 @@
 // sonucu oylardan hesaplanır (S2, S6 (iii)); pencere yalnız sayıları ve seçimleri alır. Kayıt silinmez:
 // yanlış divan ve yanlış seçim gerekçeyle iptal edilip yeniden girilir (altın kural 4).
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { Link } from "react-router-dom";
 
 import Button from "../../ui/Button";
 import Select from "../../ui/Select";
@@ -30,6 +31,7 @@ import {
   ADAY_KAYDEDILDI,
   ADAY_KAYDEDILEMEDI,
   ADAY_PENCERESI_BASLIGI,
+  BIRLIK_KISILERI_AC,
   ALAN_ACIK_OY,
   ALAN_BIRINCI_TOPLANTI,
   ALAN_BUTCEYI_SUNAN,
@@ -168,9 +170,10 @@ import {
   TUTANAK_BILGILERI_KAYDEDILDI,
   TUTANAK_BILGILERI_KAYDEDILEMEDI,
   YENI_DEGER_GEREKLI,
+  KISI_YOKSA_EKLEYIN,
 } from "./metinler";
 import OnayKutusu from "./OnayKutusu";
-import { SayiAlani, YazmaPenceresi, alanAni, sayiOku, yerelAn } from "./ortak";
+import { SayiAlani, YazmaPenceresi, alanAni, gunSaatHatasi, sayiOku, yerelAn } from "./ortak";
 
 /** Pencerelerin ortak özellikleri: başarılı yazmanın sonucu (yoksa ayrıntı yeniden okunur). */
 export interface PencereOzellikleri {
@@ -194,6 +197,25 @@ function sayilariDenetle(alanlar: Record<string, string>, hatalar: Hatalar): voi
   for (const [ad, deger] of Object.entries(alanlar)) {
     if (sayiOku(deger) === "gecersiz") hatalar[ad] = SAYI_GECERSIZ;
   }
+}
+
+/** Tanımlı hatalardan alan → ileti sözlüğü (boş alan yazılmaz). */
+function hataSozlugu(alanlar: Record<string, string | undefined>): Hatalar {
+  const h: Hatalar = {};
+  for (const [ad, ileti] of Object.entries(alanlar)) if (ileti) h[ad] = ileti;
+  return h;
+}
+
+/** Divan ve aday pencerelerinde eşleşen birlik kişisi yokken: kişinin nereden ekleneceği (K3). */
+function KisiEkleIpucu() {
+  return (
+    <span>
+      {KISI_YOKSA_EKLEYIN}{" "}
+      <Link to="/kisiler?tab=birlik" className="text-primary underline underline-offset-2">
+        {BIRLIK_KISILERI_AC}
+      </Link>
+    </span>
+  );
 }
 
 function sayi(deger: string): number | null {
@@ -255,6 +277,7 @@ export function PlanlaPenceresi({ onKapat, onKaydedildi }: PencereOzellikleri) {
   const snackbar = useSnackbar();
   const [tur, setTur] = useState<"OLAGAN" | "OLAGANUSTU">("OLAGAN");
   const [an, setAn] = useState("");
+  const anAlani = useRef<HTMLInputElement>(null);
   const [yer, setYer] = useState("");
   const [hatalar, kur] = useHatalar();
   return (
@@ -264,7 +287,9 @@ export function PlanlaPenceresi({ onKapat, onKaydedildi }: PencereOzellikleri) {
       yedekHata={PLANLANAMADI}
       baglam="genel_kurul.planla"
       onKapat={onKapat}
-      dogrula={() => kur(an ? {} : { an: BIRINCI_TOPLANTI_GEREKLI })}
+      dogrula={() =>
+        kur(hataSozlugu({ an: gunSaatHatasi(anAlani.current, an, BIRINCI_TOPLANTI_GEREKLI) }))
+      }
       onGonder={async (ek) => {
         const sonuc = await genelKurulApi.planla({
           kind: tur,
@@ -288,6 +313,7 @@ export function PlanlaPenceresi({ onKapat, onKaydedildi }: PencereOzellikleri) {
         ]}
       />
       <TextField
+        ref={anAlani}
         label={ALAN_BIRINCI_TOPLANTI}
         type="datetime-local"
         required
@@ -312,6 +338,7 @@ export function ToplantiBilgisiPenceresi({
 }: PencereOzellikleri & { kurul: GenelKurul }) {
   const snackbar = useSnackbar();
   const [an, setAn] = useState(alanAni(kurul.first_meeting_at));
+  const anAlani = useRef<HTMLInputElement>(null);
   const [yer, setYer] = useState(kurul.venue);
   const [hatalar, kur] = useHatalar();
   return (
@@ -321,7 +348,9 @@ export function ToplantiBilgisiPenceresi({
       yedekHata={TOPLANTI_BILGISI_KAYDEDILEMEDI}
       baglam={`genel_kurul.toplanti_bilgisi.${kurul.id}`}
       onKapat={onKapat}
-      dogrula={() => kur(an ? {} : { an: BIRINCI_TOPLANTI_GEREKLI })}
+      dogrula={() =>
+        kur(hataSozlugu({ an: gunSaatHatasi(anAlani.current, an, BIRINCI_TOPLANTI_GEREKLI) }))
+      }
       onGonder={async (ek) => {
         const sonuc = await genelKurulApi.toplantiBilgisi(kurul.id, {
           first_meeting_at: yerelAn(an),
@@ -334,6 +363,7 @@ export function ToplantiBilgisiPenceresi({
     >
       <p className="text-body-medium text-on-surface-variant">{TOPLANTI_BILGISI_ACIKLAMASI}</p>
       <TextField
+        ref={anAlani}
         label={ALAN_BIRINCI_TOPLANTI}
         type="datetime-local"
         required
@@ -460,6 +490,7 @@ export function IlanPenceresi({
     published_web_on: ilan?.published_web_on ?? null,
   });
   const [ikinci, setIkinci] = useState(alanAni(kurul.second_meeting_at));
+  const ikinciAlani = useRef<HTMLInputElement>(null);
   const [hatalar, kur] = useHatalar();
   const baslik =
     mod === "ilan"
@@ -474,7 +505,20 @@ export function IlanPenceresi({
       yedekHata={mod === "kanit" ? KANIT_KAYDEDILEMEDI : ILAN_KAYDEDILEMEDI}
       baglam={`genel_kurul.${mod}.${kurul.id}`}
       onKapat={onKapat}
-      dogrula={() => kur(mod === "ikinci" && !ikinci ? { ikinci: IKINCI_TOPLANTI_GEREKLI } : {})}
+      dogrula={() =>
+        kur(
+          mod === "kanit"
+            ? {}
+            : hataSozlugu({
+                // İlk ilanda alan isteğe bağlıdır ama yarım giriş yine hatadır (K5).
+                ikinci: gunSaatHatasi(
+                  ikinciAlani.current,
+                  ikinci,
+                  mod === "ikinci" ? IKINCI_TOPLANTI_GEREKLI : undefined,
+                ),
+              }),
+        )
+      }
       onGonder={async (ek) => {
         let sonuc: GecisSonucu;
         if (mod === "ilan") {
@@ -504,6 +548,7 @@ export function IlanPenceresi({
       <KanalAlanlari kanallar={kanallar} setKanallar={setKanallar} />
       {mod !== "kanit" && (
         <TextField
+          ref={ikinciAlani}
           label={ALAN_IKINCI_TOPLANTI}
           type="datetime-local"
           required={mod === "ikinci"}
@@ -750,11 +795,23 @@ export function DivanPenceresi({
       <p className="text-body-medium text-on-surface-variant">{DIVAN_ACIKLAMASI}</p>
       <div className="space-y-1">
         <p className="text-label-large text-on-surface">{ALAN_DIVAN_BASKANI}</p>
-        <KisiSecimi kisiler={kisiler} secili={baskan} onSecim={setBaskan} hata={hatalar.baskan} />
+        <KisiSecimi
+          kisiler={kisiler}
+          secili={baskan}
+          onSecim={setBaskan}
+          hata={hatalar.baskan}
+          bosIpucu={<KisiEkleIpucu />}
+        />
       </div>
       <div className="space-y-1">
         <p className="text-label-large text-on-surface">{ALAN_KATIP}</p>
-        <KisiSecimi kisiler={kisiler} secili={katip} onSecim={setKatip} hata={hatalar.katip} />
+        <KisiSecimi
+          kisiler={kisiler}
+          secili={katip}
+          onSecim={setKatip}
+          hata={hatalar.katip}
+          bosIpucu={<KisiEkleIpucu />}
+        />
       </div>
     </YazmaPenceresi>
   );
@@ -1096,7 +1153,13 @@ export function AdayPenceresi({
       ikon="person_add"
     >
       <p className="text-body-medium text-on-surface-variant">{ADAY_ACIKLAMASI}</p>
-      <KisiSecimi kisiler={kisiler} secili={kisi} onSecim={setKisi} hata={hatalar.kisi} />
+      <KisiSecimi
+        kisiler={kisiler}
+        secili={kisi}
+        onSecim={setKisi}
+        hata={hatalar.kisi}
+        bosIpucu={<KisiEkleIpucu />}
+      />
       <div className="grid gap-3 sm:grid-cols-2">
         <Select
           label={ALAN_KURUL}
