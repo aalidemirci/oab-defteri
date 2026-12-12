@@ -615,7 +615,7 @@ def test_dipnot_yedi_gercek_serviste_mudur_yazmaz_yazisi_programca_islenir() -> 
         yazi = DocumentRecord.objects.get(pk=sonuc.kurul.call_document_id)
         with pytest.raises(RolYetkisiz):
             gelen_giden_evrak.evrak_kaydina_ek_ekle(yazi, b"%PDF-1.7 uydurma", dosya_adi="yazi.pdf")
-    assert (yazi.direction, yazi.record_no) == (DocumentDirection.GIDEN, 1 + len(gecenler))
+    assert (yazi.direction, yazi.record_no) == (DocumentDirection.GELEN, 1 + len(gecenler))
     izi = AuditTrail.objects.get(model="oab.DocumentRecord", object_id=str(yazi.pk))
     assert (izi.action, str(izi.account_id), izi.role) == ("OLUSTUR", str(mudur.id), "mudur")
     # Program yöneticisi kayda taranmış nüshayı ekler (M10).

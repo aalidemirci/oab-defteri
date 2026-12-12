@@ -558,8 +558,8 @@ def test_cagrisiz_ve_toplantisiz_belge_uretilmez() -> None:
 
 def test_e64_birinci_toplantinin_dagilimi_ikinci_toplantidan_sonra_bos_basilir() -> None:
     """İkinci toplantının sayıları birinci toplantının türe göre dağılımının ve gözlemci sayısının
-    üzerine yazılır (`genel_kurul.ikinci_toplanti`; plan F2 4. adım notu). En dar seçim (yeni model
-    alanı açılmadı): birinci toplantının E64'ü ikinci toplantıdan önce üretildiyse dağılımı taşır ve
+    üzerine yazılır (`genel_kurul.ikinci_toplanti`; plan F2 4. adım notu). Yeni model alanı açılmadı
+    (kullanıcı kararı 12.12.2026, AS-4): birinci toplantının E64'ü ikinci toplantıdan önce üretildiyse dağılımı taşır ve
     ikinci toplantının E64'ünden sonra da geçerli kalır (U34); ikinci toplantıdan sonra üretilirse
     katılan sayısı birinci toplantınınkidir (`first_attendee_count`), dağılım ve gözlemci "………" ve
     basım uyarısıdır. Önceki sürüm silinmez (yerini alır, içeriği kalır)."""
@@ -606,6 +606,7 @@ _ILAN_SURESI_KALIBI = re.compile(
     re.escape(gke.UYARI_ILAN_SURESI)
     .replace(re.escape("{kalan}"), "-?[0-9]+")
     .replace(re.escape("{en_az}"), "[0-9]+")
+    .replace(re.escape("{fikra}"), "9/[36]")
 )
 
 
@@ -625,10 +626,36 @@ def test_e05_ilan_suresinden_az_gun_kala_basim_uyarisi(monkeypatch: pytest.Monke
         with o.rol_olarak(AccountRole.SEKRETER):
             sonuc = gke.uret("E05", kurul, toplanti=_BIRINCI)
         bulunan = [u for u in sonuc.uyarilar if _ILAN_SURESI_KALIBI.fullmatch(u)]
-        beklenen = [gke.UYARI_ILAN_SURESI.format(kalan=kalan, en_az=en_az)] if uyari else []
+        beklenen = (
+            [gke.UYARI_ILAN_SURESI.format(kalan=kalan, en_az=en_az, fikra="9/3")] if uyari else []
+        )
         assert bulunan == beklenen, kalan
         akis = " ".join(evrak.metin_akisi(evrak_servisi.yeniden_ciz(sonuc.kayit)))
         assert not _ILAN_SURESI_KALIBI.search(akis)
+
+
+def test_as6_olaganustunun_ilan_atfi_md_9_6() -> None:
+    """Kullanıcı kararı AS-6 (12.12.2026): olağanüstü genel kurulun ilanının (yer, zaman, gündem; en az
+    on beş gün önce; üç kanal) dayanağı md. 9/6'nın kendi cümlesidir. Olağanüstü E05'in davet giriş
+    cümlesi, ilan cümlesi ve duyuru kanıtı bölümü "md. 9/6", olağan E05'inki "md. 9/3" basar. Süre
+    kuralının sonucu da olağanüstüde md. 9/6 atfıyla döner (kural paketinin `ek_madde`'si; paket
+    değişmez)."""
+    from apps.oab.kurallar.erisim import denetle as paket_denetle
+
+    kurul = ortak.ilanli(ortak.kurulum(gke.KOL_MUDUR_9_6))
+    with o.rol_olarak(AccountRole.MUDUR):
+        sonuc = gke.uret("E05", kurul, toplanti=_BIRINCI)
+    akis = " ".join(evrak.metin_akisi(evrak_servisi.yeniden_ciz(sonuc.kayit)))
+    gun = kural("genel_kurul.ilan_en_az_gun")
+    assert gke.ILAN_CUMLESI.format(gun=gun, fikra="9/6") in akis
+    assert gke.DAVET_GIRISI.format(tur="olağanüstü", fikra="9/6") in akis
+    assert gke.KANIT_BOLUMU.format(fikra="9/6") in akis
+    assert "(md. 9/3)" not in akis and "md. 9/1, 9/3" not in akis
+    assert gk.ilan_fikrasi("OLAGANUSTU") == "9/6" and gk.ilan_fikrasi("OLAGAN") == "9/3"
+    olaganustu = paket_denetle("genel_kurul.ilan_en_az_gun", 13, ek_fikra="6")
+    olagan = paket_denetle("genel_kurul.ilan_en_az_gun", 13)
+    assert (olaganustu["atif"], olagan["atif"]) == ("md. 9/6", "md. 9/3")
+    assert olaganustu["mesaj"] == olagan["mesaj"]
 
 
 def test_e05_ikinci_toplanti_ilaninin_kaniti_ayri_ilandan() -> None:
@@ -649,7 +676,7 @@ def test_e05_ikinci_toplanti_ilaninin_kaniti_ayri_ilandan() -> None:
         sonuc = gke.uret("E05", kurul, toplanti=_IKINCI)
     belge = evrak_servisi.yeniden_ciz(sonuc.kayit)
     akis = " ".join(evrak.metin_akisi(belge))
-    assert gke.IKINCI_DAVET_GIRISI.format(tur="olağan") in akis
+    assert gke.IKINCI_DAVET_GIRISI.format(tur="olağan", fikra="9/3") in akis
     assert "07.11.2026 10:00" in akis and "22.10.2026" in akis and "05.10.2026" not in akis
     assert gke.SATIR_BIRINCI not in akis
     assert gke.IKINCI_TOPLANTI_CUMLESI.split("{")[0] not in akis
@@ -1051,9 +1078,9 @@ def _genel_kurul_evraki_i_metinleri() -> list[str]:
         g.CAGIRAN_YK_OLAGANUSTU,
         *g.CAGIRAN_METINLERI.values(),
         *dict.fromkeys(g.KURUM_ADLARI.values()),
-        g.DAVET_GIRISI.format(tur="<tür>"),
-        g.IKINCI_DAVET_GIRISI.format(tur="<tür>"),
-        g.ILAN_CUMLESI.format(gun="N"),
+        g.DAVET_GIRISI.format(tur="<tür>", fikra="9/3"),
+        g.IKINCI_DAVET_GIRISI.format(tur="<tür>", fikra="9/3"),
+        g.ILAN_CUMLESI.format(gun="N", fikra="9/3"),
         g.IKINCI_TOPLANTI_CUMLESI.format(gun="N"),
         g.GUNDEME_BAGLILIK,
         g.SATIR_TUR,
@@ -1073,7 +1100,7 @@ def _genel_kurul_evraki_i_metinleri() -> list[str]:
         g.YETER_SAYI_DEGERI.format(sayi="N", taban="N", carpan="N"),
         g.GUNDEM_BOLUMU,
         *g.GUNDEM_BASLIKLARI,
-        g.KANIT_BOLUMU,
+        g.KANIT_BOLUMU.format(fikra="9/3"),
         *g.KANIT_BASLIKLARI,
         g.KANAL_ELDEN,
         g.KANAL_PANO,
@@ -1086,7 +1113,7 @@ def _genel_kurul_evraki_i_metinleri() -> list[str]:
         *g.ADET_BASLIKLARI,
         g.TOPLAM,
         g.E07_CIZELGE_ALT,
-        g.E07_CIZELGE_GIRISI,
+        g.E07_CIZELGE_GIRISI.format(fikra="9/3"),
         g.SINIF_BOLUMU.format(sinif="<sınıf>"),
         *g.CIZELGE_BASLIKLARI,
         g.E08_GIRIS,
@@ -1144,7 +1171,7 @@ def _genel_kurul_evraki_i_metinleri() -> list[str]:
         g.UYARI_ILAN_YOK,
         g.UYARI_KANIT_EKSIK,
         g.UYARI_IKINCI_ILAN_YOK,
-        g.UYARI_ILAN_SURESI.format(kalan="N", en_az="N"),
+        g.UYARI_ILAN_SURESI.format(kalan="N", en_az="N", fikra="9/3"),
         g.UYARI_YUZDE_10,
         g.UYARI_IPTAL,
         g.UYARI_VELI_LISTESI_YOK,
@@ -1684,7 +1711,7 @@ def _genel_kurul_evraki_ii_metinleri() -> list[str]:
         g.YEDEK,
         g.E10_GIRIS.format(tur="<tür>"),
         *g.E10_BOLUMLER,
-        g.SATIR_ILAN,
+        g.SATIR_ILAN.format(fikra="9/3"),
         g.SATIR_BIRINCI_SONUCU,
         g.BIRINCI_SONUCU_DEGERI.format(an="gg.aa.yyyy SS:dd", katilan="N"),
         g.COGUNLUK_ARANMAZ_DEGERI,

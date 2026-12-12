@@ -26,13 +26,25 @@ düşmenin önerisi F3'tedir. Düşen üyeliğe bağlı hesap aynı işlemde ask
 hesabı askıya alınmaz. İptal edilen (yanlış kayıt) seçilmiş üyeliğin hesabı da aynı nedenle askıya
 alınır: bağ artık geçerli bir koltuğa dayanmaz.
 
+OLAĞANÜSTÜ SEÇİMİN GERİ ALINMASI (`olaganustu_dusmesini_geri_al`; kullanıcı kararı AS-14, 12.12.2026):
+olağanüstü genel kurulun seçimi iptal edilince (`genel_kurul.secimi_iptal_et`) o seçimle düşen eski yönetim
+kurulu üyeliği (`DUSTU (OLAGANUSTU_GK_SECIMI)`) aynı işlemde yeniden `SECILDI` olur (durum makinesinin
+tek geri dönüşü, `models.uyelik`); düşme alanları boşalır, değişiklik izlidir. Kendi kapısı yoktur:
+yalnız seçimin iptali çağırır, kapılar ve denetimler onundur. Askıya alınmış hesap kendiliğinden açılmaz
+(askı kendiliğinden kalkmaz, tasarım §4.4.5): bağı yeniden geçerli olduğundan program yöneticisinin hesap
+önerilerine "askıdan çıkar" olarak düşer (`hesap_baglari.hesap_onerileri`). Başkanın düşmede kapanan
+temsilci satırları geri gelmez (aynı dönemde düşmüş satırın yanına yenisi açılmaz; çizelge eksik
+gösterir).
+
 İPTAL (`uyeligi_iptal_et`): yanlış kayıt `IPTAL` olur (aday ya da seçilmiş); gerekçe zorunludur (sert,
 O1), kim `updated_by` ve iz satırıdır. Devralınan kaydı yalnız program yöneticisi iptal eder (geçiş
-kaydı; tasarım §7.9 adım 2), uç hangisi olursa olsun. Genel kurula bağlı kayıt (plan F2 §10.2,
-en dar seçenek): genel kurulun seçtiği üye ve divan bu genel yoldan iptal edilmez, genel kurulun kendi
-iptalindedir (`genel_kurul.secimi_iptal_et`, `divani_iptal_et`; `genel_kurul_yolu=True`); genel
-kurulun adayı genel yoldan yalnız adayı kaydeden rollerce ve seçimin sonucu girilmeden iptal edilir
-(`genel_kurul.aday_iptali_denetimi`; tek kaynak S6 (i), tasarım §7.1 "Kim"). İptal kaydı hiç olmamış sayılır (tekil kısıt, sayaç, tek koltuk).
+kaydı; tasarım §7.9 adım 2), uç hangisi olursa olsun. Genel kurula bağlı kayıt (plan F2 §10.2;
+kullanıcı kararı 12.12.2026, AS-17): genel kurulun seçtiği üye ve divan bu genel yoldan iptal edilmez,
+genel kurulun kendi iptalindedir (`genel_kurul.secimi_iptal_et`, `divani_iptal_et`;
+`genel_kurul_yolu=True`); genel kurulun adayı genel yoldan yalnız adayı kaydeden rollerce ve seçimin
+sonucu girilmeden iptal edilir (`genel_kurul.aday_iptali_denetimi`; tek kaynak S6 (i), tasarım §7.1
+"Kim"). Tutanak tamamlandıktan sonra bu üç yol yalnız program yöneticisine açıktır
+(`genel_kurul.tutanak_sonrasi_duzeltme_kapisi`). İptal kaydı hiç olmamış sayılır (tekil kısıt, sayaç, tek koltuk).
 İptal edilen devralınan kaydın açık sayaç satırı kapanır: beyanın sınır uyarısı yeniden girilen kayıtta
 durur (`uyelikler.devralinan_sayac_satirlarini_kapat`; kullanıcı kararı 12.11.2026).
 
@@ -113,6 +125,9 @@ ERTELEME_KOSULU_YOK = (
     "üye sayısı toplantı yeter sayısının altına düşecekken yapılır (md. 7/2)."
 )
 IPTAL_GEREKCESI_GEREKLI = "İptal gerekçesi yazılmalıdır."
+YALNIZ_OLAGANUSTU_DUSMESI_GERI_GELIR = (
+    "Yalnız olağanüstü genel kurulun seçimiyle düşmüş üyelik, o seçim iptal edilince geri gelir."
+)
 YALNIZ_ADAY_YA_DA_SECILMIS_IPTAL = "Yalnız aday ya da seçilmiş üyelik iptal edilir."
 GENEL_KURUL_SECILENI_IPTALI = (
     "Genel kurulun seçtiği üyenin ve divanın kaydı buradan iptal edilmez: yanlış girilen seçim Genel "
@@ -348,6 +363,33 @@ def uyeligi_dusur(
         hesap_baglari.hesaplari_esitle(guncel)
     if not ertele and _yk_baskani_mi(guncel):
         temsilciler.baskan_satirlarini_kapat(guncel.term, guncel.person_id, gun=gun)
+    return guncel
+
+
+@transaction.atomic
+def olaganustu_dusmesini_geri_al(uyelik: OrganMembership) -> OrganMembership:
+    """Olağanüstü genel kurulun seçimiyle düşen üyeliği geri getirir (`DURUM`; modül başlığı
+    "Olağanüstü seçimin geri alınması"). Yalnız `genel_kurul.secimi_iptal_et` çağırır."""
+    guncel = _baslangic(uyelik)
+    if guncel.status != MembershipStatus.DUSTU or guncel.drop_kind != DropKind.OLAGANUSTU_GK_SECIMI:
+        raise UyelikDurumuGecersiz(YALNIZ_OLAGANUSTU_DUSMESI_GERI_GELIR)
+    onceki = denetim_izi.anlik(guncel)
+    guncel.status = MembershipStatus.SECILDI
+    guncel.drop_kind = ""
+    guncel.end_date = None
+    guncel.dropped_reason = ""
+    guncel.updated_by_id = iz.yazar_hesabi()
+    guncel.save(
+        update_fields=[
+            "status",
+            "drop_kind",
+            "end_date",
+            "dropped_reason",
+            "updated_at",
+            "updated_by",
+        ]
+    )
+    denetim_izi.degisiklik(guncel, onceki=onceki)
     return guncel
 
 

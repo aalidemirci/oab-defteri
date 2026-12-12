@@ -185,6 +185,9 @@ import {
   SONUC_PENCERESI_BASLIGI,
   TUTANAK_TAMAMLANDI,
   YETER_SAYI_YOK_NOTU,
+  DUGME_SECIM_IPTAL,
+  SECIM_IPTAL_BASLIGI,
+  TUTANAK_SONRASI_DUZELTME_NOTU,
 } from "./metinler";
 import { KISI_BULUNAMADI } from "../gecis-kurulumu/metinler";
 import DkGenelKurulBolumu from "../organlar/DkGenelKurulBolumu";
@@ -1354,6 +1357,63 @@ describe("Genel Kurul — belge kartları", () => {
     await bildirimiBekle(GIDEN_KAYDEDILDI);
   });
 
+  it("E12 kayıtlıysa ikinci kayıt da gönderilir, sunucu gerekçe ister (AS-49)", async () => {
+    const user = userEvent.setup();
+    const e12 = {
+      id: 80,
+      kod: "E12",
+      ad: "İbra edilmediğine dair il/ilçe millî eğitim müdürlüğüne resmî yazı",
+      kip: "",
+      toplanti: "",
+      surum: 1,
+      durum: "GECERLI",
+      uretim_zamani: "2026-10-21T09:00:00+03:00",
+      bicimler: ["PDF", "DOCX"],
+      kisi_listesi: false,
+      satir_sayisi: null,
+    };
+    gkMock.ayrinti.mockResolvedValue(
+      kurul({
+        status: "TUTANAK_TAMAM",
+        held_at_meeting: "BIRINCI",
+        oturum: { cagiranlar: [], uretilebilir_belgeler: ["E12"] },
+      }),
+    );
+    gkMock.donemGecisi.mockRejectedValue(new Error("ağ"));
+    gkMock.evrakListesi.mockResolvedValue([e12]);
+    gelenGidenMock.gidenOnerisi.mockResolvedValue({
+      evrak: 80,
+      kod: "E12",
+      kayitli: { id: 9, yil: 2026, kayit_no: 14 },
+      direction: "GIDEN",
+      tarih: "2026-10-21",
+      counterparty: "ÇANKAYA KAYMAKAMLIĞINA (İlçe Millî Eğitim Müdürlüğü)",
+      subject: "Genel Kurulda Hesapların İbra Edilmemesi",
+      defter: 2,
+      onerilen_no: 15,
+      gecerli: true,
+    });
+    gelenGidenMock.gidenKaydet.mockRejectedValueOnce(
+      new ApiError(
+        400,
+        "gerekce_gerekli",
+        "Bu kayıt için gerekçe yazılmalıdır. Bu yazı gelen-giden evrak defterine daha önce kaydedildi (2026/14); aynı yazı ikinci kez kaydediliyor (program uyarısıdır, Yönetmelik hükmü değildir).",
+      ),
+    );
+    bas("yonetici");
+    await user.click(await screen.findByRole("button", { name: DUGME_EVRAK_KAYDI }));
+    const pencere = screen.getByRole("dialog");
+    expect(
+      await within(pencere).findByText(
+        "Bu yazı 2026/14 numarayla kaydedildi; ikinci kayıt gerekçe ister.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(pencere).getByLabelText("Kayıt no")).toHaveValue("15");
+    await user.click(within(pencere).getByRole("button", { name: DUGME_EVRAK_KAYDET }));
+    expect(gelenGidenMock.gidenKaydet).toHaveBeenCalledTimes(1);
+    expect(await within(pencere).findByText(/ikinci kez kaydediliyor/)).toBeInTheDocument();
+  });
+
   it("E12'nin evrak kaydı müdür ve Denetleme Kurulunda çizilmez", async () => {
     gkMock.ayrinti.mockResolvedValue(
       kurul({ status: "TUTANAK_TAMAM", held_at_meeting: "BIRINCI" }),
@@ -1522,6 +1582,68 @@ describe("Genel Kurul — pencerelerin gövdeleri", () => {
     await user.click(within(divan).getByRole("button", { name: DUGME_DIVAN }));
     expect(gkMock.divan).toHaveBeenCalledWith(5, { baskan: 31, katip: 32 });
     expect(await screen.findByText(/Ece Örnekçi · Kâtip/)).toBeInTheDocument();
+  });
+
+  it("tutanaktan sonra seçim, divan ve aday yalnız sunucu açarsa düzeltilir (AS-17, AS-14)", async () => {
+    const user = userEvent.setup();
+    const baskan = uyelik({
+      id: 61,
+      person: 31,
+      person_name: "Deniz Uydurma",
+      organ: "DIVAN",
+      role: "BASKAN",
+      status: "SECILDI",
+    });
+    const secimli = GUNDEM.map((m) =>
+      m.kind === "SECIM_YK" ? { ...m, result: "GORUSULDU" as const } : m,
+    );
+    const tamam: Partial<GenelKurul> = {
+      status: "TUTANAK_TAMAM",
+      called_by: "YONETIM_KURULU",
+      held_at_meeting: "BIRINCI",
+      divan: [baskan],
+      gundem: secimli,
+    };
+    gkMock.donemGecisi.mockRejectedValue(new Error("ağ"));
+    gkMock.ayrinti.mockResolvedValue(
+      kurul({
+        ...tamam,
+        oturum: { cagiranlar: [], uretilebilir_belgeler: [], tutanak_sonrasi_duzeltme: true },
+      }),
+    );
+    gkMock.secimIptal.mockResolvedValue(sonuc(kurul({ ...tamam })));
+    bas("yonetici");
+    await user.click(await screen.findByRole("button", { name: "Tutanak adımına dön" }));
+    expect(screen.getByText(TUTANAK_SONRASI_DUZELTME_NOTU)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: DUGME_DIVAN_IPTAL })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: DUGME_ADAY })).toBeInTheDocument();
+    // Toplantının öteki işleri tutanaktan sonra açılmaz.
+    expect(screen.queryByRole("button", { name: DUGME_GUNDEM_EKLE })).toBeNull();
+    await user.click(screen.getByRole("button", { name: DUGME_SECIM_IPTAL }));
+    const iptal = screen.getByRole("dialog", { name: SECIM_IPTAL_BASLIGI });
+    await user.type(within(iptal).getByLabelText(/İptal gerekçesi/), "Uydurma: yanlış aday.");
+    await user.click(within(iptal).getByRole("button", { name: "İptal et" }));
+    expect(gkMock.secimIptal).toHaveBeenCalledWith(16, "Uydurma: yanlış aday.");
+  });
+
+  it("tutanaktan sonra sunucu düzeltmeyi açmazsa düğmeler çizilmez", async () => {
+    const user = userEvent.setup();
+    gkMock.donemGecisi.mockRejectedValue(new Error("ağ"));
+    gkMock.ayrinti.mockResolvedValue(
+      kurul({
+        status: "TUTANAK_TAMAM",
+        called_by: "YONETIM_KURULU",
+        held_at_meeting: "BIRINCI",
+        gundem: GUNDEM.map((m) => (m.kind === "SECIM_YK" ? { ...m, result: "GORUSULDU" } : m)),
+        oturum: { cagiranlar: [], uretilebilir_belgeler: [], tutanak_sonrasi_duzeltme: false },
+      }),
+    );
+    bas("sekreter");
+    await user.click(await screen.findByRole("button", { name: "Tutanak adımına dön" }));
+    expect(screen.queryByText(TUTANAK_SONRASI_DUZELTME_NOTU)).toBeNull();
+    expect(screen.queryByRole("button", { name: DUGME_SECIM_IPTAL })).toBeNull();
+    expect(screen.queryByRole("button", { name: DUGME_DIVAN })).toBeNull();
+    expect(screen.queryByRole("button", { name: DUGME_ADAY })).toBeNull();
   });
 
   it("gündeme ekleme: başlık zorunlu; sıra ve değişikliğin oyları gider", async () => {

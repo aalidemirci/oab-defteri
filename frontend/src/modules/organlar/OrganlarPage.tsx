@@ -5,9 +5,9 @@
 // * `organ_yazma` — Denetleme Kurulunun öğretmen koltuğuna seçilmiş üye, üyeliğin kişisiz bilgileri,
 //   kaydın iptali, alım komisyonu üyesi (program yöneticisi ve yönetim kurulu rolleri);
 // * `gorev_bolumu_yazma` — yönetim kurulunun görev bölümü ve yedek çağrısı (yalnız sekreter);
-//   `ilk_gorev_bolumu_yazma` — yeni birlik döneminin ilk görev bölümü (sekreter ve program yöneticisi;
-//   kullanıcı kararı S7 (a)): düğme yalnız kadro okuması `ilk_gorev_bolumu` derken çizilir, "ilk"i
-//   sunucu söyler;
+//   `ilk_gorev_bolumu_yazma` — yeni birlik döneminin ya da olağanüstü genel kurulun seçtiği kurulun ilk
+//   görev bölümü (sekreter ve program yöneticisi; kullanıcı kararları S7 (a) ve AS-108 (a)): düğme
+//   yalnız kadro okuması `ilk_gorev_bolumu` derken çizilir, "ilk"i sunucu söyler;
 // * `dk_gorev_bolumu_yazma` — Denetleme Kurulunun görev bölümü, denetim planı ve tutanağı (yalnız
 //   Denetleme Kurulu; M8 ⁵); `dk_yedek_cagirma` — Denetleme Kurulu yedeğinin çağrısı (program yöneticisi);
 // * `uyelik_dusurme` — düşme (program yöneticisi ve sekreter); `gorev_alma_engeli` — engelin yazımı ve

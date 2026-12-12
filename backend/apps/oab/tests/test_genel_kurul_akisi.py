@@ -1508,9 +1508,10 @@ def test_yedek_sirasi_esit_oyda_elle_girilir() -> None:
 
 
 def test_yanlis_divan_iptal_edilip_yeniden_secilir() -> None:
-    """5. adımın açık bıraktığı nokta (en dar yol): yanlış girilen divanın iki kaydı gerekçeyle iptal
-    edilir (silinmez, altın kural 4; gerekçe şifreli), sonra divan yeniden seçilir. Gerekçesiz iptal
-    yoktur; divanı olmayan kurulda iptal yoktur; tutanak tamamlandıktan sonra divan değişmez."""
+    """5. adımın açık bıraktığı nokta: yanlış girilen divanın iki kaydı gerekçeyle iptal edilir (silinmez,
+    altın kural 4; gerekçe şifreli), sonra divan yeniden seçilir. Gerekçesiz iptal yoktur; divanı
+    olmayan kurulda iptal yoktur. Tutanak tamamlandıktan sonra yalnız program yöneticisi düzeltir
+    (kullanıcı kararı AS-17, 12.12.2026); dönem geçişi onaylanınca divan değişmez."""
     kurul = gko.yapilmis_olagan()
     with pytest.raises(ValueError, match="divanı seçilmedi"):
         gk.divani_iptal_et(kurul, cancel_reason="Uydurma.")
@@ -1529,8 +1530,18 @@ def test_yanlis_divan_iptal_edilip_yeniden_secilir() -> None:
     assert len(gk.kurulun_divani(kurul)) == 2
     assert OrganMembership.objects.filter(organ=OrganType.DIVAN).count() == 4
     gk.tutanagi_tamamla(kurul)
-    with pytest.raises(ValueError, match="bu durumdayken"):
+    with o.rol_olarak(AccountRole.SEKRETER), pytest.raises(RolYetkisiz):
         gk.divani_iptal_et(kurul, cancel_reason="Uydurma: geç fark edildi.")
+    assert len(gk.kurulun_divani(kurul)) == 2
+    gk.divani_iptal_et(kurul, cancel_reason="Uydurma: geç fark edildi.")
+    with o.rol_olarak(AccountRole.SEKRETER), pytest.raises(RolYetkisiz):
+        gk.divan_sec(kurul, baskan=yeni_baskan, katip=o.kisi())
+    gk.divan_sec(kurul, baskan=yeni_baskan, katip=o.kisi())
+    assert len(gk.kurulun_divani(kurul)) == 2
+    assert OrganMembership.objects.filter(organ=OrganType.DIVAN).count() == 6
+    gk.donem_gecisini_onayla(kurul)
+    with pytest.raises(ValueError, match="dönem geçişi onaylandı"):
+        gk.divani_iptal_et(kurul, cancel_reason="Uydurma: çok geç fark edildi.")
 
 
 def test_ibra_duzeltilir_ve_tutanak_bilgileri_kisilere_baglanir() -> None:
@@ -1625,11 +1636,12 @@ def test_teslim_gunu_tutanak_tamamlandiktan_ve_donem_acildiktan_sonra_yazilir() 
 
 
 def test_yanlis_secim_iptal_edilip_yeniden_girilir() -> None:
-    """Seçimin sonucu bir kez girilir; yanlış girilen sonuç (divan emsali, en dar yol) seçimin gerekçeli
-    iptaliyle düzeltilir: bu kurula seçilmiş kayıtlar `IPTAL` olur (silinmez, altın kural 4; gerekçe
-    şifreli), maddenin sonucu boşalır, seçilmemiş aday aday kalır. Kaydı iptal edilen kişi yeniden aday
-    kaydedilir, sonuç yeniden girilir. Gerekçesiz iptal yoktur; sonucu girilmemiş seçim iptal
-    edilmez; tutanak tamamlandıktan sonra seçim değişmez."""
+    """Seçimin sonucu bir kez girilir; yanlış girilen sonuç (divan emsali; kullanıcı kararı AS-14)
+    seçimin gerekçeli iptaliyle düzeltilir: bu kurula seçilmiş kayıtlar `IPTAL` olur (silinmez, altın
+    kural 4; gerekçe şifreli), maddenin sonucu boşalır, seçilmemiş aday aday kalır. Kaydı iptal edilen
+    kişi yeniden aday kaydedilir, sonuç yeniden girilir. Gerekçesiz iptal yoktur; sonucu girilmemiş
+    seçim iptal edilmez. Tutanak tamamlandıktan sonra iptal, aday kaydı ve yeniden giriş yalnız program
+    yöneticisinindir (kullanıcı kararı AS-17, 12.12.2026); dönem geçişi onaylanınca seçim değişmez."""
     kurul = gko.yapilmis_olagan()
     madde = gko.madde(kurul, "SECIM_YK")
     with pytest.raises(ValueError, match="sonucu girilmedi"):
@@ -1642,7 +1654,7 @@ def test_yanlis_secim_iptal_edilip_yeniden_girilir() -> None:
         gk.secimi_iptal_et(madde, cancel_reason="  ")
     iptaller = gk.secimi_iptal_et(
         madde, cancel_reason="Uydurma: tutanakta yanlış aday işaretlendi."
-    )
+    ).iptaller
     assert sorted(u.pk for u in iptaller) == sorted([yanlis.pk, dogru_da.pk])
     assert {u.status for u in OrganMembership.objects.filter(pk__in=[yanlis.pk, dogru_da.pk])} == {
         "IPTAL"
@@ -1660,8 +1672,23 @@ def test_yanlis_secim_iptal_edilip_yeniden_girilir() -> None:
     )
     assert gko.madde(kurul, "SECIM_YK").result == AgendaResult.GORUSULDU
     gk.tutanagi_tamamla(kurul)
-    with pytest.raises(ValueError, match="bu durumdayken"):
-        gk.secimi_iptal_et(madde, cancel_reason="Uydurma: geç fark edildi.")
+    with o.rol_olarak(AccountRole.SEKRETER):
+        with pytest.raises(RolYetkisiz):
+            gk.secimi_iptal_et(madde, cancel_reason="Uydurma: geç fark edildi.")
+        with pytest.raises(RolYetkisiz):
+            gko.aday(kurul)
+    iptaller = gk.secimi_iptal_et(madde, cancel_reason="Uydurma: geç fark edildi.").iptaller
+    assert {u.pk for u in iptaller} == {dogru.pk, yeniden.pk}
+    with o.rol_olarak(AccountRole.SEKRETER), pytest.raises(RolYetkisiz):
+        gko.secim(kurul, "SECIM_YK", [gko.aday(kurul)])
+    son = gko.aday(kurul, kisi=OrganMembership.objects.get(pk=dogru.pk).person)
+    assert {u.pk for u in gko.secim(kurul, "SECIM_YK", [son]).secilenler} == {son.pk}
+    assert GeneralAssembly.objects.get(pk=kurul.pk).status == AssemblyStatus.TUTANAK_TAMAM
+    gk.donem_gecisini_onayla(kurul)
+    with pytest.raises(ValueError, match="dönem geçişi onaylandı"):
+        gk.secimi_iptal_et(madde, cancel_reason="Uydurma: çok geç fark edildi.")
+    with pytest.raises(ValueError, match="dönem geçişi onaylandı"):
+        gko.aday(kurul)
 
 
 def test_secimin_hesap_butunlugu_retleri_hicbir_sey_yazmaz() -> None:

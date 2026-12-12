@@ -5,7 +5,7 @@
 **Onaylandı (16.11.2026): kullanıcı dört alt metni ve 20 sorunun varsayılanlarını onayladı** (kendi sözüyle
 "Varsayılanlarla onayla"). Basılacak tam metin F2 planının 10. adımının son işinde koda harfi harfine kuruldu
 (`backend/apps/oab/services/aydinlatma_metni.py`; ‹…› işaretlerinin varsayılanlarla çözülüşü modülün başlığında,
-birebirlik `test_e04_metni_onayli_taslakla_harfi_harfine` testinde). Tek istisna: soru 11'in açık biçimdeki hukuki sebep satırı (4. bölüm) "KVKK md. 5/2-ç" yerine "………" ve basım uyarısıyla basılır; bu, varsayılanın uygulamadaki yorumudur, kullanıcı kararı değildir ve kullanıcıya sorulacaktır (F2 planı 10. adımın E04 notu). Ayar alanı F3'te gelir; o güne dek açık biçim basılmaz. Soru 7'nin varsayılanıyla Aydınlatma Tebliği OAB
+birebirlik `test_e04_metni_onayli_taslakla_harfi_harfine` testinde). Soru 11'in açık biçimdeki hukuki sebep satırı (4. bölüm) taslaktaki gibi "KVKK md. 5/2-ç" basılır (kullanıcı kararı 12.12.2026, F2 açık soruları AS-70; önceki "………" ve basım uyarısı yorumu kalktı, harfi harfine kuralın istisnası yoktur). Ayar alanı F3'te gelir; o güne dek açık biçim basılmaz. Soru 7'nin varsayılanıyla Aydınlatma Tebliği OAB
 korpusuna kopyalandı; aşağıdaki "Tb" atıfları ona çevrildi. "T:n", "P:n" ve `dosya:satır` atıfları taslağın yazıldığı
 günün (commit `1f02508`) satır numaralarıdır; sonraki değişikliklerle kayabilir.
 
@@ -636,7 +636,7 @@ Her satırın sonundaki "varsayılan", cevap gelene kadar uygulanacak en dar se�
 8. Yedek cümlesi için varsayılan: "günlük yedeklerde en çok 14 gün, güncelleme öncesi yedeklerde son beş güncelleme boyunca" ve "dış yedeklerde yedeğin okulca saklandığı süre boyunca" yazılır; dış yedeğin saklama ve imha süresini okul müdürlüğü belirler (dönem kapanışındaki silmeler F4'te gelir).
 9. Şoför ve rehber yaşı kural paketinde var (T:3633), doğum tarihi alanı veri modelinde yok; varsayılan: doğum tarihi tutulmaz ve metne girmez, F6 tasarımında karara bağlanır.
 10. Banka hareketinin karşı tarafı (T:1559) §3.4 işleme envanterinde yok; varsayılan: envantere satır eklenir, havaleyle gelen bağışçıya ulaşma kanalı olarak E04'ün okul sitesinde yayımlanmasının yeterliliğini okul müdürlüğü değerlendirir.
-11. Ayar açıkken bağışçının T.C. kimlik no'sunun hukuki sebebi (TEFBİS'in numarayı istemesi) korpusta doğrulanamadı; varsayılan: teyit gelene kadar açık biçim onaylanmış sayılmaz ve hukuki sebep satırı ‹…› içinde kalır.
+11. Ayar açıkken bağışçının T.C. kimlik no'sunun hukuki sebebi (TEFBİS'in numarayı istemesi) korpusta doğrulanamadı; varsayılan: teyit gelene kadar açık biçim onaylanmış sayılmaz ve hukuki sebep satırı ‹…› içinde kalır. **Kullanıcı kararı (12.12.2026, F2 açık soruları AS-70):** satır taslaktaki gibi "KVKK md. 5/2-ç" basılır.
 12. T:1598'deki "varsayılan olarak dökümde yoktur" sözü bir ayarı ima ediyor olabilir; varsayılan: aylık bildirimde bağışçı adı yer almaz cümlesi ‹…› içinde kalır, F3'te ayar çıkarsa değişir.
 13. Veri sorumlusu temsilcisi okul için doğmaz (Tb md. 3/1-ğ); varsayılan: başvuru adresi (posta ya da e-posta) Okul Bilgileri'ndeki veri sorumlusu alanına yazılır, ayrı alan açılmaz.
 14. K3'teki birlik personeli (sürüm 2) ve program kullanıcısı E04'ün dışında; varsayılan: program kullanıcısının metni hesap teslim pusulasında kalır, birlik personeline sürüm 2'de beşinci bölüm yazılır.

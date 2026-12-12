@@ -8,7 +8,7 @@ import type { EvrakYonu, TasdikMakami } from "./api";
 export const GELEN_GIDEN_BASLIGI = "Gelen-Giden Evrak";
 export const GELEN_GIDEN_ACIKLAMASI =
   "Birliğe gelen ve birlikten giden yazıların kaydı. Kayıt numarası her yıl birden başlar; numara " +
-  "bir kez kullanılır. Okul müdürünün genel kurul yazısı programca giden evrak olarak işlenir; " +
+  "bir kez kullanılır. Okul müdürünün genel kurul yazısı programca gelen evrak olarak işlenir; " +
   "programın hazırladığı resmî yazı Genel Kurul'daki belge kartından kaydedilir. Program gelen-" +
   "giden evrak defterinin yerine geçmez.";
 

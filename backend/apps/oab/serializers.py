@@ -594,7 +594,8 @@ class KararDefteriSerializer(serializers.ModelSerializer[OfficialBook]):
         read_only_fields = fields
 
 
-class TakvimYapildiSerializer(serializers.Serializer[dict[str, Any]]):
-    """Takvim satırının yapıldığı gün (pano kaleminin "Yapıldı" işareti; F2 12. adım)."""
+class TakvimYapildiSerializer(_GerekceMixin):
+    """Takvim satırının yapıldığı gün (pano kaleminin "Yapıldı" işareti; F2 12. adım); genel kuruldan
+    doğan satırda genel kuruldan önceki gün gerekçe ister (kullanıcı kararı AS-62)."""
 
     done_on = serializers.DateField(required=True)

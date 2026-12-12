@@ -7,7 +7,8 @@ denetler. Uç ve ekran 11. adımdadır (Gelen-Giden Evrak ekranı).
 
 KİM (tasarım §4.4.2 M10; ⁷). Defteri ve kaydı program yöneticisi ile yönetim kurulu rolleri yazar
 (`Eylem.EVRAK_KAYDI`); Denetleme Kurulu ve müdür okur. Müdürün kendi yazısı (yeni okulda genel kurul
-daveti, olağanüstü genel kurul çağrısı) evrak defterine PROGRAM tarafından işlenir: kayıt müdür
+daveti, olağanüstü genel kurul çağrısı) evrak defterine PROGRAM tarafından gelen evrak olarak işlenir
+(birliğe okul müdürlüğünden gelen yazıdır; kullanıcı kararı AS-43, 12.12.2026): kayıt müdür
 yazısı eyleminin yan etkisidir, ayrı eylemi ve ucu yoktur (`mudur_yazisini_isle`; çağıranı
 `genel_kurul.cagir`, müdür eyleminin kapısından sonra). Kaydın kendi `OLUSTUR` iz satırı vardır, yazarı
 müdürün hesabıdır (F0-F1 planı F1b-2 "müdür yazısının evrak kaydının ayrı izi").
@@ -16,8 +17,8 @@ DEFTER. Defter `OfficialBook(GELEN_GIDEN_EVRAK_DEFTERI)`'dir, dönemsizdir; kay�
 defterin en yenisine yazılır. Tasdik bilgisi boş bırakılabilir. Tasarım §5.2.8 tasdik kaydı yokken ya
 da yanlış makamla (md. 23/2: karar defteri dışındaki defterler il/ilçe millî eğitim müdürlüğünce) kullanımı
 uyarı sayar; kural paketinde bu kural yoktur (`r2`; tasarımın kural tablosunda öteki defterlerin tasdiki
-kural kimliği almaz, defter ekranı ve E22 F3'tedir) ve program bu adımda denetlemez. Kuralın `r2`'ye
-eklenmesi ya da F3'e ertelenmesi kullanıcıya sorulacaktır (plan F2 7. adım). Geçiş kaydındaki
+kural kimliği almaz, defter ekranı ve E22 F3'tedir) ve program bu adımda denetlemez: tasdik uyarısı
+F3'te gelir (kullanıcı kararı 12.12.2026, AS-48). Geçiş kaydındaki
 "programdan önceki son sıra no" (`last_no_before_program`) defterin programa kaydedildiği takvim
 yılının numarasıdır (yerel gün); o yılın ilk program kaydının beklenen numarası onun bir fazlasıdır.
 
@@ -89,9 +90,12 @@ DIS_SAYI_UZUN = "Dış sayı en çok {uzunluk} karakter olabilir."
 ACIK_DONEM_YOK = "Açık birlik dönemi yok; evrak kaydı açık birlik dönemine yazılır."
 URETILEN_EVRAK_YALNIZ_GIDENDE = "Programın ürettiği yazı yalnız giden evrak olarak kaydedilir."
 URETILEN_EVRAK_GECERSIZ = "Bu evrak giden yazı olarak kaydedilmez; geçerli sürümü kaydedin."
+#: Programın ürettiği yazının ikinci evrak kaydı (kullanıcı kararı AS-49, 12.12.2026): uyarı + gerekçe,
+#: akış satırı (Yönetmelik maddesine ve kural paketine dayanmaz; konu yeni kayıttır).
+URETILEN_EVRAK_IKINCI_KAYIT_AKISI: Final = "akis.uretilen_evrak_ikinci_kayit"
 URETILEN_EVRAK_KAYITLI = (
-    "Bu yazı gelen-giden evrak defterine kaydedildi ({yil}/{no}); bir yazı bir kez kaydedilir (hesap "
-    "bütünlüğü)."
+    "Bu yazı gelen-giden evrak defterine daha önce kaydedildi ({yil}/{no}); aynı yazı ikinci kez "
+    "kaydediliyor (program uyarısıdır, Yönetmelik hükmü değildir)."
 )
 #: Giden evrak olarak kaydedilebilen, programın ürettiği yazılar: okul idaresinin resmî yazısı (E12;
 #: plan F2 §7 U20 "Giden yazı `DocumentRecord(GIDEN)` önerisiyle kaydedilir"). Öteki belgeler okul
@@ -106,8 +110,8 @@ SIRA_ATLAMA: Final = (
     "uyarısıdır, Yönetmelik hükmü değildir)."
 )
 
-#: Müdür yazısının programca kaydında karşı taraf (yazının muhatabı; kişisiz).
-MUDUR_YAZISI_MUHATABI: Final = "Okul-aile birliği üyeleri"
+#: Müdür yazısının programca kaydında karşı taraf: yazıyı gönderen (gelen evrak; kişisiz; AS-43).
+MUDUR_YAZISI_MUHATABI: Final = "Okul müdürlüğü"
 
 _DIS_SAYI_MAX: Final = DocumentRecord._meta.get_field("external_ref").max_length or 0
 
@@ -219,8 +223,9 @@ def _kaydi_yaz(
 
 
 def _uretilen_evrak(kayit: GeneratedDocument, direction: str) -> GeneratedDocument:
-    """Giden yazının programdaki karşılığı: giden evrak, kaydedilebilen kod, geçerli sürüm, daha önce
-    kaydedilmemiş (`evrak_kaydet`)."""
+    """Giden yazının programdaki karşılığı: giden evrak, kaydedilebilen kod, geçerli sürüm
+    (`evrak_kaydet`). Daha önce kaydedilmiş yazının ikinci kaydı burada değil, kayıttan sonra uyarı +
+    gerekçeyle denetlenir (kullanıcı kararı AS-49)."""
     if direction != DocumentDirection.GIDEN:
         raise ValueError(URETILEN_EVRAK_YALNIZ_GIDENDE)
     guncel = GeneratedDocument.objects.get(pk=kayit.pk)
@@ -230,9 +235,6 @@ def _uretilen_evrak(kayit: GeneratedDocument, direction: str) -> GeneratedDocume
         or guncel.personal_list
     ):
         raise ValueError(URETILEN_EVRAK_GECERSIZ)
-    onceki = giden_kaydi(guncel)
-    if onceki is not None:
-        raise ValueError(URETILEN_EVRAK_KAYITLI.format(yil=onceki.year, no=onceki.record_no))
     return guncel
 
 
@@ -299,14 +301,16 @@ def evrak_kaydet(
 
     `generated_document`: programın ürettiği giden yazı (E12; `GIDEN_KAYDEDILEN_KODLAR`). Kendiliğinden
     kaydedilmez: ekran öneriyi gösterir, kullanıcı onaylayınca bu yolla kaydedilir (plan F2 §7 U20, 10.
-    adımın notu). Yalnız giden evraktır, geçerli sürümdür ve bir kez kaydedilir (tek kaynak; hesap
-    bütünlüğü)."""
+    adımın notu). Yalnız giden evraktır ve geçerli sürümdür; daha önce kaydedilmiş yazının ikinci kaydı
+    uyarı + gerekçedir (kullanıcı kararı AS-49, 12.12.2026; akış satırı
+    `URETILEN_EVRAK_IKINCI_KAYIT_AKISI`, konusu yeni kayıt)."""
     _kapi()
     if direction not in DocumentDirection.values:
         raise ValueError(YON_GECERSIZ)
     uretilen = (
         None if generated_document is None else _uretilen_evrak(generated_document, direction)
     )
+    onceki_kayit = None if uretilen is None else giden_kaydi(uretilen)
     if not isinstance(tarih, date) or isinstance(tarih, datetime):
         raise ValueError(TARIH_GECERSIZ)
     dis_sayi = external_ref.strip()
@@ -345,6 +349,21 @@ def evrak_kaydet(
         generated_document=uretilen,
     )
     uyarilar: list[dict[str, Any]] = []
+    if onceki_kayit is not None:
+        mesaj = URETILEN_EVRAK_KAYITLI.format(yil=onceki_kayit.year, no=onceki_kayit.record_no)
+        uyum.akis_sapmasi(
+            URETILEN_EVRAK_IKINCI_KAYIT_AKISI, mesaj, donem=donem, konu=kayit, gerekce=gerekce
+        )
+        uyarilar.append(
+            {
+                "kural": URETILEN_EVRAK_IKINCI_KAYIT_AKISI,
+                "atif": "",
+                "mesaj": mesaj,
+                "durum": "uyari",
+                "paket": "",
+                "rev": None,
+            }
+        )
     if numara > beklenen:
         mesaj = SIRA_ATLAMA.format(beklenen=beklenen)
         uyum.akis_sapmasi(SIRA_ATLAMA_AKISI, mesaj, donem=donem, konu=kayit, gerekce=gerekce)
@@ -362,7 +381,8 @@ def evrak_kaydet(
 
 
 def mudur_yazisini_isle(*, donem: OabTerm, subject: str) -> DocumentRecord | None:
-    """Müdür yazısını evrak defterine giden evrak olarak işler (dipnot ⁷; modül başlığı "Kim").
+    """Müdür yazısını birliğin evrak defterine gelen evrak olarak işler (dipnot ⁷; kullanıcı kararı
+    AS-43, 12.12.2026; modül başlığı "Kim"). Karşı taraf yazıyı gönderen okul müdürlüğüdür.
 
     Kendi kapısı yoktur: müdür yazısı eyleminin içinden, o eylemin kapısından sonra çağrılır
     (`genel_kurul.cagir`); derin savunma olarak yazar müdür değilse ret. Kullanımdaki defter yoksa
@@ -381,7 +401,7 @@ def mudur_yazisini_isle(*, donem: OabTerm, subject: str) -> DocumentRecord | Non
     return _kaydi_yaz(
         defter=defter,
         donem=guncel_donem,
-        direction=DocumentDirection.GIDEN,
+        direction=DocumentDirection.GELEN,
         tarih=bugun,
         counterparty=MUDUR_YAZISI_MUHATABI,
         subject=subject,

@@ -379,13 +379,16 @@ def _kurul_ayrintisi(kurul: GeneralAssembly) -> dict[str, Any]:
 
 def _oturumun_eylemleri(kurul: GeneralAssembly) -> dict[str, Any]:
     """Oturumdaki rolün bu kayıtta yazabildikleri (ekranın çağrı penceresi ve belge kartları; plan F2
-    11b): çağıranlar ve uçları, üretebileceği belgeler. Ön yüz rol adıyla dallanmaz, bunu okur; kapı
+    11b): çağıranlar ve uçları, üretebileceği belgeler, tutanaktan sonraki düzeltme. Ön yüz rol adıyla dallanmaz, bunu okur; kapı
     yine yazmanın kendisindedir. Kişisizdir, yazmaz."""
     return {
         "cagiranlar": genel_kurul.oturumun_cagiranlari(kurul),
         "uretilebilir_belgeler": [
             kod for kod in genel_kurul_evraki.KODLAR if genel_kurul_evraki.uretebilir_mi(kod, kurul)
         ],
+        # Tutanaktan sonra seçimin, divanın ve adayların düzeltilmesi (yalnız program yöneticisi,
+        # dönem geçişinden önce; kullanıcı kararı AS-17, AS-14).
+        "tutanak_sonrasi_duzeltme": genel_kurul.tutanak_sonrasi_duzeltebilir_mi(kurul),
     }
 
 
@@ -1323,7 +1326,7 @@ class DocumentRecordAttachmentsView(APIView):
 
 class DocumentOutgoingRecordView(APIView):
     """Programın ürettiği giden yazının (E12) evrak kaydı: GET öneri (yazmaz), POST kullanıcının onayıyla
-    kayıt (plan F2 §7 U20; E12 kendiliğinden kaydedilmez). Bir yazı bir kez kaydedilir."""
+    kayıt (plan F2 §7 U20; E12 kendiliğinden kaydedilmez). İkinci kayıt uyarı + gerekçedir (AS-49)."""
 
     def get(self, request: Request, pk: int) -> Response:
         kayit = get_object_or_404(GeneratedDocument.objects.all(), pk=pk)

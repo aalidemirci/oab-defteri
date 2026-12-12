@@ -44,7 +44,7 @@ import { KURAL_KOPYASI_BOZUK } from "../birlik-donemi/metinler";
 import { okunamadiSayilir } from "../butunluk/useButunlukDurumu";
 import { DUGME_BIRLIK_DONEMINE_GIT } from "../organlar/metinler";
 import { useYetki } from "../oturum/yetki";
-import { Dayanak } from "../uyum/UyariGerekce";
+import { Dayanak, UyariGerekceAlani, useUyariGerekce } from "../uyum/UyariGerekce";
 import { panelApi } from "./api";
 import type { PanoKalemi, PanoYaniti } from "./api";
 import {
@@ -177,7 +177,9 @@ export function takvimSatiri(kalem: Pick<PanoKalemi, "kod" | "ek">): number | nu
 }
 
 /** İşin yapıldığı günün penceresi (tasarım §7.10 "kalemin kapanması"): gün bugünden sonra olamaz
- * (sunucu da reddeder); kaydedilince pano yeniden okunur ve kalem düşer. */
+ * (sunucu da reddeder); genel kuruldan doğan satırda genel kurulun yapıldığı günden önceki gün uyarı +
+ * gerekçedir (kullanıcı kararı AS-62; ortak gerekçe kutusu, sunucu 400 `gerekce_gerekli` dönünce
+ * açılır). Kaydedilince pano yeniden okunur ve kalem düşer. */
 function YapildiPenceresi({
   satir,
   baslik,
@@ -193,6 +195,7 @@ function YapildiPenceresi({
   const [alanHatasi, setAlanHatasi] = useState("");
   const [hata, setHata] = useState<SayfaHatasi | null>(null);
   const [busy, setBusy] = useState(false);
+  const uyari = useUyariGerekce();
 
   const kaydet = async () => {
     if (!gun) {
@@ -200,15 +203,17 @@ function YapildiPenceresi({
       return;
     }
     setAlanHatasi("");
+    uyari.hazir();
     setBusy(true);
     setHata(null);
     try {
-      await panelApi.takvimYapildi(satir, gun);
+      await panelApi.takvimYapildi(satir, gun, uyari.ek());
+      uyari.sifirla();
       snackbar.success(YAPILDI_KAYDEDILDI);
       await queryClient.invalidateQueries({ queryKey: [PANO_SORGU_ANAHTARI] });
       onKapat();
     } catch (e) {
-      setHata(hataOku(e, YAPILDI_KAYDEDILEMEDI));
+      if (!uyari.yakala(e)) setHata(hataOku(e, YAPILDI_KAYDEDILEMEDI));
       setBusy(false);
     }
   };
@@ -241,6 +246,7 @@ function YapildiPenceresi({
           onChange={(e) => setGun(e.target.value)}
           error={alanHatasi || undefined}
         />
+        <UyariGerekceAlani durum={uyari} />
         {hata && <ErrorBand hata={hata} />}
       </div>
     </Dialog>

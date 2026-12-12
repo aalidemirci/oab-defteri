@@ -243,6 +243,17 @@ def atif_metni(kayit: Mapping[str, Any]) -> str:
     return _tam_konum(kayit["madde"])
 
 
+def ek_fikra_atfi(kayit: Mapping[str, Any], fikra: str) -> str | None:
+    """Kuralın aynı maddedeki ek fıkrasının atfı ("md. 9/6"; `ek_madde`'den, bentsiz); kuralda yoksa
+    `None`. Bir kuralın iki hâle iki fıkrayla dayandığı yerde hâle göre atıf için (ör. olağanüstü genel
+    kurulun ilanı md. 9/6, kullanıcı kararı AS-6, 12.12.2026)."""
+    ana = kayit["madde"]
+    for ek in kayit.get("ek_madde", ()):
+        if ek["capa"] == ana["capa"] and str(ek.get("fikra", "")) == fikra and "bent" not in ek:
+            return _tam_konum(ek)
+    return None
+
+
 def atifli_metin(sonuc: DenetimSonucu) -> str:
     """Mesajın sonuna atıf: "… uygulanır (md. 23/3)." (tasarım §6.1 `uyari_metni`)."""
     return f"{sonuc['mesaj'].rstrip('.')} ({sonuc['atif']})."
@@ -328,30 +339,38 @@ def denetle(
     donem: DonemBagi | None = None,
     okul: Mapping[str, Any] | None = None,
     olaylar: Mapping[str, date] | None = None,
+    ek_fikra: str | None = None,
 ) -> DenetimSonucu:
     """Gözlenen değeri kuralla karşılaştırır (tasarım §6.1).
 
     `okul`, koşul anahtarlarının (`okul.kantin` gibi) o okuldaki değerleridir. Koşul sağlanmıyorsa
     kural uygulanmaz: `uygun`, boş mesaj. Veri girilmemişse `eksik` (gerekçe istemez, R5);
-    `eksik_veri: sapma` olan kuralda eksiklik baştan sapmadır.
+    `eksik_veri: sapma` olan kuralda eksiklik baştan sapmadır. `ek_fikra`: sonucun atfı kuralın aynı
+    maddedeki bu ek fıkrasıdır (`ek_fikra_atfi`; kuralda yoksa ana atıf kalır).
     """
     paket = _paket(donem)
+
+    def sonuc(durum: Durum, mesaj: str, kayit: Mapping[str, Any]) -> DenetimSonucu:
+        bulunan = _sonuc(durum, mesaj, kayit, paket)
+        atif = None if ek_fikra is None else ek_fikra_atfi(kayit, ek_fikra)
+        return bulunan if atif is None else DenetimSonucu(**{**bulunan, "atif": atif})
+
     try:
         kayit = _kayit(paket, kural_id, _olay_gunu(paket, kural_id, tarih, donem, olaylar))
     except YururlukteDegerYok:
         en_yeni = paket.kayitlar[kural_id][-1]
-        return _sonuc("denetlenmedi", DENETLENMEDI_NOTU, en_yeni, paket)
+        return sonuc("denetlenmedi", DENETLENMEDI_NOTU, en_yeni)
     uygulanir = _kosul_durumu(kayit, okul)
     if uygulanir is False:
-        return _sonuc("uygun", "", kayit, paket)
+        return sonuc("uygun", "", kayit)
     tur: Durum = "sert" if kayit["tur"] == "sert" else "uyari"
     if uygulanir is None or isinstance(gozlenen, _VeriYok):
         if kayit["eksik_veri"] == "sapma":
-            return _sonuc(tur, kayit.get("uyari_metni", kayit["aciklama"]), kayit, paket)
-        return _sonuc("eksik", EKSIK_NOTU, kayit, paket)
+            return sonuc(tur, kayit.get("uyari_metni", kayit["aciklama"]), kayit)
+        return sonuc("eksik", EKSIK_NOTU, kayit)
     if _uyuyor(kayit["karsilastirma"], gozlenen, kayit["deger"]):
-        return _sonuc("uygun", "", kayit, paket)
-    return _sonuc(tur, _sapma_mesaji(kayit, gozlenen), kayit, paket)
+        return sonuc("uygun", "", kayit)
+    return sonuc(tur, _sapma_mesaji(kayit, gozlenen), kayit)
 
 
 def bilgi_notu(

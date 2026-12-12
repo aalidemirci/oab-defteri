@@ -180,6 +180,9 @@ export type CagriYolu = "genel" | "mudur" | "dk";
 export interface OturumEylemleri {
   cagiranlar: { called_by: Cagiran; yol: CagriYolu }[];
   uretilebilir_belgeler: string[];
+  /** Tutanaktan sonra seçimin, divanın ve adayların düzeltilmesi açık mı (yalnız program yöneticisi,
+   * dönem geçişi onaylanmadan; kullanıcı kararı AS-17, AS-14). */
+  tutanak_sonrasi_duzeltme?: boolean;
 }
 
 /** `GET assemblies/<pk>/`. */

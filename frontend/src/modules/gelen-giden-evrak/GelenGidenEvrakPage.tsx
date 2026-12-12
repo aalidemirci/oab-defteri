@@ -1,9 +1,9 @@
 // Gelen-Giden Evrak ekranı (plan F2 §6.1 M10; tasarım §5.2.8). Gezinmededir; okuma her role açıktır
 // (müdür ve Denetleme Kurulu okur), yazma `evrak_kaydi` yeteneğindedir (program yöneticisi ve yönetim
 // kurulu rolleri): defterin kaydı, elle gelen ve giden kayıt, kaydın eki. Okul müdürünün genel kurul
-// yazısı programca giden evrak olarak işlenir (⁷); programın hazırladığı resmî yazı (E12) Genel Kurul'daki
-// belge kartından öneriyle kaydedilir (U20). Numara tekilliği serttir (hesap bütünlüğü); sıra atlama
-// uyarı + gerekçedir (ortak bileşen). Defter seçimi birden çok defterde çizilir; varsayılan kullanımdaki
+// yazısı programca gelen evrak olarak işlenir (⁷; kullanıcı kararı AS-43); programın hazırladığı resmî
+// yazı (E12) Genel Kurul'daki belge kartından öneriyle kaydedilir (U20). Numara tekilliği serttir
+// (hesap bütünlüğü); sıra atlama uyarı + gerekçedir (ortak bileşen). Defter seçimi birden çok defterde çizilir; varsayılan kullanımdaki
 // en yeni defterdir. Dolan defterin yerine yenisi defter varken de kaydedilir (başlıktaki "Defteri
 // kaydet"); kaydedilen defter seçili olur. Liste yıl ve yönle süzülür; satır kaydın ayrıntısını ve eklerini pencerede açar.
 

@@ -2218,7 +2218,7 @@ def _kabul_e05() -> None:
     assert gke.SATIR_CAGRI_NEDENI not in bilgi
     akis = _akis(belge)
     gun = kural("genel_kurul.ilan_en_az_gun")
-    assert gke.ILAN_CUMLESI.format(gun=gun) in akis and f"en az {gun} gün" in akis
+    assert gke.ILAN_CUMLESI.format(gun=gun, fikra="9/3") in akis and f"en az {gun} gün" in akis
     otuz = kural("genel_kurul.ikinci_toplanti_en_gec_gun")
     assert gke.IKINCI_TOPLANTI_CUMLESI.format(gun=otuz) in akis
     (gundem,) = _bolum_tablolari(belge, gke.GUNDEM_BOLUMU)
@@ -2226,7 +2226,7 @@ def _kabul_e05() -> None:
         AgendaItem.objects.filter(assembly=kurul).order_by("order").values_list("title", flat=True)
     )
     assert [s[1] for s in gundem.satirlar] == basliklar and len(basliklar) == 13
-    (kanit,) = _bolum_tablolari(belge, gke.KANIT_BOLUMU)
+    (kanit,) = _bolum_tablolari(belge, gke.KANIT_BOLUMU.format(fikra="9/3"))
     assert kanit.basliklar == ("Kanal", "Gün", "Yapanın görev unvanı (ad yazılmaz)")
     assert kanit.satirlar == (
         (gke.KANAL_ELDEN, "05.10.2026", ""),
@@ -2269,7 +2269,7 @@ def _kabul_e06() -> None:
         gke.BELGE_ADLARI["E06"], alt="Olağan genel kurul — İkinci toplantı"
     )
     assert list(_bilgi(belge2)) == [gke.SATIR_YER, gke.SATIR_IKINCI]
-    assert gke.IKINCI_DAVET_GIRISI.format(tur="olağan") in _akis(belge2)
+    assert gke.IKINCI_DAVET_GIRISI.format(tur="olağan", fikra="9/3") in _akis(belge2)
     assert GeneratedDocument.objects.get(pk=kayit.pk).status == DocumentStatus.GECERLI
 
 
@@ -3562,16 +3562,17 @@ def _taslak_satirlari(bolum: str) -> list[tuple[int, str]]:
     return [(duzey, metin.replace("**", "")) for duzey, metin in satirlar]
 
 
-#: K9 açık biçimin hukuki sebep satırı: taslaktaki hâli (‹…› düşmüş) ve basılan hâli. Taslak "KVKK
-#: md. 5/2-ç" der; soru 11'in varsayılanı ("teyit gelene kadar açık biçim onaylanmış sayılmaz") bu sebebi
-#: belgeye koymaz, yeri "………" ve basım uyarısıdır. Harfi harfine kuralın TEK istisnasıdır ve kullanıcı
-#: kararı beklemektedir (plan F2 §8 10. adımın E04 notu). İki değer de burada YAZILIDIR, sınanan
-#: modülden okunmaz: taslak ya da kod değişirse test kırılır.
+#: K9 açık biçimin hukuki sebep satırı: taslaktaki hâli (‹…› düşmüş) ve basılan hâli. Taslaktaki gibi
+#: "KVKK md. 5/2-ç" basılır (kullanıcı kararı AS-70, 12.12.2026); yalnız "okulun ayarı açıkken, " öneki
+#: düşer (öteki K9 satırlarındaki önek gibi). İki değer de burada YAZILIDIR, sınanan modülden okunmaz:
+#: taslak ya da kod değişirse test kırılır.
 _TASLAK_TCKN_HUKUKI_SEBEP = (
     "okulun ayarı açıkken, T.C. kimlik no'da: veri sorumlusunun hukuki yükümlülüğünü yerine getirmesi "
     "(KVKK md. 5/2-ç);"
 )
-_BASILAN_TCKN_HUKUKI_SEBEP = "T.C. kimlik no'da: ………;"
+_BASILAN_TCKN_HUKUKI_SEBEP = (
+    "T.C. kimlik no'da: veri sorumlusunun hukuki yükümlülüğünü yerine getirmesi (KVKK md. 5/2-ç);"
+)
 
 
 def _taslak_cozumu(
@@ -3579,9 +3580,9 @@ def _taslak_cozumu(
 ) -> list[tuple[int, str]]:
     """Taslağın ‹…› işaretlerinin onaylı varsayılanlarla çözülüşü (modül `aydinlatma_metni` başlığı):
     işaret düşer; K9 kapalıyken açık biçimin satırları düşer, açıkken kapalı biçimin satırı düşer ve
-    "Okulun ayarı açıkken:" öneki kalkar (cümle büyük harfle başlar); açık biçimin hukuki sebep satırı
-    teyit gelene kadar "………"dır (soru 11; `_BASILAN_TCKN_HUKUKI_SEBEP`, harfi harfine kuralın tek
-    istisnası)."""
+    "Okulun ayarı açıkken:" öneki kalkar (cümle büyük harfle başlar); açık biçimin hukuki sebep satırının
+    "okulun ayarı açıkken, " öneki kalkar, sebep taslaktaki gibidir (soru 11; kullanıcı kararı AS-70;
+    `_BASILAN_TCKN_HUKUKI_SEBEP`)."""
     sonuc: list[tuple[int, str]] = []
     for duzey, metin in satirlar:
         metin = metin.replace("{data_controller_text}", veri_sorumlusu)
@@ -3723,7 +3724,7 @@ def _e04_tckn(tckn: str, *, k9_acik: bool, monkeypatch: pytest.MonkeyPatch) -> N
     )
     monkeypatch.setattr(gke, "k9_acik", lambda: k9_acik)
     kayit, uyarilar = _gk_uret("E04", SchoolConfig.load(), rol=AccountRole.YONETICI)
-    assert (am.UYARI_TCKN_HUKUKI_SEBEP in uyarilar) is k9_acik
+    assert list(uyarilar) == list(am.basim_uyarilari(k9_acik=k9_acik))
     yanit = APIClient().get(f"/api/v1/oab/documents/{kayit.pk}/pdf/")
     assert yanit.status_code == 200
     satir = AuditTrail.objects.filter(action=AuditAction.BASIM).get()
@@ -3897,7 +3898,6 @@ def test_e04_kosullu_bolumler_ve_basim_uyarilari(monkeypatch: pytest.MonkeyPatch
     assert am.basim_uyarilari(k9_acik=True) == (
         am.UYARI_HUKUKI_SEBEP_ONERI,
         am.UYARI_OZEL_NITELIKLI_BENT,
-        am.UYARI_TCKN_HUKUKI_SEBEP,
     )
     for uyari in am.basim_uyarilari(k9_acik=True):
         assert uyari not in akis
@@ -3910,8 +3910,9 @@ def _akis_parca(blok: evrak.Blok) -> str:
 @pytest.mark.parametrize("k9_acik", [False, True], ids=["k9_kapali", "k9_acik"])
 def test_e04_bagisci_tckn_k9_ayarina_gore(k9_acik: bool, monkeypatch: pytest.MonkeyPatch) -> None:
     """K9 (soru 11): ayar kapalıyken 4. bölümde yalnız "T.C. kimlik no tutulmaz." satırı; açıkken
-    amaç, veri, aktarım ve saklama satırları ve hukuki sebebin yerinde "………" (basım uyarısıyla).
-    Ayarın alanı (`donor_tckn_enabled`) F3'te gelir: bugün ayar kapalıdır."""
+    amaç, veri, aktarım ve saklama satırları ve taslaktaki hukuki sebep ("KVKK md. 5/2-ç"; kullanıcı
+    kararı AS-70, 12.12.2026; basım uyarısı yok). Ayarın alanı (`donor_tckn_enabled`) F3'te gelir:
+    bugün ayar kapalıdır."""
     assert not hasattr(SchoolConfig, "donor_tckn_enabled") and gke.k9_acik() is False
     belge = _e04_belgesi(monkeypatch, k9_acik=k9_acik)
     dorduncu = [b.metin for b in _e04_bolumleri(belge)[4] if isinstance(b, evrak.Paragraf)]
@@ -3925,13 +3926,16 @@ def test_e04_bagisci_tckn_k9_ayarina_gore(k9_acik: bool, monkeypatch: pytest.Mon
     for satir in acik_satirlari:
         assert (satir in dorduncu) is k9_acik, satir
     assert (f"{am.MADDE_IMI} {am.TCKN_TUTULMAZ}" in dorduncu) is not k9_acik
-    # Hukuki sebebin yeri kesin değerle: doğrulanamayan sebep (taslağın "KVKK md. 5/2-ç"si) basılmaz.
+    # Hukuki sebep kesin değerle: taslaktaki "KVKK md. 5/2-ç" (AS-70).
     assert am.TCKN_HUKUKI_SEBEP == _BASILAN_TCKN_HUKUKI_SEBEP
     sebep_satirlari = [s for s in dorduncu if "kimlik no'da" in s]
-    assert sebep_satirlari == ([f"{am.ALT_MADDE_IMI} T.C. kimlik no'da: ………;"] if k9_acik else [])
+    assert sebep_satirlari == (
+        [f"{am.ALT_MADDE_IMI} {_BASILAN_TCKN_HUKUKI_SEBEP}"] if k9_acik else []
+    )
     assert "Okulun ayarı" not in _akis(belge) and "okulun ayarı" not in _akis(belge)
     uyarilar = gke.e04_belgesi(SchoolConfig.load(), gke.Secim())[1]
-    assert (am.UYARI_TCKN_HUKUKI_SEBEP in uyarilar) is k9_acik
+    assert not hasattr(am, "UYARI_TCKN_HUKUKI_SEBEP")
+    assert not any("kimlik no'sunun hukuki sebebi" in u for u in uyarilar)
 
 
 def test_e04_sayilari_kaynaklariyla_ayni() -> None:
@@ -3972,6 +3976,5 @@ def test_e04_metinleri_sozlukte_yazilidir() -> None:
         gke.E04_VERI_SORUMLUSU_YOK,
         am.UYARI_HUKUKI_SEBEP_ONERI,
         am.UYARI_OZEL_NITELIKLI_BENT,
-        am.UYARI_TCKN_HUKUKI_SEBEP,
     ]
     assert [m for m in dict.fromkeys(metinler) if f'**"{m}"**' not in sozluk] == []
