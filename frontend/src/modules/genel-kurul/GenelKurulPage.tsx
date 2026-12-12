@@ -7,6 +7,11 @@
 // taşımıyorsa (U1) planlamadan önce Birlik Dönemi'ndeki kural sürümü güncellemesine götürülür; bu bir
 // hesap bütünlüğü koşuludur (kural bulunmadan hesap yapılamaz). Planlamanın bilgi satırları (öğrenci
 // mevcudu ve tarihi, veli listesi önerisi) sunucunundur.
+//
+// Okulda hiç birlik dönemi yoksa (sunucunun `ilk_donem_durumu`) planlama ancak yeni açılan okulda,
+// okul kartında açılış tarihi varken yapılır (md. 9/1). Açılış tarihi de yoksa planlama düğmesi
+// çizilmez; ekran Birlik Dönemi → Geçiş Kurulumu'na ve okul kartına yönlendirir (F2 Windows sınaması
+// K1). Yeni okulda boş listenin öğüdü Ekim sonunu değil açılıştan iki ayı söyler.
 
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -27,6 +32,8 @@ import { PlanlaPenceresi } from "./Pencereler";
 import { genelKurulApi } from "./api";
 import type { GenelKurulListesi, GenelKurulOzeti } from "./api";
 import {
+  BIRLIK_DONEMI_YOK,
+  BIRLIK_DONEMI_YOK_BASVURUN,
   DUGME_PLANLA,
   DURUM_TR,
   GENEL_KURULLAR_OKUNAMADI,
@@ -34,6 +41,9 @@ import {
   GENEL_KURUL_BASLIGI,
   GENEL_KURUL_YOK,
   GENEL_KURUL_YOK_ACIKLAMASI,
+  GENEL_KURUL_YOK_ACIKLAMASI_YENI_OKUL,
+  GECIS_KURULUMU_AC,
+  OKUL_BILGILERI_AC,
   KURAL_SURUMU_AC,
   KURAL_SURUMU_GUNCELLENMELI,
   KURAL_SURUMU_GUNCELLENMELI_BASVURUN,
@@ -113,6 +123,11 @@ export default function GenelKurulPage() {
   const guncelleyebilir = yetki.acik("kural_surumu_guncelleme");
   const yazabilir = YAZMA_YETENEKLERI.some((y) => yetki.acik(y));
   const guncellenmeli = liste?.kural_surumu_guncellenmeli ?? false;
+  const ilkDonem = liste?.ilk_donem_durumu ?? null;
+  const donemYok = ilkDonem === "ACILIS_TARIHI_YOK";
+  // Yol bağlantıları yalnız o ekranı yazabilen role (sözlük §1 "Rol süzmesi").
+  const gecisAcabilir = yetki.acik("birlik_donemi_yazma");
+  const okulKartiYazabilir = yetki.acik("okul_karti_yazma");
 
   const sutunlar: Column<GenelKurulOzeti>[] = [
     { header: SUTUN_TUR, cell: (k) => TUR_TR[k.kind] },
@@ -127,7 +142,7 @@ export default function GenelKurulPage() {
           <h1 className="od-page-title">{GENEL_KURUL_BASLIGI}</h1>
           <p className="od-page-description">{GENEL_KURUL_ACIKLAMASI}</p>
         </div>
-        {secili === null && planlayabilir && liste !== null && !guncellenmeli && (
+        {secili === null && planlayabilir && liste !== null && !guncellenmeli && !donemYok && (
           <Button icon="event" onClick={() => setPlanla(true)}>
             {DUGME_PLANLA}
           </Button>
@@ -171,7 +186,40 @@ export default function GenelKurulPage() {
               </div>
             </div>
           )}
-          {planlayabilir && (
+          {planlayabilir && donemYok && (
+            <div
+              role="alert"
+              className="flex items-start gap-3 rounded-shape-sm bg-tertiary-container px-4 py-3 text-on-tertiary-container"
+            >
+              <Icon name="event_busy" size="lg" className="mt-0.5 shrink-0" />
+              <div className="min-w-0 space-y-1">
+                <p className="text-body-medium">
+                  {gecisAcabilir || okulKartiYazabilir
+                    ? BIRLIK_DONEMI_YOK
+                    : BIRLIK_DONEMI_YOK_BASVURUN}
+                </p>
+                <div className="flex flex-wrap gap-x-4 gap-y-1">
+                  {gecisAcabilir && (
+                    <Link
+                      to="/birlik-donemi/gecis-kurulumu"
+                      className="inline-flex text-label-large underline underline-offset-2"
+                    >
+                      {GECIS_KURULUMU_AC}
+                    </Link>
+                  )}
+                  {okulKartiYazabilir && (
+                    <Link
+                      to="/ayarlar?tab=okul"
+                      className="inline-flex text-label-large underline underline-offset-2"
+                    >
+                      {OKUL_BILGILERI_AC}
+                    </Link>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+          {planlayabilir && !donemYok && (
             <BilgiSatirlari
               bilgiler={liste.planlama_bilgileri}
               baslik={PLANLAMA_BILGILERI_BASLIGI}
@@ -183,7 +231,14 @@ export default function GenelKurulPage() {
               title={GENEL_KURUL_YOK}
               // U1: kural sürümü güncellenmeden genel kurul planlanmaz; "planlayarak başlayın"
               // öğüdü bantla çelişmesin diye o durumda verilmez (11b'nin notu).
-              description={planlayabilir && !guncellenmeli ? GENEL_KURUL_YOK_ACIKLAMASI : undefined}
+              // Birlik dönemi yokken (K1) de öğüt verilmez: planlama reddedilirdi, yol bantta.
+              description={
+                planlayabilir && !guncellenmeli && !donemYok
+                  ? ilkDonem === "YENI_OKUL"
+                    ? GENEL_KURUL_YOK_ACIKLAMASI_YENI_OKUL
+                    : GENEL_KURUL_YOK_ACIKLAMASI
+                  : undefined
+              }
             />
           ) : (
             <section aria-labelledby="gk-listesi" className="space-y-3">

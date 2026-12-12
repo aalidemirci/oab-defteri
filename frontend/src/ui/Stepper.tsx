@@ -6,7 +6,9 @@
 // "Geri"ye art arda basmadan istediği adıma döner (aile iskeletinin 18.09.2026 değerlendirmesi —
 // "Stepper tıklanamıyor"). Yalnız tamamlanmış adım tıklanır: gelecek adımın kendi
 // kaydet/doğrula kapısı vardır, "atlandı" adımın ise gösterecek ekranı yoktur.
-// `onSelect` verilmezse ray eskisi gibi salt görseldir.
+// `onSelect` verilmezse ray eskisi gibi salt görseldir. Öğede `selectable: true` verilirse tamamlanmamış
+// adım da tıklanır: tamamlanmış adıma bakılırken süren adıma dönüş (Genel Kurul sihirbazı; F2 Windows
+// sınaması K2). Gelecek adım yine tıklanmaz; bunu çağıran öğeyle seçer.
 
 import Icon from "./Icon";
 
@@ -18,6 +20,8 @@ export interface StepperItem {
   /** Material Symbols ikon adı (done durumunda yerine onay işareti gösterilir). */
   icon?: string;
   status: StepperStatus;
+  /** Tamamlanmamış adım da tıklanabilsin mi (`onSelect` verildiyse; "done" her zaman tıklanır). */
+  selectable?: boolean;
 }
 
 const NODE: Record<StepperStatus, string> = {
@@ -70,7 +74,10 @@ export default function Stepper({
             )}
           </>
         );
-        const selectable = onSelect !== undefined && item.status === "done";
+        const selectable =
+          onSelect !== undefined &&
+          item.status !== "current" &&
+          (item.status === "done" || item.selectable === true);
         return (
           <li
             key={item.key}

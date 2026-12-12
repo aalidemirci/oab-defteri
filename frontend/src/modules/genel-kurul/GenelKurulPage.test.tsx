@@ -160,6 +160,17 @@ import {
   DUGME_TUTANAK_TAMAMLA,
   GENEL_KURUL_YOK,
   GENEL_KURUL_YOK_ACIKLAMASI,
+  GENEL_KURUL_YOK_ACIKLAMASI_YENI_OKUL,
+  BIRLIK_DONEMI_YOK,
+  BIRLIK_DONEMI_YOK_BASVURUN,
+  BIRLIK_KISILERI_AC,
+  GECIS_KURULUMU_AC,
+  GUN_SAAT_EKSIK,
+  IKINCI_ILAN_BASLIGI,
+  IKINCI_ILAN_ONCE,
+  KISI_YOKSA_EKLEYIN,
+  OKUL_BILGILERI_AC,
+  DUGME_IKINCI_ILAN,
   GUNDEM_GEREKLI,
   ISARETLER_KAYDEDILDI,
   KATILIM_ISARETLERI_BASLIGI,
@@ -175,6 +186,7 @@ import {
   TUTANAK_TAMAMLANDI,
   YETER_SAYI_YOK_NOTU,
 } from "./metinler";
+import { KISI_BULUNAMADI } from "../gecis-kurulumu/metinler";
 import DkGenelKurulBolumu from "../organlar/DkGenelKurulBolumu";
 import { DUGME_OLUSTUR, DUGME_PDF, EVRAK_OLUSTURULAMADI } from "../evrak/metinler";
 
@@ -296,6 +308,7 @@ const LISTE: GenelKurulListesi = {
   ],
   acik_donem: 3,
   kural_surumu_guncellenmeli: false,
+  ilk_donem_durumu: null,
   planlama_bilgileri: [
     "Okul kartındaki öğrenci mevcudu 120 (15.09.2026 tarihli). Yeter sayı ilanda bu sayıdan hesaplanır ve dondurulur (md. 9/2); güncel değilse ilandan önce okul kartından güncelleyin.",
   ],
@@ -405,6 +418,17 @@ function uyelik(ek: Record<string, unknown>): GenelKurul["adaylar"][number] {
   } as unknown as GenelKurul["adaylar"][number];
 }
 
+/**
+ * Tarayıcının yarım gün-saat girişi (ör. "11.12.2026 --:00"): değer boş, `validity.badInput` açık.
+ * jsdom yarım girişi canlandırmaz; alanın geçerlilik durumu öğenin üstünde kurgulanır.
+ */
+function yarimGiris(alan: HTMLElement) {
+  Object.defineProperty(alan, "validity", {
+    configurable: true,
+    get: () => ({ ...({} as ValidityState), badInput: true, valid: false }),
+  });
+}
+
 /** Bildirimler kuyrukla tek tek görünür: öndekiler kapatılarak aranan bildirime ulaşılır. */
 async function bildirimiBekle(metin: string) {
   await waitFor(
@@ -505,6 +529,68 @@ describe("Genel Kurul — liste ve planlama", () => {
     expect(screen.queryByRole("button", { name: DUGME_PLANLA })).toBeNull();
   });
 
+  it("birlik dönemi ve açılış tarihi yoksa planlama yok; Geçiş Kurulumu'na ve okul kartına götürür (K1)", async () => {
+    gkMock.liste.mockResolvedValue({
+      ...LISTE,
+      kayitlar: [],
+      acik_donem: null,
+      ilk_donem_durumu: "ACILIS_TARIHI_YOK",
+    });
+    bas("yonetici", "/genel-kurul");
+    expect(await screen.findByText(BIRLIK_DONEMI_YOK)).toBeInTheDocument();
+    expect(screen.getByText(GENEL_KURUL_YOK)).toBeInTheDocument();
+    expect(screen.queryByText(GENEL_KURUL_YOK_ACIKLAMASI)).toBeNull();
+    expect(screen.queryByRole("button", { name: DUGME_PLANLA })).toBeNull();
+    expect(screen.getByRole("link", { name: GECIS_KURULUMU_AC })).toHaveAttribute(
+      "href",
+      "/birlik-donemi/gecis-kurulumu",
+    );
+    expect(screen.getByRole("link", { name: OKUL_BILGILERI_AC })).toHaveAttribute(
+      "href",
+      "/ayarlar?tab=okul",
+    );
+  });
+
+  it("birlik dönemi yokken iki ekranı da yazamayan planlayıcıya (sekreter) yol öğütlenmez (K1)", async () => {
+    gkMock.liste.mockResolvedValue({
+      ...LISTE,
+      kayitlar: [],
+      acik_donem: null,
+      ilk_donem_durumu: "ACILIS_TARIHI_YOK",
+    });
+    bas("sekreter", "/genel-kurul");
+    expect(await screen.findByText(BIRLIK_DONEMI_YOK_BASVURUN)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: GECIS_KURULUMU_AC })).toBeNull();
+    expect(screen.queryByRole("link", { name: OKUL_BILGILERI_AC })).toBeNull();
+    expect(screen.queryByRole("button", { name: DUGME_PLANLA })).toBeNull();
+  });
+
+  it("yeni açılan okulda boş listenin öğüdü açılıştan iki aydır, planlama açıktır (K1, md. 9/1)", async () => {
+    gkMock.liste.mockResolvedValue({
+      ...LISTE,
+      kayitlar: [],
+      acik_donem: null,
+      ilk_donem_durumu: "YENI_OKUL",
+    });
+    bas("yonetici", "/genel-kurul");
+    expect(await screen.findByText(GENEL_KURUL_YOK_ACIKLAMASI_YENI_OKUL)).toBeInTheDocument();
+    expect(screen.queryByText(GENEL_KURUL_YOK_ACIKLAMASI)).toBeNull();
+    expect(screen.queryByText(BIRLIK_DONEMI_YOK)).toBeNull();
+    expect(screen.getByRole("button", { name: DUGME_PLANLA })).toBeInTheDocument();
+  });
+
+  it("planlamada gün-saat alanında yarım giriş alan hatasıdır, istek gitmez (K5)", async () => {
+    const user = userEvent.setup();
+    bas("yonetici", "/genel-kurul");
+    await user.click(await screen.findByRole("button", { name: DUGME_PLANLA }));
+    const pencere = screen.getByRole("dialog");
+    yarimGiris(within(pencere).getByLabelText(/Birinci toplantının günü ve saati/));
+    await user.click(within(pencere).getByRole("button", { name: DUGME_PLANLA_KAYDET }));
+    expect(within(pencere).getByText(GUN_SAAT_EKSIK)).toBeInTheDocument();
+    expect(within(pencere).queryByText(BIRINCI_TOPLANTI_GEREKLI)).toBeNull();
+    expect(gkMock.planla).not.toHaveBeenCalled();
+  });
+
   it("liste okunamazsa hata bandı", async () => {
     gkMock.liste.mockRejectedValue(new Error("ağ"));
     bas("yonetici", "/genel-kurul");
@@ -564,6 +650,11 @@ describe("Genel Kurul — sihirbaz", () => {
     expect(screen.getByRole("heading", { name: "Planla" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: DUGME_TOPLANTI_BILGISI })).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Gündem" })).toHaveTextContent("Divan seçimi");
+    // Süren adıma (Çağrı) raydan dönülür; gelecek adım (İlan ve davet) tıklanmaz (Windows sınaması K2).
+    expect(screen.queryByRole("button", { name: /İlan ve davet adımına/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Çağrı adımına dön" }));
+    expect(screen.getByRole("heading", { name: "Çağrı" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Çağrı adımına dön" })).toBeNull();
   });
 
   it("sekreter yönetim kurulunun çağrısını yazar; gerekçe istenirse kutu açılır ve gerekçeyle gider", async () => {
@@ -780,6 +871,41 @@ describe("Genel Kurul — sihirbaz", () => {
     });
   });
 
+  it("ilk ilanda ikinci toplantının gün-saatinde yarım giriş alan hatasıdır; ilan tarihsiz gitmez (K5)", async () => {
+    const user = userEvent.setup();
+    gkMock.ayrinti.mockResolvedValue(kurul({ status: "CAGRILDI", called_by: "YONETIM_KURULU" }));
+    bas("sekreter");
+    await user.click(await screen.findByRole("button", { name: DUGME_ILAN }));
+    const pencere = screen.getByRole("dialog");
+    yarimGiris(within(pencere).getByLabelText(/İkinci toplantının günü/));
+    await user.click(within(pencere).getByRole("button", { name: DUGME_ILAN }));
+    expect(within(pencere).getByText(GUN_SAAT_EKSIK)).toBeInTheDocument();
+    expect(gkMock.ilan).not.toHaveBeenCalled();
+  });
+
+  it("yeter sayı yokken ikinci toplantının günü ilan edilmediyse Toplantı adımı önce ilana götürür (K5)", async () => {
+    const user = userEvent.setup();
+    gkMock.ayrinti.mockResolvedValue(
+      kurul({
+        status: "YETER_SAYI_YOK",
+        called_by: "YONETIM_KURULU",
+        quorum_required: 64,
+        first_attendee_count: 10,
+        second_meeting_at: null,
+      }),
+    );
+    bas("sekreter");
+    expect(await screen.findByText(IKINCI_ILAN_ONCE)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: DUGME_IKINCI_TOPLANTI })).toBeNull();
+    await user.click(screen.getByRole("button", { name: DUGME_IKINCI_ILAN }));
+    const pencere = screen.getByRole("dialog", { name: IKINCI_ILAN_BASLIGI });
+    // İkinci ilanda alan zorunludur; yarım giriş "tam girin" der.
+    yarimGiris(within(pencere).getByLabelText(/İkinci toplantının günü/));
+    await user.click(within(pencere).getByRole("button", { name: DUGME_IKINCI_ILAN }));
+    expect(within(pencere).getByText(GUN_SAAT_EKSIK)).toBeInTheDocument();
+    expect(gkMock.ikinciIlan).not.toHaveBeenCalled();
+  });
+
   it("birinci toplantının sayıları; yeter sayı yoksa not ve ikinci toplantı düğmesi", async () => {
     const user = userEvent.setup();
     gkMock.ayrinti.mockResolvedValue(
@@ -792,7 +918,13 @@ describe("Genel Kurul — sihirbaz", () => {
     );
     gkMock.birinciToplanti.mockResolvedValue(
       sonuc(
-        kurul({ status: "YETER_SAYI_YOK", called_by: "YONETIM_KURULU", first_attendee_count: 10 }),
+        kurul({
+          status: "YETER_SAYI_YOK",
+          called_by: "YONETIM_KURULU",
+          first_attendee_count: 10,
+          // İkinci toplantının günü ilk ilanda girildi: toplantı doğrudan kaydedilir.
+          second_meeting_at: "2026-11-05T10:00:00+03:00",
+        }),
       ),
     );
     bas("yonetici");
@@ -927,6 +1059,62 @@ describe("Genel Kurul — sihirbaz", () => {
     // Sekreter dönem geçişini onaylamaz (U32): önizleme görünür, düğme yok.
     expect(await screen.findByText("2026-2027 birlik dönemi · Hazırlık")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: DUGME_DONEM_GECISI })).toBeNull();
+  });
+
+  it("divan ve aday pencerelerinde eşleşen kişi yoksa Birlik Kişileri'ne yönlendirir (K3)", async () => {
+    const user = userEvent.setup();
+    gkMock.ayrinti.mockResolvedValue(kurul({ ...YAPILDI }));
+    bas("sekreter");
+    await user.click(await screen.findByRole("button", { name: DUGME_DIVAN }));
+    const divan = screen.getByRole("dialog", { name: DIVAN_PENCERESI_BASLIGI });
+    await user.type(within(divan).getAllByRole("combobox")[0], "Zzz");
+    expect(await within(divan).findByText(KISI_BULUNAMADI)).toBeInTheDocument();
+    expect(within(divan).getByText(KISI_YOKSA_EKLEYIN, { exact: false })).toBeInTheDocument();
+    expect(within(divan).getByRole("link", { name: BIRLIK_KISILERI_AC })).toHaveAttribute(
+      "href",
+      "/kisiler?tab=birlik",
+    );
+    await user.click(within(divan).getByRole("button", { name: "Vazgeç" }));
+
+    await user.click(screen.getByRole("button", { name: DUGME_ADAY }));
+    const aday = screen.getByRole("dialog", { name: ADAY_PENCERESI_BASLIGI });
+    await user.type(within(aday).getByRole("combobox", { name: /^Kişi/ }), "Zzz");
+    expect(await within(aday).findByRole("link", { name: BIRLIK_KISILERI_AC })).toHaveAttribute(
+      "href",
+      "/kisiler?tab=birlik",
+    );
+    // Eşleşen kişi varken ipucu yoktur.
+    await user.clear(within(aday).getByRole("combobox", { name: /^Kişi/ }));
+    await user.type(within(aday).getByRole("combobox", { name: /^Kişi/ }), "Deniz");
+    expect(await within(aday).findByRole("option", { name: /Deniz Uydurma/ })).toBeInTheDocument();
+    expect(within(aday).queryByRole("link", { name: BIRLIK_KISILERI_AC })).toBeNull();
+  });
+
+  it("oylanan tahmini bütçe ekranda 'Görüşüldü'dür, oylar kalır; öteki madde 'Kabul edildi' (K4, U22)", async () => {
+    gkMock.ayrinti.mockResolvedValue(
+      kurul({
+        ...YAPILDI,
+        gundem: [
+          {
+            ...madde(21, 1, "TAHMINI_BUTCE", "Tahmini bütçenin görüşülmesi"),
+            result: "KABUL",
+            votes_for: 27,
+            votes_against: 1,
+          },
+          {
+            ...madde(22, 2, "DIGER", "Okul bahçesinin düzenlenmesi"),
+            result: "KABUL",
+            votes_for: 20,
+            votes_against: 2,
+          },
+        ],
+      }),
+    );
+    bas("yonetici");
+    const gundem = await screen.findByRole("list", { name: "Gündem" });
+    expect(gundem).toHaveTextContent("Tahmini bütçe · Görüşüldü · Kabul 27 · Ret 1");
+    expect(gundem).not.toHaveTextContent("Tahmini bütçe · Kabul edildi");
+    expect(gundem).toHaveTextContent("Diğer · Kabul edildi · Kabul 20 · Ret 2");
   });
 
   it("dönem geçişini yalnız program yöneticisi onaylar (U32)", async () => {

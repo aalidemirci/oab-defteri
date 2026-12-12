@@ -134,6 +134,11 @@ interface AutocompleteProps<T> {
   debounceMs?: number;
   /** Boş sonuçta gösterilecek metin. */
   emptyText?: string;
+  /**
+   * Boş sonuçta metnin altında gösterilecek isteğe bağlı ipucu (ör. kaydın nereden ekleneceği ve
+   * bağlantısı). Liste içinde çizilir; listeye tıklama dışarı tıklama sayılmaz, bağlantı çalışır.
+   */
+  emptyHint?: ReactNode;
   /** Hiç sonuç yokken serbest metin kabul edilsin mi (örn. "Diğer" payaşları). */
   allowFreeText?: boolean;
   /** allowFreeText=true ise serbest yazıldıkça çağrılır. */
@@ -167,6 +172,7 @@ export default function Autocomplete<T>({
   minChars = 2,
   debounceMs = 300,
   emptyText = "Sonuç bulunamadı.",
+  emptyHint,
   allowFreeText = false,
   onFreeText,
   freeText = "",
@@ -492,6 +498,7 @@ export default function Autocomplete<T>({
                     (“{query.trim()}” serbest metin olarak kalır)
                   </span>
                 )}
+                {emptyHint && <div className="mt-1 text-body-small">{emptyHint}</div>}
               </li>
             ) : (
               results.map((item, i) => {

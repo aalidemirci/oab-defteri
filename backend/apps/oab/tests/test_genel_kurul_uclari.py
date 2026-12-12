@@ -200,6 +200,7 @@ def test_olagan_genel_kurul_sihirbazi_ikinci_toplantida_secim_ve_donem_gecisi() 
     liste = _yanit(_iste("GET", f"{API}/assemblies/"))
     assert [k["id"] for k in liste["kayitlar"]] == [pk]
     assert liste["kural_surumu_guncellenmeli"] is False
+    assert liste["ilk_donem_durumu"] is None
 
     # Çağrı: program yöneticisi yönetim kurulunun çağrısını yazmaz (servisin daraltması, §7.1 "Kim");
     # sekreterde gerekçesiz 400 `gerekce_gerekli` (S1), gerekçeyle geçer.
@@ -346,7 +347,19 @@ def test_yeni_okul_sihirbazi_mudurun_daveti_ve_ilk_donemin_acilisi() -> None:
     geçişi: hazırlık dönemi açılır, kapanacak dönem yoktur."""
     g.ders_yillari()
     g.mevcut()
+    # Dönem de açılış tarihi de yokken liste bunu söyler (ekran planlamayı göstermez) ve planlama
+    # reddedilir; açılış tarihi girilince yol yeni okulunkidir.
+    assert _yanit(_iste("GET", f"{API}/assemblies/"))["ilk_donem_durumu"] == "ACILIS_TARIHI_YOK"
+    ret = _iste(
+        "POST",
+        f"{API}/assemblies/",
+        {"kind": "OLAGAN", "first_meeting_at": "2026-10-20T10:00:00+03:00"},
+    )
+    assert ret.status_code == 400 and gk.YENI_OKUL_ACILIS_TARIHI_YOK in json.dumps(
+        ret.json(), ensure_ascii=False
+    )
     SchoolConfig.objects.filter(pk=SchoolConfig.SINGLETON_PK).update(opened_on=date(2026, 9, 7))
+    assert _yanit(_iste("GET", f"{API}/assemblies/"))["ilk_donem_durumu"] == "YENI_OKUL"
     kurul = _yanit(
         _iste(
             "POST",

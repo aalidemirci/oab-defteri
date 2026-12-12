@@ -67,4 +67,26 @@ describe("Stepper", () => {
     expect(onSelect).toHaveBeenCalledTimes(1);
     expect(onSelect).toHaveBeenCalledWith("a", 0);
   });
+
+  it("selectable verilen tamamlanmamış adım da düğmedir; güncel adım ve öteki gelecek adım değildir", async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    const ogeler: StepperItem[] = [
+      { key: "a", label: "Planla", status: "current" },
+      { key: "b", label: "Çağrı", status: "upcoming", selectable: true },
+      { key: "c", label: "İlan", status: "upcoming" },
+    ];
+    render(<Stepper items={ogeler} onSelect={onSelect} />);
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Çağrı adımına dön" }));
+    expect(onSelect).toHaveBeenCalledWith("b", 1);
+    // Güncel adımda `selectable` yok sayılır.
+    render(
+      <Stepper
+        items={[{ key: "x", label: "Tutanak", status: "current", selectable: true }]}
+        onSelect={onSelect}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: /Tutanak/ })).not.toBeInTheDocument();
+  });
 });

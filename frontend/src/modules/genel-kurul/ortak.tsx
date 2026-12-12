@@ -36,6 +36,7 @@ import {
   EK_KAYDEDILDI,
   EK_KAYDEDILEMEDI,
   EK_YOK,
+  GUN_SAAT_EKSIK,
   KAYDEDILIYOR,
 } from "./metinler";
 
@@ -45,6 +46,22 @@ const YEREL_FARK = "+03:00";
 /** `datetime-local` değeri → sunucunun anı ("2026-10-20T10:00" → "2026-10-20T10:00:00+03:00"). */
 export function yerelAn(deger: string): string {
   return `${deger}:00${YEREL_FARK}`;
+}
+
+/**
+ * Gün-saat alanının hatası. Tarayıcı yarım girişte (ör. gün girilmiş, saat "--:--") alanın değerini
+ * boş döndürür ve `validity.badInput`'u açar: boş değer "girilmedi" sanılıp kayıt sessizce tarihsiz
+ * gitmesin diye yarım giriş `GUN_SAAT_EKSIK`'tir (F2 Windows sınaması K5). Değer boşsa ve alan
+ * zorunluysa `bosHata` döner; yoksa `undefined`.
+ */
+export function gunSaatHatasi(
+  alan: HTMLInputElement | null,
+  deger: string,
+  bosHata?: string,
+): string | undefined {
+  if (deger === "" && alan !== null && alan.validity.badInput) return GUN_SAAT_EKSIK;
+  if (deger === "") return bosHata;
+  return undefined;
 }
 
 /** Sunucunun anı → `datetime-local` değeri (yerel farkla döner; ilk on altı karakter). */

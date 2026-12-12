@@ -148,6 +148,7 @@ import {
   DUGME_GUNDEM_SIRASI,
   DUGME_IBRA,
   DUGME_IKINCI_ILAN,
+  IKINCI_ILAN_ONCE,
   DUGME_IKINCI_TOPLANTI,
   DUGME_ILAN,
   DUGME_IPTAL,
@@ -200,7 +201,6 @@ import {
   SECIM_IPTAL_EDILEMEDI,
   SECIM_IPTAL_METNI,
   SONRASI_BASLIGI,
-  SONUC_TR,
   TEFBIS_ACIKLAMASI,
   TEFBIS_BASLIGI,
   TOPLANTI_BASLIGI,
@@ -218,6 +218,7 @@ import {
   YK_GOREV_BOLUMU_AC,
   duzeltmeMetni,
   genelKurulAdi,
+  gundemSonucuMetni,
   isaretOnerisi,
   oyMetni,
   oySayisi,
@@ -337,7 +338,7 @@ function GundemListesi({
                 GUNDEM_TURU_TR[m.kind],
                 m.added_by_vote ? OYLAMAYLA_EKLENDI : null,
                 m.removed_by_vote ? GUNDEMDEN_CIKARILDI : null,
-                m.result ? SONUC_TR[m.result] : null,
+                gundemSonucuMetni(m.kind, m.result),
                 m.votes_for !== null || m.votes_against !== null
                   ? oyMetni(m.votes_for, m.votes_against, m.present_count)
                   : null,
@@ -592,8 +593,14 @@ export default function GenelKurulAyrintisi({
     label: a.label,
     icon: a.icon,
     status: i === gosterilen ? "current" : i < sure ? "done" : "upcoming",
+    // Tamamlanmış adıma bakılırken süren adıma da raydan dönülür (F2 Windows sınaması K2); gelecek
+    // adım tıklanmaz.
+    selectable: i === sure,
   }));
   const ikinciIlan = kurul.ilanlar.length > 1 || kurul.second_announced_on !== null;
+  // Yeter sayı sağlanamadı, ikinci toplantının günü ne ilk ilanda ne ikinci ilanda girildi.
+  const ikinciIlanGerekli =
+    st === "YETER_SAYI_YOK" && !ikinciIlan && kurul.second_meeting_at === null;
   const ekYazilir = (m: GundemMaddesi) =>
     acikKurul &&
     !m.removed_by_vote &&
@@ -767,6 +774,11 @@ export default function GenelKurulAyrintisi({
           {YETER_SAYI_YOK_NOTU}
         </p>
       )}
+      {ikinciIlanGerekli && (
+        <p role="note" className="text-body-medium text-on-surface">
+          {IKINCI_ILAN_ONCE}
+        </p>
+      )}
       <dl className="grid gap-3 sm:grid-cols-2">
         <Bilgi etiket={`${TOPLANTI_TR.BIRINCI} · ${ALAN_KATILAN}`}>
           {deger(kurul.first_attendee_count)}
@@ -832,7 +844,17 @@ export default function GenelKurulAyrintisi({
             {DUGME_BIRINCI_TOPLANTI}
           </Button>
         )}
-        {yaz && st === "YETER_SAYI_YOK" && (
+        {/* İkinci toplantının günü ilan edilmediyse sunucu toplantıyı reddeder: önce ilan (K5). */}
+        {yaz && ikinciIlanGerekli && (
+          <Button
+            variant="tonal"
+            icon="campaign"
+            onClick={() => setPencere({ tur: "ikinci_ilan" })}
+          >
+            {DUGME_IKINCI_ILAN}
+          </Button>
+        )}
+        {yaz && st === "YETER_SAYI_YOK" && !ikinciIlanGerekli && (
           <Button icon="groups" onClick={() => setPencere({ tur: "toplanti", toplanti: "IKINCI" })}>
             {DUGME_IKINCI_TOPLANTI}
           </Button>
