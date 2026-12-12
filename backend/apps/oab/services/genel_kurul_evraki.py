@@ -145,6 +145,7 @@ from __future__ import annotations
 import calendar
 import hashlib
 import logging
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -2252,6 +2253,23 @@ def _secim_bolumu(
     return bloklar
 
 
+_BOLUM_HARFI: Final = re.compile(r"^[A-Z]\. ")
+
+
+def _harfle(bloklar: list[evrak.Blok]) -> tuple[evrak.Blok, ...]:
+    """Bölüm başlıklarını ("A. Toplantı") basılan sıraya göre yeniden harfler: gündemde olmayan bölüm
+    (olağanüstü genel kurulda ibra, Denetleme Kurulu seçimi) basılmayınca harf atlanmaz (Windows
+    sınaması 12.12.2026; E10'da "C"den "E"ye geçiyordu). Bütün bölümler basılınca metin değişmez."""
+    sonuc: list[evrak.Blok] = []
+    sira = 0
+    for blok in bloklar:
+        if isinstance(blok, evrak.AltBaslik) and _BOLUM_HARFI.match(blok.metin):
+            blok = evrak.AltBaslik(f"{chr(ord('A') + sira)}. {blok.metin[3:]}")
+            sira += 1
+        sonuc.append(blok)
+    return tuple(sonuc)
+
+
 def e10_belgesi(konu: models.Model, secim: Secim) -> tuple[evrak.Belge, tuple[str, ...]]:
     """E10'un içerik modeli (tasarım §9.6 E10; GNL-OAB-FR-004; §12.A `tutanak.html` UYARLA): toplantı,
     açılış ve divan, gündem maddelerinin sonuçları ve gündem değişikliğinin oylaması (md. 9/4), ibra
@@ -2299,7 +2317,7 @@ def e10_belgesi(konu: models.Model, secim: Secim) -> tuple[evrak.Belge, tuple[st
         evrak.Imza(sahipler=tuple(sahipler), tarih=_gun(_yapildigi_gun(kurul))),
         evrak.Dipnot(evrak.KISISEL_VERI_DIPNOTU),
     ]
-    belge = evrak.Belge(kod=E10, antet=_antet(), bloklar=tuple(bloklar))
+    belge = evrak.Belge(kod=E10, antet=_antet(), bloklar=_harfle(bloklar))
     return belge, tuple(uyarilar.liste)
 
 
@@ -2588,7 +2606,7 @@ def e13_belgesi(konu: models.Model, secim: Secim) -> tuple[evrak.Belge, tuple[st
         ),
         evrak.Dipnot(evrak.KISISEL_VERI_DIPNOTU),
     ]
-    belge = evrak.Belge(kod=E13, antet=_antet(), bloklar=tuple(bloklar))
+    belge = evrak.Belge(kod=E13, antet=_antet(), bloklar=_harfle(bloklar))
     return belge, tuple(uyarilar.liste)
 
 

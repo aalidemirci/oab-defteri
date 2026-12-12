@@ -23,7 +23,7 @@ import { Dayanak, UyariGerekceAlani, useUyariGerekce } from "../uyum/UyariGerekc
 import { atifAyir } from "../uyum/hatalar";
 import { GEREKCEYLE_KAYDET } from "../uyum/metinler";
 import { ekYedekDosyaAdi, genelKurulApi } from "./api";
-import type { Ek, GerekceEki, KuralOzeti } from "./api";
+import type { Ek, GenelKurul, GerekceEki, KuralOzeti } from "./api";
 import {
   BILGILER_BASLIGI,
   DOSYA_SECIN,
@@ -44,6 +44,12 @@ import {
 const YEREL_FARK = "+03:00";
 
 /** `datetime-local` değeri → sunucunun anı ("2026-10-20T10:00" → "2026-10-20T10:00:00+03:00"). */
+/** Gündeminde ibra maddesi olan genel kurul mu (md. 11/1-c). Olağan genel kurulun tohumunda vardır;
+ * olağanüstüde yalnız çağrıda girildiyse. Yoksa ibra bölümü ve ibra belgeleri (E11, E12) çizilmez. */
+export function ibraGundemde(kurul: Pick<GenelKurul, "gundem">): boolean {
+  return kurul.gundem.some((m) => m.kind === "IBRA");
+}
+
 export function yerelAn(deger: string): string {
   return `${deger}:00${YEREL_FARK}`;
 }

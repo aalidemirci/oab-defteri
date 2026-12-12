@@ -392,6 +392,14 @@ DUZELTME_KARAR: Final = (
 #: Sıra değişikliğinin bilgi satırı (md. 9/4 birinci cümle; MA-16: kural değildir).
 SIRA_BILGISI: Final = "Genel kurul gündem maddelerini sırasıyla görüşür (md. 9/4)."
 
+#: Toplantının sonucu toplantı gününden önce girilince yazılan akış satırı (Windows sınaması
+#: 12.12.2026; kullanıcı "düzelt" dedi, 12.12.2026). Yönetmelik hükmü değildir, atıf basılmaz; sert
+#: engel değildir (altın kural 3): girilen gün yanlış olabilir, kayıt gerekçesiyle geçer.
+ILERI_TARIHLI_TOPLANTI_AKISI: Final = "akis.genel_kurul_ileri_tarihli_toplanti"
+ILERI_TARIHLI_TOPLANTI: Final = (
+    "Toplantının günü ({gun}) henüz gelmedi; sonucu toplantı yapıldıktan sonra girilir. Gün yanlış "
+    "girildiyse önce ilandan düzeltin; kayıt gerekçesiyle geçer (program uyarısıdır)."
+)
 #: Olağan genel kurulun yönetim kurulu kararı bağı yokluğunun akış satırı (kullanıcı kararı S1;
 #: Yönetmelik maddesi değildir, atıf basılmaz; F1c'nin yedek çağrısı emsali).
 KARARSIZ_CAGRI_AKISI: Final = "akis.genel_kurul_cagri_karar_bagi"
@@ -1942,6 +1950,23 @@ def _katilim_alanlari(
     return ["attendance_by_kind", "parent_students_count", "observer_count"]
 
 
+def _ileri_tarih_denetimi(tur: _Tur, toplanti_ani: datetime) -> None:
+    """Toplantının yerel günü bugünden sonraysa akış sapması (gerekçesiz geçmez); değilse yok."""
+    gun = yerel_gun(toplanti_ani)
+    if gun <= timezone.localdate():
+        return
+    mesaj = ILERI_TARIHLI_TOPLANTI.format(gun=gun.strftime("%d.%m.%Y"))
+    uyum.akis_sapmasi(
+        ILERI_TARIHLI_TOPLANTI_AKISI,
+        mesaj,
+        donem=tur.donem,
+        konu=tur.kurul,
+        gerekce=tur.gerekce,
+        hazirlik_yazimi=True,
+    )
+    tur.akis(ILERI_TARIHLI_TOPLANTI_AKISI, mesaj)
+
+
 @transaction.atomic
 def birinci_toplanti(
     kurul: GeneralAssembly, *, katilim: Katilim, gerekce: uyum.Gerekce | None = None
@@ -1957,6 +1982,8 @@ def birinci_toplanti(
     if guncel.quorum_required is None:  # tür daraltması: ilandan sonra yeter sayı doludur (U7)
         raise ValueError(DURUM_GECERSIZ)
     tur = _Tur(guncel, gerekce)
+    if guncel.first_meeting_at is not None:
+        _ileri_tarih_denetimi(tur, guncel.first_meeting_at)
     guncel.first_attendee_count = katilim.attendee_count
     alanlar = ["first_attendee_count", "status", *_katilim_alanlari(guncel, katilim, dagilim)]
     if katilim.attendee_count >= guncel.quorum_required:
@@ -1983,6 +2010,7 @@ def ikinci_toplanti(
         raise ValueError(IKINCI_TOPLANTI_TARIHI_YOK)
     dagilim = _katilim_dogrula(katilim)
     tur = _Tur(guncel, gerekce)
+    _ileri_tarih_denetimi(tur, guncel.second_meeting_at)
     sonuc = uyum.denetle(
         "genel_kurul.ikinci_toplanti_cogunluk_aranmaz",
         True,

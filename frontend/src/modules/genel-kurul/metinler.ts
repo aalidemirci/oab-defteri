@@ -407,10 +407,13 @@ export const TUTANAK_BILGILERI_KAYDEDILDI = "Tutanağın bilgileri kaydedildi.";
 export const TUTANAK_BILGILERI_KAYDEDILEMEDI = "Tutanağın bilgileri kaydedilemedi.";
 export const DUGME_TUTANAK_TAMAMLA = "Tutanağı tamamla";
 export const TUTANAK_TAMAMLA_BASLIGI = "Tutanak tamamlansın mı?";
-export const TUTANAK_TAMAMLA_METNI =
+/** Olağanüstü genel kurulun onay metni (dönem açmaz, md. 13/8): olağan cümlesi yoktur. */
+export const TUTANAK_TAMAMLA_METNI_OLAGANUSTU =
   "Tutanak tamamlanınca gündem, divan ve seçim kayıtları değişmez; katılım sayısı yalnız gerekçeli " +
-  "düzeltmeyle değişir. Açık eksikler gerekçesiyle kayda geçer. " +
-  "Olağan genel kurulda yeni birlik dönemi program yöneticisinin onayıyla açılır.";
+  "düzeltmeyle değişir. Açık eksikler gerekçesiyle kayda geçer.";
+export const TUTANAK_TAMAMLA_METNI =
+  TUTANAK_TAMAMLA_METNI_OLAGANUSTU +
+  " Olağan genel kurulda yeni birlik dönemi program yöneticisinin onayıyla açılır.";
 export const TUTANAK_TAMAMLANDI = "Tutanak tamamlandı.";
 export const TUTANAK_TAMAMLANAMADI = "Tutanak tamamlanamadı.";
 

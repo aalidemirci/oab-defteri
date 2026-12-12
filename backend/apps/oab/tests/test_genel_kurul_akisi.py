@@ -1782,3 +1782,20 @@ def test_secim_tutanak_ve_donem_gecisi_denetim_izine_duser() -> None:
         ).values_list("compliance_item_id", flat=True)
     ) >= set(takvim)
     assert denetim_izi.zinciri_dogrula() == []
+
+
+def test_ileri_tarihli_toplantinin_sonucu_gerekce_ister(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Toplantının günü gelmeden girilen sonuç akış sapmasıdır: gerekçesiz geçmez, gerekçeyle kayda
+    geçer (Windows sınaması 12.12.2026; altın kural 3, sert engel değil). Günü gelen toplantı gerekçe
+    istemez."""
+    gun = gko.BIRINCI_GUN
+    kurul = gko.ilanli_olagan(second_meeting_at=gko.an(gun + timedelta(days=7)))
+    monkeypatch.setattr(timezone, "localdate", lambda: gun - timedelta(days=1))
+    with pytest.raises(GerekceGerekli):
+        gk.birinci_toplanti(kurul, katilim=gko.katilim(10))
+    sonuc = gk.birinci_toplanti(kurul, katilim=gko.katilim(10), gerekce=gko.GEREKCE)
+    (satir,) = [u for u in sonuc.uyarilar if u["kural"] == gk.ILERI_TARIHLI_TOPLANTI_AKISI]
+    assert "20.10.2026" in satir["mesaj"]
+    monkeypatch.setattr(timezone, "localdate", lambda: gun + timedelta(days=7))
+    gk.ikinci_toplanti(kurul, katilim=gko.katilim(9))
+    assert GeneralAssembly.objects.get(pk=kurul.pk).status == "YAPILDI"

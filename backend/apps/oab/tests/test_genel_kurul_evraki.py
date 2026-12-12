@@ -1345,6 +1345,28 @@ def test_e09_olaganustu_genel_kurulda_denetleme_kurulu_bolumu_yok() -> None:
     e13, _ = gke.e13_belgesi(kurul, gke.Secim())
     assert gke.E13_BOLUMLER[2] not in _akis(e13)
     assert gke.IS_DK_GOREV_BOLUMU not in _akis(e13)
+    # Basılmayan bölüm harf atlatmaz (Windows sınaması 12.12.2026).
+    e10, _ = gke.e10_belgesi(kurul, gke.Secim())
+    for belge in (e10, e13):
+        harfler = [
+            b.metin[0]
+            for b in belge.bloklar
+            if isinstance(b, evrak.AltBaslik) and gke._BOLUM_HARFI.match(b.metin)
+        ]
+        assert harfler == [chr(ord("A") + i) for i in range(len(harfler))]
+    assert "D. Seçim sonuçları (md. 10/1-d, 11/1-a, b)" in _akis(e10)
+
+
+def test_harfle_butun_bolumler_basilinca_metni_degistirmez() -> None:
+    bloklar: list[evrak.Blok] = [evrak.AltBaslik(b) for b in gke.E10_BOLUMLER]
+    assert gke._harfle(bloklar) == tuple(bloklar)
+    eksik = gke._harfle(
+        [evrak.AltBaslik(gke.E10_BOLUMLER[0]), evrak.AltBaslik(gke.E10_BOLUMLER[4])]
+    )
+    assert [b.metin for b in eksik if isinstance(b, evrak.AltBaslik)] == [
+        gke.E10_BOLUMLER[0],
+        "B. Seçim sonuçları (md. 10/1-d, 11/1-a, b)",
+    ]
 
 
 def _iki_sutun(belge: evrak.Belge, bolum: str) -> dict[str, str]:
