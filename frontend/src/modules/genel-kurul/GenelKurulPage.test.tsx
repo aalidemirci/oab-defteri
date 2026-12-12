@@ -188,6 +188,8 @@ import {
   DUGME_SECIM_IPTAL,
   SECIM_IPTAL_BASLIGI,
   TUTANAK_SONRASI_DUZELTME_NOTU,
+  IBRA_BASLIGI,
+  TUTANAK_TAMAMLA_METNI_OLAGANUSTU,
 } from "./metinler";
 import { KISI_BULUNAMADI } from "../gecis-kurulumu/metinler";
 import DkGenelKurulBolumu from "../organlar/DkGenelKurulBolumu";
@@ -1159,6 +1161,76 @@ describe("Genel Kurul — sihirbaz", () => {
     bas("yonetici");
     expect(await screen.findByText(OLAGANUSTU_DONEM_ACMAZ)).toBeInTheDocument();
     expect(gkMock.donemGecisi).not.toHaveBeenCalled();
+  });
+
+  it("son işlemin uyarısı kurulun açık uyarılarında da varsa bir kez görünür (Windows sınaması 12.12.2026)", async () => {
+    const user = userEvent.setup();
+    const uyari = {
+      kural: "akis.genel_kurul_basvuru_yazisi",
+      atif: "",
+      mesaj: "Uydurma: başvuru yazısı bağlanmadı.",
+      durum: "eksik" as const,
+      paket: "",
+      rev: 0,
+    };
+    gkMock.ayrinti.mockResolvedValue(
+      kurul({
+        oturum: {
+          cagiranlar: [{ called_by: "YONETIM_KURULU", yol: "genel" }],
+          uretilebilir_belgeler: [],
+        },
+      }),
+    );
+    gkMock.cagir.mockResolvedValueOnce({
+      ...sonuc(kurul({ status: "CAGRILDI", called_by: "YONETIM_KURULU", rule_warnings: [uyari] })),
+      uyarilar: [uyari],
+    });
+    bas("sekreter");
+    await user.click(await screen.findByRole("button", { name: DUGME_CAGRI }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: DUGME_CAGRI }));
+    expect(await screen.findByText(CAGRI_KAYDEDILDI)).toBeInTheDocument();
+    expect(screen.getAllByText("Uydurma: başvuru yazısı bağlanmadı.")).toHaveLength(1);
+  });
+
+  it("gündeminde ibra olmayan olağanüstü genel kurulda ibra bölümü, ibra belgeleri ve olağan cümlesi yok", async () => {
+    const user = userEvent.setup();
+    gkMock.ayrinti.mockResolvedValue(
+      kurul({
+        status: "YAPILDI",
+        kind: "OLAGANUSTU",
+        opens_term: null,
+        called_by: "UYE_BASVURUSU",
+        held_at_meeting: "IKINCI",
+        gundem: [madde(16, 1, "SECIM_YK", "Yönetim kurulu seçimi")],
+        oturum: { cagiranlar: [], uretilebilir_belgeler: ["E10", "E12"] },
+      }),
+    );
+    bas("yonetici");
+    expect(await screen.findByText("Genel kurul toplantı tutanağı")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: IBRA_BASLIGI })).toBeNull();
+    expect(
+      screen.queryByText("İbra edilmediğine dair il/ilçe millî eğitim müdürlüğüne resmî yazı"),
+    ).toBeNull();
+    await user.click(screen.getByRole("button", { name: DUGME_TUTANAK_TAMAMLA }));
+    const tamamla = screen.getByRole("dialog");
+    expect(within(tamamla).getByText(TUTANAK_TAMAMLA_METNI_OLAGANUSTU)).toBeInTheDocument();
+    expect(within(tamamla).queryByText(/Olağan genel kurulda yeni birlik dönemi/)).toBeNull();
+  });
+
+  it("olağan genel kurulda ibra bölümü ve ibra belgesi durur", async () => {
+    gkMock.ayrinti.mockResolvedValue(
+      kurul({
+        status: "YAPILDI",
+        called_by: "YONETIM_KURULU",
+        held_at_meeting: "BIRINCI",
+        oturum: { cagiranlar: [], uretilebilir_belgeler: ["E10", "E12"] },
+      }),
+    );
+    bas("yonetici");
+    expect(await screen.findByRole("heading", { name: IBRA_BASLIGI })).toBeInTheDocument();
+    expect(
+      await screen.findByText("İbra edilmediğine dair il/ilçe millî eğitim müdürlüğüne resmî yazı"),
+    ).toBeInTheDocument();
   });
 
   it("iptal yalnız program yöneticisinde ve gerekçeyle", async () => {

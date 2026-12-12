@@ -87,7 +87,7 @@ import {
   adliKayitMetni,
   kayitliMetni,
 } from "./metinler";
-import { SayiAlani, YazmaPenceresi, dosyayiKaydet, sayiOku } from "./ortak";
+import { SayiAlani, YazmaPenceresi, dosyayiKaydet, ibraGundemde, sayiOku } from "./ortak";
 
 /** Genel Kurul ekranındaki belgeler (katalog sırasıyla; E04 ve E14 burada değil). */
 export const GK_BELGELERI = [
@@ -102,6 +102,11 @@ export const GK_BELGELERI = [
   "E12",
   "E13",
 ] as const;
+
+/** Yalnız ibrası görüşülen genel kurulun belgeleri (md. 11/1-c; E11 teslim tutanağı, E12 resmî yazı).
+ * Gündeminde ibra maddesi olmayan genel kurulda (olağanüstü) kartları çizilmez (Windows sınaması
+ * 12.12.2026). */
+const IBRA_BELGELERI: ReadonlySet<string> = new Set(["E11", "E12"]);
 
 type Hata = { tur: "uyum"; hata: UyumHatasi } | { tur: "sayfa"; hata: SayfaHatasi };
 
@@ -520,10 +525,10 @@ export default function BelgeKartlari({
 
   const satirlar = useMemo(
     () =>
-      GK_BELGELERI.map((kod) => katalog?.belgeler.find((b) => b.kod === kod)).filter(
-        (b): b is KatalogSatiri => b !== undefined && b.uretilebilir,
-      ),
-    [katalog],
+      GK_BELGELERI.filter((kod) => !IBRA_BELGELERI.has(kod) || ibraGundemde(kurul))
+        .map((kod) => katalog?.belgeler.find((b) => b.kod === kod))
+        .filter((b): b is KatalogSatiri => b !== undefined && b.uretilebilir),
+    [katalog, kurul],
   );
 
   return (

@@ -215,6 +215,7 @@ import {
   TUTANAK_TAMAMLANDI,
   TUTANAK_TAMAMLA_BASLIGI,
   TUTANAK_TAMAMLA_METNI,
+  TUTANAK_TAMAMLA_METNI_OLAGANUSTU,
   TUTANAK_SONRASI_DUZELTME_NOTU,
   TUTANAK_TAMAM_NOTU,
   UYELIK_DURUMU_TR,
@@ -234,6 +235,7 @@ import {
   Bolum,
   EkListesi,
   KuralUyarilari,
+  ibraGundemde,
   YazmaPenceresi as GerekcesizYazma,
 } from "./ortak";
 
@@ -969,20 +971,22 @@ export default function GenelKurulAyrintisi({
       >
         <GundemListesi gundem={kurul.gundem} eylemler={maddeEylemleri} />
       </Bolum>
-      <Bolum baslik={IBRA_BASLIGI}>
-        <dl className="grid gap-3 sm:grid-cols-2">
-          <Bilgi etiket={IBRA_YK}>
-            {ibraMetni(kurul.discharge_yk)}
-            {kurul.discharge_yk_votes_for !== null &&
-              ` · ${oyMetni(kurul.discharge_yk_votes_for, kurul.discharge_yk_votes_against, kurul.discharge_yk_present_count)}`}
-          </Bilgi>
-          <Bilgi etiket={IBRA_DK}>
-            {ibraMetni(kurul.discharge_dk)}
-            {kurul.discharge_dk_votes_for !== null &&
-              ` · ${oyMetni(kurul.discharge_dk_votes_for, kurul.discharge_dk_votes_against, kurul.discharge_dk_present_count)}`}
-          </Bilgi>
-        </dl>
-      </Bolum>
+      {ibraGundemde(kurul) && (
+        <Bolum baslik={IBRA_BASLIGI}>
+          <dl className="grid gap-3 sm:grid-cols-2">
+            <Bilgi etiket={IBRA_YK}>
+              {ibraMetni(kurul.discharge_yk)}
+              {kurul.discharge_yk_votes_for !== null &&
+                ` · ${oyMetni(kurul.discharge_yk_votes_for, kurul.discharge_yk_votes_against, kurul.discharge_yk_present_count)}`}
+            </Bilgi>
+            <Bilgi etiket={IBRA_DK}>
+              {ibraMetni(kurul.discharge_dk)}
+              {kurul.discharge_dk_votes_for !== null &&
+                ` · ${oyMetni(kurul.discharge_dk_votes_for, kurul.discharge_dk_votes_against, kurul.discharge_dk_present_count)}`}
+            </Bilgi>
+          </dl>
+        </Bolum>
+      )}
       <Bolum
         baslik={ADAYLAR_BASLIGI}
         eylem={
@@ -1134,7 +1138,16 @@ export default function GenelKurulAyrintisi({
             {TUTANAK_TAMAM_NOTU}
           </p>
         )}
-        {son && <KuralUyarilari satirlar={son.uyarilar} baslik={GECIS_UYARILARI_BASLIGI} />}
+        {son && (
+          // Son işlemin uyarısı genel kurulun açık uyarılarında da duruyorsa bir kez gösterilir
+          // (Windows sınaması 12.12.2026: başvuru yazısı eksiği iki kez görünüyordu).
+          <KuralUyarilari
+            satirlar={son.uyarilar.filter(
+              (s) => !kurul.rule_warnings.some((k) => k.kural === s.kural && k.mesaj === s.mesaj),
+            )}
+            baslik={GECIS_UYARILARI_BASLIGI}
+          />
+        )}
         <BilgiSatirlari bilgiler={[...new Set([...(son?.bilgiler ?? []), ...kurul.bilgiler])]} />
         <KuralUyarilari satirlar={kurul.rule_warnings} baslik={KURAL_UYARILARI_BASLIGI} />
         <Stepper items={adimlar} ariaLabel={SIHIRBAZ_ADIMLARI} onSelect={(_, i) => setAdim(i)} />
@@ -1316,7 +1329,9 @@ export default function GenelKurulAyrintisi({
       {pencere?.tur === "tamamla" && (
         <GerekceliOnayPenceresi
           baslik={TUTANAK_TAMAMLA_BASLIGI}
-          metin={TUTANAK_TAMAMLA_METNI}
+          metin={
+            kurul.kind === "OLAGANUSTU" ? TUTANAK_TAMAMLA_METNI_OLAGANUSTU : TUTANAK_TAMAMLA_METNI
+          }
           dugme={DUGME_TUTANAK_TAMAMLA}
           yedekHata={TUTANAK_TAMAMLANAMADI}
           baglam={`genel_kurul.tutanak_tamamla.${kurul.id}`}
