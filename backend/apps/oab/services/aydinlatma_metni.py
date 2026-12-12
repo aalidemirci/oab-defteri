@@ -22,12 +22,9 @@ Taslaktaki işaretlerin koda çevrilişi (onaylı varsayılanlar):
   (`desktop/backup.py` `DEFAULT_KEEP_DAYS`, `DEFAULT_KEEP_PRE_MIGRATE`; birebirliği testte).
 - Bağışçının T.C. kimlik no'su (K9; soru 11): ayar kapalıyken yalnız "T.C. kimlik no tutulmaz." satırı;
   ayar açıkken amaç, veri, aktarım ve saklama satırları ‹Okulun ayarı açıkken:› öneki düşürülerek
-  basılır, hukuki sebep satırı teyit gelene kadar "………" ve basım uyarısıdır
-  (`UYARI_TCKN_HUKUKI_SEBEP`). Bu, taslaktan sapmadır: taslağın satırı ‹okulun ayarı açıkken, T.C.
-  kimlik no'da: … (KVKK md. 5/2-ç)›'dir; sorunun varsayılanı "‹…› içinde kalır" der, doğrulanamayan
-  hukuki sebep basılmaz (altın kural 1). Yorum kullanıcı kararı değildir; satırın taslaktaki gibi mi
-  basılacağı kullanıcıya sorulacak (plan F2 §8 10. adımın E04 notu). Ayar alanı F3'te gelir, o güne
-  dek açık biçim basılmaz.
+  basılır; hukuki sebep satırı taslaktaki gibi "KVKK md. 5/2-ç" basılır (kullanıcı kararı AS-70,
+  12.12.2026; taslağın satırı ‹okulun ayarı açıkken, T.C. kimlik no'da: … (KVKK md. 5/2-ç)›, öneki
+  düşer). Ayar alanı F3'te gelir, o güne dek açık biçim basılmaz.
 - Aylık bildirimde bağışçı adının yer almadığı cümle (soru 12) ‹…› işaretsiz basılır.
 - Ekran notu (soru 5) belgeye basılmaz; üretimin ve kartın basım uyarısıdır (`UYARI_HUKUKI_SEBEP_ONERI`,
   onaylı ekran notunun birebir metni).
@@ -106,7 +103,7 @@ ALT = "alt_madde"
 Satir = tuple[str, str]
 #: Veri sorumlusunun yerini tutan işaret (`satirlar` doldurur).
 VERI_SORUMLUSU_YERI: Final = "{veri_sorumlusu}"
-#: KVKK md. 6/3'ün bendinin ve teyit bekleyen hukuki sebebin yeri (gorev_evraki.BOS ile aynı).
+#: KVKK md. 6/3'ün bendinin yeri (gorev_evraki.BOS ile aynı).
 BOS: Final = "………"
 
 # ---------------------------------------------------------------------------
@@ -610,9 +607,10 @@ TCKN_VERI: Final = (
     "tamamını yalnız program yöneticisi (OAB'den sorumlu müdür yardımcısı) görür ve her görüntüleme "
     "erişim günlüğüne yazılır. Numara hiçbir çıktıya ve dışa aktarım dosyasına girmez."
 )
-#: Hukuki sebep teyit gelene kadar "………" (soru 11; basım uyarısı `UYARI_TCKN_HUKUKI_SEBEP`). Taslaktan
-#: tek sapma (taslakta KVKK md. 5/2-ç); kullanıcı kararı bekleniyor (modül başlığı).
-TCKN_HUKUKI_SEBEP: Final = f"T.C. kimlik no'da: {BOS};"
+#: Hukuki sebep taslaktaki gibi (soru 11; kullanıcı kararı AS-70, 12.12.2026; modül başlığı).
+TCKN_HUKUKI_SEBEP: Final = (
+    "T.C. kimlik no'da: veri sorumlusunun hukuki yükümlülüğünü yerine getirmesi (KVKK md. 5/2-ç);"
+)
 TCKN_AKTARIM: Final = (
     "T.C. kimlik no, bağış kaydının aynı sisteme işlenmesi için okul idaresince TEFBİS'e girilir; "
     "başka bir çıktıya ve dosyaya girmez."
@@ -737,18 +735,13 @@ UYARI_OZEL_NITELIKLI_BENT: Final = (
     "Özel nitelikli kişisel verinin işleme şartı (KVKK md. 6/3'ün bendi) okul müdürlüğünce "
     "belirlenir; 1. ve 3. bölümde yeri ……… basıldı."
 )
-UYARI_TCKN_HUKUKI_SEBEP: Final = (
-    "Bağışçının T.C. kimlik no'sunun hukuki sebebi okul müdürlüğünce teyit edilmedi; 4. bölümde "
-    "yeri ……… basıldı."
-)
 
 
 def basim_uyarilari(*, k9_acik: bool) -> tuple[str, ...]:
-    """Belgenin her basımında geçerli uyarılar (belgeye basılmaz)."""
-    uyarilar = [UYARI_HUKUKI_SEBEP_ONERI, UYARI_OZEL_NITELIKLI_BENT]
-    if k9_acik:
-        uyarilar.append(UYARI_TCKN_HUKUKI_SEBEP)
-    return tuple(uyarilar)
+    """Belgenin her basımında geçerli uyarılar (belgeye basılmaz). K9'un açık biçiminin hukuki sebebi
+    basıldığından (AS-70) K9 uyarı listesini değiştirmez; değişken imza için kalır."""
+    del k9_acik
+    return (UYARI_HUKUKI_SEBEP_ONERI, UYARI_OZEL_NITELIKLI_BENT)
 
 
 # ---------------------------------------------------------------------------

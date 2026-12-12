@@ -64,8 +64,8 @@ yılıdır; tanımlı değilse planlama yapılmaz (Ayarlar → Ders Yılları). 
 (md. 13/8). Genel kurul iptal edilirse hazırlık dönemi de iptal olur. Hiç birlik dönemi olmayan okulda
 olağan genel kurul yeni açılan okulun ilk genel kuruludur: kapanacak dönem yoktur (`term` boş; kullanıcı
 kararı S5 (i)), çağıran okul müdürüdür (md. 9/1; çağrısı 7. adımda). Okul kartında açılış tarihi
-girilmiş olmalıdır: bu şart S5'in kapsamadığı en dar seçimdir (S5 (iii) açılış tarihini yalnız yol
-haritası maddesi için kullanır; teyit AS-80).
+girilmiş olmalıdır (sert; kullanıcı kararı 12.12.2026, AS-80: S5 (iii) açılış tarihini yol haritası
+maddesi için kullanır, planlama engeli de kalır).
 
 GÜNDEM TOHUMU (U19, U24). Olağan genel kurulun gündemi planlamayla aynı işlemde kaynak modülün standart
 şablonundan (`create_default_agenda` AYNEN) yazılır; md. 11/1-e (yetkilendirme) ve 11/1-f (öneriler)
@@ -172,7 +172,7 @@ from apps.oab.kurallar import (
     kural_kaydi,
     yazma_kapisi,
 )
-from apps.oab.kurallar.erisim import DenetimSonucu
+from apps.oab.kurallar.erisim import DenetimSonucu, atif_metni, ek_fikra_atfi
 from apps.oab.models import (
     AgendaItem,
     AgendaItemKind,
@@ -188,6 +188,7 @@ from apps.oab.models import (
     AttendanceCorrection,
     AttendanceKind,
     AuditReport,
+    BoardMeeting,
     ComplianceItem,
     ComplianceKind,
     ComplianceObligation,
@@ -197,6 +198,8 @@ from apps.oab.models import (
     DropKind,
     ElectedBy,
     GeneralAssembly,
+    MeetingKind,
+    MeetingStatus,
     MembershipRole,
     MembershipStatus,
     OabPerson,
@@ -412,7 +415,7 @@ GUNDEME_BAGLILIK_BILGISI: Final = (
 )
 #: Müdür yazısının evrak defterine işlenmesinin bilgi satırları (⁷).
 MUDUR_YAZISI_ISLENDI: Final = (
-    "Müdürün yazısı gelen-giden evrak defterine giden evrak olarak işlendi ({yil}/{no})."
+    "Müdürün yazısı gelen-giden evrak defterine gelen evrak olarak işlendi ({yil}/{no})."
 )
 MUDUR_YAZISI_DEFTERSIZ: Final = (
     "Gelen-giden evrak defteri kaydedilmediği için müdürün yazısı evrak defterine işlenmedi."
@@ -492,6 +495,37 @@ def mudur_yazisi_konusu(kind: str, cagiran: str) -> str:
 # Kurallar, gündem tohumu, ilan kanalları
 # ---------------------------------------------------------------------------
 #: Genel kurul akışının okuduğu kurallar (U1: kapanacak dönemin kopyası bunları taşımalıdır).
+#: İlanın (yer, zaman, gündem; en az on beş gün önce; üç kanal) fıkrası: olağanda md. 9/3,
+#: olağanüstüde md. 9/6'nın kendi cümlesi ("Olağanüstü genel kurul toplantısının yeri, zamanı ve
+#: gündemi en az onbeş gün önceden …"; kullanıcı kararı AS-6, 12.12.2026). Kural paketinde süre kuralı
+#: (`genel_kurul.ilan_en_az_gun`) md. 9/3'e, ek maddesi md. 9/6'ya dayanır; olağanüstüde atıf ek
+#: maddedir (`ilan_atfi`). Evrakın ve panonun ilan cümleleri bu fıkrayı basar.
+ILAN_FIKRASI: Final[Mapping[str, str]] = {
+    AssemblyKind.OLAGAN: "9/3",
+    AssemblyKind.OLAGANUSTU: "9/6",
+}
+#: Olağanüstü genel kurulun ilan fıkrası kural paketinin ek maddesinde (`erisim.ek_fikra_atfi`).
+_OLAGANUSTU_ILAN_EK_FIKRASI: Final = "6"
+
+
+def ilan_fikrasi(kind: str) -> str:
+    """Genel kurulun türüne göre ilan fıkrası ("9/3" ya da "9/6"; `ILAN_FIKRASI`)."""
+    return ILAN_FIKRASI.get(kind, ILAN_FIKRASI[AssemblyKind.OLAGAN])
+
+
+def ilan_ek_fikrasi(kind: str) -> str | None:
+    """Süre kuralının olağanüstüdeki ek fıkrası (`uyum.denetle(..., ek_fikra=)`); olağanda `None`."""
+    return _OLAGANUSTU_ILAN_EK_FIKRASI if kind == AssemblyKind.OLAGANUSTU else None
+
+
+def ilan_atfi(kind: str, kayit: Mapping[str, Any]) -> str:
+    """`genel_kurul.ilan_en_az_gun` kaydının türe göre atfı: olağanda kuralın atfı ("md. 9/3"),
+    olağanüstüde kuralın md. 9/6 ek maddesi ("md. 9/6"; kuralda yoksa kuralın atfı)."""
+    ek = ilan_ek_fikrasi(kind)
+    bulunan = None if ek is None else ek_fikra_atfi(kayit, ek)
+    return atif_metni(kayit) if bulunan is None else bulunan
+
+
 GENEL_KURUL_KURALLARI: Final = (
     "genel_kurul.olagan_son_ay",
     "genel_kurul.yeni_okul_ay",
@@ -767,6 +801,52 @@ def _guncel(kurul: GeneralAssembly) -> GeneralAssembly:
 def _durum(kurul: GeneralAssembly, *durumlar: str) -> None:
     if kurul.status not in durumlar:
         raise ValueError(DURUM_GECERSIZ)
+
+
+#: Tutanak tamamlandıktan sonra genel kurul kaydını düzelten roller (kullanıcı kararı AS-17, AS-14).
+TUTANAK_SONRASI_DUZELTENLER: Final = frozenset({rol_izinleri.YONETICI})
+TUTANAK_SONRASI_DONEM_DEGISTI = (
+    "Tutanak tamamlandıktan sonra genel kurulun seçimi, divanı ve adayları yalnız seçilenlerin birlik "
+    "dönemi değişmeden düzeltilir; dönem geçişi onaylandı ya da dönem kapanışta (hesap bütünlüğü)."
+)
+
+
+def _secim_donemi_degismedi_mi(kurul: GeneralAssembly) -> bool:
+    """Seçilenlerin dönemi (`secim_donemi`) tutanaktaki hâlinde mi: olağanda açılacak dönem hâlâ
+    hazırlıkta (dönem geçişi onaylanmadı), olağanüstüde genel kurulun dönemi hâlâ açık."""
+    if kurul.kind == AssemblyKind.OLAGAN:
+        return kurul.opens_term is not None and kurul.opens_term.status == TermStatus.HAZIRLIK
+    return kurul.term is not None and kurul.term.status == TermStatus.ACIK
+
+
+def tutanak_sonrasi_duzeltebilir_mi(kurul: GeneralAssembly) -> bool:
+    """Oturumdaki rol bu genel kurulun kaydını tutanaktan sonra düzeltebilir mi (ekranın Tutanak ve
+    Sonrası adımındaki düzeltme düğmeleri; `tutanak_sonrasi_duzeltme_kapisi` ile aynı ölçüt)? Yalnız
+    `TUTANAK_TAMAM`'da, program yöneticisinde ve seçilenlerin dönemi değişmeden. Yazmaz."""
+    kim = yazar()
+    return (
+        kurul.status == AssemblyStatus.TUTANAK_TAMAM
+        and kim is not None
+        and not kim.sistem_mi
+        and kim.rol in TUTANAK_SONRASI_DUZELTENLER
+        and _secim_donemi_degismedi_mi(kurul)
+    )
+
+
+def tutanak_sonrasi_duzeltme_kapisi(kurul: GeneralAssembly, *durumlar: str) -> None:
+    """Genel kurul kaydının (aday, seçim sonucu, seçimin biçimi, divan ve bunların iptali) durum kapısı
+    (kullanıcı kararı AS-17 ve AS-14, 12.12.2026): kurul `durumlar`dan birindeyse işlemin kendi rolleri
+    geçer; tutanak tamamlandıysa (`TUTANAK_TAMAM`) yalnız program yöneticisi, gerekçeli iptal ve yeniden
+    girişle (ters kayıt; kayıt silinmez, her yazım izlidir) ve yalnız seçilenlerin dönemi değişmeden
+    (`_secim_donemi_degismedi_mi`): dönem geçişi onaylandıktan sonra yeni dönemin kurulları görevdedir,
+    düzeltme reddedilir (sert, hesap bütünlüğü). Öteki durumlar reddedilir. Yazmaz."""
+    if kurul.status in durumlar:
+        return
+    if kurul.status != AssemblyStatus.TUTANAK_TAMAM:
+        raise ValueError(DURUM_GECERSIZ)
+    _daralt(TUTANAK_SONRASI_DUZELTENLER)
+    if not _secim_donemi_degismedi_mi(kurul):
+        raise ValueError(TUTANAK_SONRASI_DONEM_DEGISTI)
 
 
 def _yer(metin: str) -> str:
@@ -1311,7 +1391,7 @@ def oturumun_cagiranlari(kurul: GeneralAssembly) -> list[dict[str, str]]:
     """Oturumdaki rolün bu genel kurul için yazabileceği çağıranlar ve uçları (ekranın çağrı penceresi;
     plan F2 11b). Yazmaz; kapı yine çağrının kendisindedir (`_cagri_kapisi`). Yalnız `PLANLANDI`'da
     doludur. Olağanda çağıran kayıttan belirlidir; olağanüstüde yeni açılan okulun davetçisi listeye
-    girmez (listede olmayan çağıran; en dar seçim). Ön yüz rol adıyla dallanmaz: seçenekleri buradan
+    girmez (listede olmayan çağıran; kullanıcı kararı 12.12.2026, AS-13). Ön yüz rol adıyla dallanmaz: seçenekleri buradan
     okur (plan F1b-2 "Ön yüz")."""
     if kurul.status != AssemblyStatus.PLANLANDI:
         return []
@@ -1593,14 +1673,27 @@ def _ilan_denetimi(
     tur: _Tur, duyuru: Announcement, kanallar: IlanKanallari, toplanti_gunu: date
 ) -> None:
     """İlanın iki kuralı, konusu ilan kaydı: 15 gün (en geç kanal, U9) ve üç kanal (eksikse
-    tamamlanacak)."""
+    tamamlanacak). Olağanüstü genel kurulda iki kuralın atfı md. 9/6'dır (`ILAN_FIKRASI`; aynı cümle
+    süreyi ve üç kanalı birlikte söyler)."""
     en_gec = kanallar.en_gec()
     gun_farki: Any = VERI_YOK if en_gec is None else (toplanti_gunu - en_gec).days
-    sonuc = uyum.denetle("genel_kurul.ilan_en_az_gun", gun_farki, konu=duyuru, **tur.ortak())
+    sonuc = uyum.denetle(
+        "genel_kurul.ilan_en_az_gun",
+        gun_farki,
+        konu=duyuru,
+        ek_fikra=ilan_ek_fikrasi(tur.kurul.kind),
+        **tur.ortak(),
+    )
     tur.kaydet("genel_kurul.ilan_en_az_gun", sonuc, kurulun=False)
     girilen = kanallar.girilenler()
     gozlenen: Any = girilen if len(girilen) == len(TUM_KANALLAR) else VERI_YOK
-    sonuc = uyum.denetle("genel_kurul.ilan_kanallari", gozlenen, konu=duyuru, **tur.ortak())
+    sonuc = uyum.denetle(
+        "genel_kurul.ilan_kanallari",
+        gozlenen,
+        konu=duyuru,
+        ek_fikra=ilan_ek_fikrasi(tur.kurul.kind),
+        **tur.ortak(),
+    )
     tur.kaydet("genel_kurul.ilan_kanallari", sonuc, kurulun=False)
 
 
@@ -2332,11 +2425,12 @@ def divan_sec(
     """Divan başkanını ve kâtibi kaydeder (md. 10/1-c; U25): genel kurulun yapıldığı toplantıda, açık
     oyla, veliler ya da 18 yaşını doldurmuş kursiyerler arasından. Kayıt `OrganMembership(DIVAN)`'dır,
     kişiler birlik kişisidir (adlar şifreli, `OabPerson`). Kişi türü uyarıdır (gerekçeyle kaydedilir);
-    başkan ve kâtip ayrı kişidir; bir genel kurulun tek divanı vardır."""
+    başkan ve kâtip ayrı kişidir; bir genel kurulun tek divanı vardır. Tutanak tamamlandıktan sonra
+    iptal edilen divanı yalnız program yöneticisi yeniden yazar (`tutanak_sonrasi_duzeltme_kapisi`)."""
     yazma_kapisi()
     _baslangic(TUTANAK_ROLLERI)
     guncel = _guncel(kurul)
-    _durum(guncel, AssemblyStatus.YAPILDI)
+    tutanak_sonrasi_duzeltme_kapisi(guncel, AssemblyStatus.YAPILDI)
     if baskan.pk == katip.pk:
         raise ValueError(DIVAN_AYNI_KISI)
     if kurulun_divani(guncel):
@@ -2935,11 +3029,12 @@ def aday_kaydet(
     koltuk uygunluğu, tek koltuk, iki kurul ve müdür engeli F1c'nin kayıt yolunda denetlenir
     (`uyelikler.assign_membership`; sert olanlar CLAUDE.md altın kural 3). Denetleme Kurulunda yalnız
     veli koltuğu (öğretmen koltuğu genel kurul oylamasına girmez, md. 14/1); olağanüstü genel kurul
-    Denetleme Kuruluna seçim yapmaz (kullanıcı kararı S10)."""
+    Denetleme Kuruluna seçim yapmaz (kullanıcı kararı S10). Tutanak tamamlandıktan sonra yalnız program
+    yöneticisi kaydeder (seçimin düzeltilmesi; `tutanak_sonrasi_duzeltme_kapisi`)."""
     yazma_kapisi()
     _baslangic(SECIM_ROLLERI)
     guncel = _guncel(kurul)
-    _durum(guncel, *_ADAY_KAYDI_ACIK)
+    tutanak_sonrasi_duzeltme_kapisi(guncel, *_ADAY_KAYDI_ACIK)
     if organ not in SECIM_ORGANLARI.values():
         raise ValueError(ADAY_ORGANI)
     if guncel.kind == AssemblyKind.OLAGANUSTU and organ == OrganType.DENETLEME_KURULU:
@@ -3107,11 +3202,12 @@ def secim_sonucu_yaz(
 
     Olağanüstü genel kurulda yönetim kurulu seçilince görevdeki eski üyelikler önce düşer (U27);
     Denetleme Kuruluna seçim yapılmaz (S10). Madde "görüşüldü" olur; sonucu bir kez girilir, yanlış
-    girilen sonuç `secimi_iptal_et` ile iptal edilip yeniden girilir."""
+    girilen sonuç `secimi_iptal_et` ile iptal edilip yeniden girilir; tutanak tamamlandıktan sonra
+    yalnız program yöneticisi (`tutanak_sonrasi_duzeltme_kapisi`; kullanıcı kararı AS-17, AS-14)."""
     yazma_kapisi()
     _baslangic(SECIM_ROLLERI)
     guncel_madde, kurul = _madde_ve_kurul(madde)
-    _durum(kurul, AssemblyStatus.YAPILDI)
+    tutanak_sonrasi_duzeltme_kapisi(kurul, AssemblyStatus.YAPILDI)
     organ = SECIM_ORGANLARI.get(str(guncel_madde.kind))
     if organ is None:
         raise ValueError(SECIM_MADDESI_DEGIL)
@@ -3176,11 +3272,12 @@ def secim_bicimini_yaz(
     düzeltir (tamamlanacaklar; tutanak tamamlanana dek; `ilan_kanitlarini_yaz` emsali, tasarım O3).
     `genel_kurul.secim_bicimi` yeniden denetlenir: liste hâlinde ve açık oyla yapılan seçimde eksik
     satırı (ya da önceki sapma) kapanır; sapma uyarı + gerekçedir, gerekçesiz ret hiçbir şey yazmaz.
-    Seçilenler değişmez."""
+    Seçilenler değişmez. Tutanak tamamlandıktan sonra (yeniden girilen seçimde) yalnız program
+    yöneticisi (`tutanak_sonrasi_duzeltme_kapisi`)."""
     yazma_kapisi()
     _baslangic(SECIM_ROLLERI)
     guncel_madde, kurul = _madde_ve_kurul(madde)
-    _durum(kurul, AssemblyStatus.YAPILDI)
+    tutanak_sonrasi_duzeltme_kapisi(kurul, AssemblyStatus.YAPILDI)
     if str(guncel_madde.kind) not in SECIM_ORGANLARI:
         raise ValueError(SECIM_MADDESI_DEGIL)
     if guncel_madde.removed_by_vote:
@@ -3201,42 +3298,134 @@ GENEL_KURUL_ADAYI_IPTALI: Final = (
 
 
 def aday_iptali_denetimi(uyelik: OrganMembership) -> None:
-    """F1c'nin genel üyelik iptalinde genel kurulun aday kaydı (plan F2 §10.2, en dar seçenek;
-    `uyelik_gecisleri.uyeligi_iptal_et` çağırır, işlemi odur): adayı kaydeden roller (§7.1 "Kim",
-    `SECIM_ROLLERI`), aday kaydının açık olduğu durumlarda (`_ADAY_KAYDI_ACIK`) ve o kurulun seçim
-    sonucu girilmeden iptal eder. Sonuç girildiyse seçilmeyen adayın oyu da sonucun parçasıdır: önce
-    seçimin iptali (`secimi_iptal_et`). Yazmaz."""
+    """F1c'nin genel üyelik iptalinde genel kurulun aday kaydı (plan F2 §10.2; kullanıcı kararı
+    12.12.2026, AS-17; `uyelik_gecisleri.uyeligi_iptal_et` çağırır, işlemi odur): adayı kaydeden roller
+    (§7.1 "Kim", `SECIM_ROLLERI`), aday kaydının açık olduğu durumlarda (`_ADAY_KAYDI_ACIK`), tutanak
+    tamamlandıktan sonra yalnız program yöneticisi (`tutanak_sonrasi_duzeltme_kapisi`), ve o kurulun
+    seçim sonucu girilmeden iptal eder. Sonuç girildiyse seçilmeyen adayın oyu da sonucun parçasıdır:
+    önce seçimin iptali (`secimi_iptal_et`). Yazmaz."""
     if uyelik.assembly_id is None:
         return  # genel kurula bağlı olmayan kayıt bu denetimin konusu değildir
     _daralt(SECIM_ROLLERI)
-    kurul = GeneralAssembly.objects.get(pk=uyelik.assembly_id)
-    _durum(kurul, *_ADAY_KAYDI_ACIK)
+    kurul = GeneralAssembly.objects.select_related("term", "opens_term").get(pk=uyelik.assembly_id)
+    tutanak_sonrasi_duzeltme_kapisi(kurul, *_ADAY_KAYDI_ACIK)
     turler = [tur for tur, organ in SECIM_ORGANLARI.items() if organ == uyelik.organ]
     if AgendaItem.objects.filter(assembly=kurul, kind__in=turler).exclude(result="").exists():
         raise ValueError(GENEL_KURUL_ADAYI_IPTALI)
 
 
+OLAGANUSTU_GOREV_BOLUMU_YAPILDI = (
+    "Olağanüstü genel kurulun seçtiği yönetim kurulu görev bölümünü yaptı; seçim artık iptal edilmez "
+    "(hesap bütünlüğü)."
+)
+OLAGANUSTU_KURUL_DEGISTI = (
+    "Olağanüstü genel kurulun seçtiği yönetim kurulunda sonradan üyelik düştü ya da dönemde daha sonra "
+    "yeni bir olağanüstü seçim yapıldı; seçim artık iptal edilmez (hesap bütünlüğü)."
+)
+ESKI_UYENIN_KAYDI_VAR = (
+    "Seçimle düşen eski üyelerden birinin bu dönemde yönetim kurulunda ya da Denetleme Kurulunda başka "
+    "bir kaydı var; eski üyelik geri getirilemez, seçim iptal edilmez (hesap bütünlüğü)."
+)
+
+
+def _olaganustu_geri_gelecekler(kurul: GeneralAssembly) -> list[OrganMembership]:
+    """Olağanüstü genel kurulun yönetim kurulu seçiminin iptalinde geri gelecek eski üyelikler (U27'nin
+    tersi; kullanıcı kararı AS-14, 12.12.2026): bu genel kurulun günüyle `DUSTU (OLAGANUSTU_GK_SECIMI)`
+    olmuş görevdeki eski kayıtlar. Geri getirme yalnız seçimden sonra kurulun bileşimi değişmemişse
+    yapılır (sert, hesap bütünlüğü): seçilen kurul görev bölümünü yapmamış (görev ve hesaplar yeni
+    kurula geçmemiş), seçilenlerden düşen yok ve dönemde daha sonraki olağanüstü seçim yok; geri gelecek
+    kişinin dönemde yönetim kurulunda ya da Denetleme Kurulunda başka seçilmiş kaydı yok (iptal edilecek
+    kayıtlar hariç; tek koltuk, iki kurul engeli). Yazmaz."""
+    gun = genel_kurul_gunu(kurul)
+    yk = OrganType.YONETIM_KURULU
+    secilenler = OrganMembership.objects.filter(assembly=kurul, organ=yk)
+    if secilenler.filter(status=MembershipStatus.DUSTU).exists():
+        raise ValueError(OLAGANUSTU_KURUL_DEGISTI)
+    if (
+        OrganMembership.objects.filter(
+            term_id=kurul.term_id,
+            organ=yk,
+            assembly__kind=AssemblyKind.OLAGANUSTU,
+            status__in=(MembershipStatus.SECILDI, MembershipStatus.DUSTU),
+            start_date__gt=gun,
+        )
+        .exclude(assembly=kurul)
+        .exists()
+    ):
+        raise ValueError(OLAGANUSTU_KURUL_DEGISTI)
+    gorev_bolumleri = BoardMeeting.objects.filter(
+        term_id=kurul.term_id,
+        organ=yk,
+        kind=MeetingKind.GOREV_BOLUMU,
+        status=MeetingStatus.YAPILDI,
+    ).values_list("held_at", flat=True)
+    if any(an is not None and yerel_gun(an) >= gun for an in gorev_bolumleri):
+        raise ValueError(OLAGANUSTU_GOREV_BOLUMU_YAPILDI)
+    dusenler = list(
+        OrganMembership.objects.filter(
+            term_id=kurul.term_id,
+            organ=yk,
+            status=MembershipStatus.DUSTU,
+            drop_kind=DropKind.OLAGANUSTU_GK_SECIMI,
+            end_date=gun,
+        )
+        .exclude(assembly=kurul)
+        .order_by("pk")
+    )
+    for uyelik in dusenler:
+        baska = (
+            OrganMembership.objects.filter(
+                term_id=kurul.term_id,
+                person_id=uyelik.person_id,
+                organ__in=(yk, OrganType.DENETLEME_KURULU),
+                status=MembershipStatus.SECILDI,
+            )
+            .exclude(assembly=kurul, organ=yk)
+            .exists()
+        )
+        if baska:
+            raise ValueError(ESKI_UYENIN_KAYDI_VAR)
+    return dusenler
+
+
+@dataclass(frozen=True)
+class SecimIptali:
+    """Seçimin iptalinin sonucu: iptal edilen seçilmiş kayıtlar ve (olağanüstü genel kurulda) geri
+    gelen eski yönetim kurulu üyelikleri."""
+
+    iptaller: tuple[OrganMembership, ...]
+    geri_gelenler: tuple[OrganMembership, ...] = ()
+
+
 @transaction.atomic
-def secimi_iptal_et(madde: AgendaItem, *, cancel_reason: str) -> list[OrganMembership]:
-    """Yanlış girilen seçim sonucunu düzeltir (divanın düzeltilmesi emsali, `divani_iptal_et`; en dar
-    yol): bu genel kurulun bu kurula seçilmiş kayıtları gerekçeyle `IPTAL` olur (altın kural 4;
-    `uyelik_gecisleri.uyeligi_iptal_et`, gerekçe zorunlu ve şifreli), iptal edilen kayıtların açık
-    eksik satırları kapanır (`uyum.iptalde_eksikleri_kapat`), maddenin sonucu boşalır (izli). Seçilmemiş
-    adaylar aday kalır; seçilmiş kaydı iptal edilen kişi yeniden aday kaydedilir, sonuç
-    `secim_sonucu_yaz` ile yeniden girilir. Olağanüstü seçimde düşen eski yönetim kurulu üyelikleri
-    (U27) bu iptalle geri gelmez. Yalnız tutanak tamamlanmadan."""
+def secimi_iptal_et(madde: AgendaItem, *, cancel_reason: str) -> SecimIptali:
+    """Yanlış girilen seçim sonucunu düzeltir (divanın düzeltilmesi emsali, `divani_iptal_et`; kullanıcı
+    kararları AS-14 ve AS-17, 12.12.2026): bu genel kurulun bu kurula seçilmiş kayıtları gerekçeyle
+    `IPTAL` olur (altın kural 4; `uyelik_gecisleri.uyeligi_iptal_et`, gerekçe zorunlu ve şifreli),
+    iptal edilen kayıtların açık eksik satırları kapanır (`uyum.iptalde_eksikleri_kapat`), maddenin
+    sonucu boşalır (izli). Seçilmemiş adaylar aday kalır; seçilmiş kaydı iptal edilen kişi yeniden aday
+    kaydedilir, sonuç `secim_sonucu_yaz` ile yeniden girilir.
+
+    Olağanüstü genel kurulun yönetim kurulu seçiminde bu seçimle düşen eski üyelikler aynı işlemde geri
+    gelir (`uyelik_gecisleri.olaganustu_dusmesini_geri_al`; sınırları `_olaganustu_geri_gelecekler`);
+    askıya alınmış hesapları program yöneticisinin hesap önerilerine "askıdan çıkar" olarak düşer.
+    Tutanak tamamlanmadan seçim rolleri, tamamlandıktan sonra yalnız program yöneticisi ve dönem geçişi
+    onaylanmadan (`tutanak_sonrasi_duzeltme_kapisi`)."""
     yazma_kapisi()
     _baslangic(SECIM_ROLLERI)
     metin = cancel_reason.strip()
     if not metin:
         raise ValueError(uyelik_gecisleri.IPTAL_GEREKCESI_GEREKLI)
     guncel_madde, kurul = _madde_ve_kurul(madde)
-    _durum(kurul, AssemblyStatus.YAPILDI)
+    tutanak_sonrasi_duzeltme_kapisi(kurul, AssemblyStatus.YAPILDI)
     organ = SECIM_ORGANLARI.get(str(guncel_madde.kind))
     if organ is None:
         raise ValueError(SECIM_MADDESI_DEGIL)
     if not guncel_madde.result:
         raise ValueError(SECIM_SONUCU_YOK)
+    geri_gelecekler: list[OrganMembership] = []
+    if kurul.kind == AssemblyKind.OLAGANUSTU and organ == OrganType.YONETIM_KURULU:
+        geri_gelecekler = _olaganustu_geri_gelecekler(kurul)
     secilenler = OrganMembership.objects.filter(
         assembly=kurul, organ=organ, status=MembershipStatus.SECILDI
     ).order_by("pk")
@@ -3246,13 +3435,16 @@ def secimi_iptal_et(madde: AgendaItem, *, cancel_reason: str) -> list[OrganMembe
     ]
     if iptaller:
         uyum.iptalde_eksikleri_kapat(secim_donemi(kurul), iptaller, hazirlik_yazimi=True)
+    geri_gelenler = [
+        uyelik_gecisleri.olaganustu_dusmesini_geri_al(uyelik) for uyelik in geri_gelecekler
+    ]
     onceki = denetim_izi.anlik(guncel_madde)
     guncel_madde.result = ""
     guncel_madde.result_text = ""
     guncel_madde.updated_by_id = iz.yazar_hesabi()
     guncel_madde.save(update_fields=["result", "result_text", "updated_at", "updated_by"])
     denetim_izi.degisiklik(guncel_madde, onceki=onceki)
-    return iptaller
+    return SecimIptali(iptaller=tuple(iptaller), geri_gelenler=tuple(geri_gelenler))
 
 
 # ---------------------------------------------------------------------------
@@ -3522,14 +3714,15 @@ DIVAN_YOK = "Bu genel kurulun divanı seçilmedi."
 
 @transaction.atomic
 def divani_iptal_et(kurul: GeneralAssembly, *, cancel_reason: str) -> list[OrganMembership]:
-    """Yanlış girilen divanı düzeltir (en dar yol): iki kayıt da gerekçeyle `IPTAL` olur (altın kural
-    4; `uyelik_gecisleri.uyeligi_iptal_et`, gerekçe zorunlu ve şifreli), sonra `divan_sec` yeniden
-    yazılır. Yalnız tutanak tamamlanmadan; divan birlikte düzelir (başkan ve kâtip aynı açık oylamanın
-    sonucudur, md. 10/1-c)."""
+    """Yanlış girilen divanı düzeltir: iki kayıt da gerekçeyle `IPTAL` olur (altın kural 4;
+    `uyelik_gecisleri.uyeligi_iptal_et`, gerekçe zorunlu ve şifreli), sonra `divan_sec` yeniden
+    yazılır; divan birlikte düzelir (başkan ve kâtip aynı açık oylamanın sonucudur, md. 10/1-c).
+    Tutanak tamamlanmadan tutanak rolleri, tamamlandıktan sonra yalnız program yöneticisi ve dönem
+    geçişi onaylanmadan (kullanıcı kararı 12.12.2026, AS-17; `tutanak_sonrasi_duzeltme_kapisi`)."""
     yazma_kapisi()
     _baslangic(TUTANAK_ROLLERI)
     guncel = _guncel(kurul)
-    _durum(guncel, AssemblyStatus.YAPILDI)
+    tutanak_sonrasi_duzeltme_kapisi(guncel, AssemblyStatus.YAPILDI)
     divan = kurulun_divani(guncel)
     if not divan:
         raise ValueError(DIVAN_YOK)

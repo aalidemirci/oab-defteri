@@ -95,11 +95,12 @@ export default function GelenGidenEvrak(bolum: BolumProps) {
 
       <AltBaslik>Programın hazırladığı yazılar</AltBaslik>
       <p>
-        Okul müdürünün genel kurul yazısı program tarafından giden evrak olarak kaydedilir.
-        Programın hazırladığı resmî yazı (hesapların ibra edilmediğini bildiren yazı) kendiliğinden
-        kaydedilmez: {GENEL_KURUL_BASLIGI} ekranındaki belge kartında “{DUGME_EVRAK_KAYDI}”
-        düğmesiyle kaydedilir. {EVRAK_KAYDI_ACIKLAMASI} Bu kayıtların ayrıntısında “
-        {PROGRAMIN_YAZISI}” yazar (<Ekran to="/kilavuz#genel-kurul">Genel Kurul</Ekran>).
+        Okul müdürünün genel kurul yazısı birliğe okul müdürlüğünden gelen yazıdır; program onu
+        gelen evrak olarak kaydeder. Programın hazırladığı resmî yazı (hesapların ibra edilmediğini
+        bildiren yazı) kendiliğinden kaydedilmez: {GENEL_KURUL_BASLIGI} ekranındaki belge kartında “
+        {DUGME_EVRAK_KAYDI}” düğmesiyle kaydedilir. {EVRAK_KAYDI_ACIKLAMASI} Bu kayıtların
+        ayrıntısında “{PROGRAMIN_YAZISI}” yazar (
+        <Ekran to="/kilavuz#genel-kurul">Genel Kurul</Ekran>).
       </p>
       <Ipucu>
         Kaydı programa girdikten sonra tasdikli gelen-giden evrak defterine de aynı numarayla yazın;

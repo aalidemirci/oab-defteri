@@ -583,7 +583,8 @@ class OrganRosterView(APIView):
                 "oneriler": _oneriler(asillar),
                 "uyum_satirlari": _uyelik_uyum_satirlari(donem, organ),
                 "secilme_sayaclari": _secilme_sayaclari(organ, [*asillar, *yedekler]),
-                # Yeni dönemin ilk yönetim kurulu görev bölümü mü (kullanıcı kararı S7 (a)): program
+                # İlk yönetim kurulu görev bölümü mü (yeni dönemin ya da olağanüstü seçimin ardından;
+                # kullanıcı kararları S7 (a), AS-108 (a)): program
                 # yöneticisinin görev bölümü düğmesi yalnız bunda çizilir (yetenek
                 # `ilk_gorev_bolumu_yazma`; tek tanım `gorev_bolumu.yk_ilk_gorev_bolumu_mu`).
                 "ilk_gorev_bolumu": organ == OrganType.YONETIM_KURULU
@@ -1156,8 +1157,10 @@ class ComplianceItemDoneView(APIView):
         satir = get_object_or_404(ComplianceItem, pk=pk, kind=ComplianceKind.TAKVIM)
         seri = TakvimYapildiSerializer(data=request.data)
         seri.is_valid(raise_exception=True)
+        veri = dict(seri.validated_data)
+        gerekce = _gerekce(veri)
         with _hizmet_hatalari():
-            guncel = uyum.takvim_satiri_yapildi(satir, done_on=seri.validated_data["done_on"])
+            guncel = uyum.takvim_satiri_yapildi(satir, done_on=veri["done_on"], gerekce=gerekce)
         return Response(
             {
                 "id": guncel.pk,

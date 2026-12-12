@@ -3,7 +3,7 @@
 // Kurulunun nihai raporunun genel kurula dosya eki (E33; md. 14/4).
 //
 // Çağrı: Denetleme Kurulu toplantının gününü ve yerini planlamaz (program yöneticisi ya da sekreter
-// planlar; 7. adımın en dar seçimi); planlanmış olağanüstü genel kurula çağrıyı yazar. Pencere Genel
+// planlar; kullanıcı kararı 12.12.2026, AS-8); planlanmış olağanüstü genel kurula çağrıyı yazar. Pencere Genel
 // Kurul'un çağrı penceresidir (`genel-kurul/CagriPenceresi`), yalnız Denetleme Kurulunun yoluyla:
 // Yönetmeliğin 6. maddesine aykırılık işareti zorunlu, denetim raporu çağrıyla aynı istekte (U13; S6 (ii)
 // sert). Seçenek sunucunundur (`oturum.cagiranlar`). Ek: gündeminde Denetleme Kurulu raporu maddesi olan,

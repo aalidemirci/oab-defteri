@@ -240,17 +240,22 @@ def denetle(
     fiili_kayit: bool = False,
     hazirlik_yazimi: bool = False,
     ek_ileti: str = "",
+    ek_fikra: str | None = None,
 ) -> UyumSonucu:
     """Kaydın kurala uyumunu denetler, sonuca göre uyum satırını yazar (modül başlığı).
 
     `ek_ileti`: uyarı ya da sert sonucun iletisine eklenen kullanıcı kararı atfı (tasarım §6.1
     "kullanıcı kararı atıfla görünür"; ör. olağanüstü genel kurulda ikinci toplantı kurallarının A-1
     atfı, plan F2 §7 U10). Paket değişmez; ek, satırın iletisine ve gerekçe isteğine girer.
+    `ek_fikra`: sonucun atfı kuralın aynı maddedeki bu ek fıkrasıdır (`erisim.ek_fikra_atfi`; ör.
+    olağanüstü genel kurulun ilanında md. 9/6, kullanıcı kararı AS-6).
     """
     yazma_kapisi()
     donem = OabTerm.objects.select_related("rule_package").get(pk=donem.pk)
     donem_kilidi.yazma_denetimi(donem, hazirlik_yazimi=hazirlik_yazimi)
-    sonuc = paket_denetle(kural_id, gozlenen, tarih=tarih, donem=donem, okul=okul, olaylar=olaylar)
+    sonuc = paket_denetle(
+        kural_id, gozlenen, tarih=tarih, donem=donem, okul=okul, olaylar=olaylar, ek_fikra=ek_fikra
+    )
     if ek_ileti and sonuc["durum"] in ("uyari", "sert"):
         sonuc = DenetimSonucu(**{**sonuc, "mesaj": f"{sonuc['mesaj'].rstrip()} {ek_ileti}"})
     durum = sonuc["durum"]
@@ -642,12 +647,16 @@ def takvim_satiri_yaz(
 TAKVIM_SATIRI_DEGIL: Final = "Yalnız takvim satırı yapıldı olarak işaretlenir."
 TAKVIM_ZATEN_YAPILDI: Final = "Bu iş daha önce yapıldı olarak işaretlendi."
 TAKVIM_GUNU_GELECEKTE: Final = "Yapıldığı gün bugünden sonra olamaz."
-#: Genel kuruldan doğan (konusu genel kurul olan) takvim satırında yapıldığı gün `due_date`'ten önce
-#: olamaz: `due_date` bu satırlarda genel kurulun yapıldığı gündür (ibra edilmedi bildirimi ve TEFBİS
-#: girişleri; `genel_kurul.tutanagi_tamamla`, `TEFBIS_TAKVIMI`). Öteki fazların satırları (ör. defter
-#: tasdiki, TÜFE bildirimi) gerçek son gün taşır; onlarda son günden önce yapmak olağandır, sınır yoktur.
+#: Genel kuruldan doğan (konusu genel kurul olan) takvim satırında yapıldığı günün `due_date`'ten önce
+#: olması uyarı + gerekçedir (kullanıcı kararı AS-62, 12.12.2026): `due_date` bu satırlarda genel
+#: kurulun yapıldığı gündür (ibra edilmedi bildirimi ve TEFBİS girişleri; `genel_kurul.tutanagi_tamamla`,
+#: `TEFBIS_TAKVIMI`). Yönetmelik maddesine ve kural paketine dayanmaz: atıfsız akış satırıdır (konu
+#: takvim satırıdır). Öteki fazların satırları (ör. defter tasdiki, TÜFE bildirimi) gerçek son gün
+#: taşır; onlarda son günden önce yapmak olağandır, uyarı yoktur.
+TAKVIM_GUNU_GENEL_KURULDAN_ONCE_AKISI: Final = "akis.takvim_genel_kuruldan_once"
 TAKVIM_GUNU_GENEL_KURULDAN_ONCE: Final = (
-    "Yapıldığı gün genel kurulun yapıldığı günden ({gun:%d.%m.%Y}) önce olamaz."
+    "Yapıldığı gün genel kurulun yapıldığı günden ({gun:%d.%m.%Y}) önce; iş genel kuruldan doğar "
+    "(program uyarısıdır, Yönetmelik hükmü değildir)."
 )
 
 #: Takvim satırının "yapıldı" işaretini yazan roller, yükümlülüğü yapan role göre (plan F2 §6.3
@@ -676,7 +685,9 @@ def takvim_isaretleyenleri(satir: ComplianceItem) -> frozenset[str]:
 
 
 @transaction.atomic
-def takvim_satiri_yapildi(satir: ComplianceItem, *, done_on: date) -> ComplianceItem:
+def takvim_satiri_yapildi(
+    satir: ComplianceItem, *, done_on: date, gerekce: Gerekce | None = None
+) -> ComplianceItem:
     """Takvim satırının yapıldığı gün (tasarım §5.2.7 `done_on`; §7.10 "kalemin kapanması: …
     `ComplianceItem` satırı `done_on` … alınca"): satır silinmez, yapıldığı gün yazılır, pano kalemi
     düşer. İzlidir.
@@ -684,13 +695,11 @@ def takvim_satiri_yapildi(satir: ComplianceItem, *, done_on: date) -> Compliance
     Yazan, satırın işini yapan roldür (`takvim_isaretleyenleri`): TEFBİS girişlerinde program
     yöneticisi (md. 23/5), ibra edilmedi bildiriminde program yöneticisi ve sekreter (md. 11/1-ç,
     13/4); uç kapısı M9'u bu iki role daraltır, servis satıra göre yeniden daraltır. Kanıt eki bu
-    adımda yoktur (`evidence` boş kalır). Yapıldığı gün bugünden sonra olamaz; konusu genel kurul olan
-    satırda genel kurulun yapıldığı günden (`due_date`) önce de olamaz: iş, yükümlülük doğmadan yapılmış
-    olamaz (öteki satırların `due_date`'i son gündür, sınır yalnız genel kuruldan doğan satırdadır).
-    Bu tutarlılık sınırı uyarı + gerekçe değil, sert rettir (altın kural 3'ün "kullanıcının girdiği
-    değer" hâli mevzuattan sapmayı düzenler; burada sapma değil imkânsız gün vardır), çünkü işaret bir
-    kez konur ve düzeltme yolu yoktur (en dar seçim): yanlış gün kalıcı olurdu. Dönem kilidi denetlenir
-    (kapanıştaki dönem yazılır, kapanmış dönem yazılmaz).
+    adımda yoktur (`evidence` boş kalır). Yapıldığı gün bugünden sonra olamaz (sert). Konusu genel
+    kurul olan satırda genel kurulun yapıldığı günden (`due_date`) önceki gün uyarı + gerekçedir
+    (kullanıcı kararı AS-62, 12.12.2026; akış satırı `TAKVIM_GUNU_GENEL_KURULDAN_ONCE_AKISI`, konusu
+    takvim satırı): gerekçesiz ret hiçbir şey yazmaz. Dönem kilidi denetlenir (kapanıştaki dönem
+    yazılır, kapanmış dönem yazılmaz).
     """
     guncel = ComplianceItem.objects.select_related("term__rule_package").get(pk=satir.pk)
     kim = yazar()
@@ -702,13 +711,19 @@ def takvim_satiri_yapildi(satir: ComplianceItem, *, done_on: date) -> Compliance
         raise ValueError(TAKVIM_ZATEN_YAPILDI)
     if done_on > timezone.localdate():
         raise ValueError(TAKVIM_GUNU_GELECEKTE)
+    label = donem_kilidi.yazma_denetimi(guncel.term)
     if (
         guncel.subject_type == denetim_izi.model_etiketi(GeneralAssembly)
         and guncel.due_date is not None
         and done_on < guncel.due_date
     ):
-        raise ValueError(TAKVIM_GUNU_GENEL_KURULDAN_ONCE.format(gun=guncel.due_date))
-    label = donem_kilidi.yazma_denetimi(guncel.term)
+        akis_sapmasi(
+            TAKVIM_GUNU_GENEL_KURULDAN_ONCE_AKISI,
+            TAKVIM_GUNU_GENEL_KURULDAN_ONCE.format(gun=guncel.due_date),
+            donem=guncel.term,
+            konu=guncel,
+            gerekce=gerekce,
+        )
     onceki = denetim_izi.anlik(guncel)
     guncel.done_on = done_on
     guncel.updated_by_id = iz.yazar_hesabi()

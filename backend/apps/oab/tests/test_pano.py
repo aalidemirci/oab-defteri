@@ -998,17 +998,18 @@ def test_f2_yeni_okulun_ilk_genel_kurulu_ve_mudurun_daveti(monkeypatch: pytest.M
 
 def test_f2_mudurun_olaganustu_cagrisinin_yazisi_uretilince_duser() -> None:
     """Müdürün olağanüstü çağrısı (md. 9/6) kaydedildi, çağrı yazısı üretilmedi: yalnız müdüre kalem
-    (son gün ilanın son günü: dayanak md. 9/6, 9/3); yazı üretilince düşer. Çağıranı belli olmayan
-    planlanmış olağanüstü genel kurul müdüre kalem üretmez."""
+    (son gün ilanın son günü: dayanak md. 9/6; olağanüstünün ilan süresi de md. 9/6'dır, kullanıcı
+    kararı AS-6); yazı üretilince düşer. Çağıranı belli olmayan planlanmış olağanüstü genel kurul müdüre
+    kalem üretmez."""
     kurul = gke_ortak.kurulum(gke.KOL_MUDUR_9_6)
     (kalem,) = _isler(_pano(AccountRole.MUDUR), "MUDUR_YAZISI")
     assert (kalem["atif"], kalem["ek"]) == (
-        "md. 9/6, 9/3",
+        "md. 9/6",
         {
             "tur": "CAGRI_YAZISI",
             "kurul": kurul.pk,
             "ilan_gun": _ilan_gunu(),
-            "ilan_atif": "md. 9/3",
+            "ilan_atif": "md. 9/6",
         },
     )
     assert _goren_roller("MUDUR_YAZISI") == {AccountRole.MUDUR}
@@ -1115,12 +1116,13 @@ def test_f2_bir_genel_kurul_kaynaginin_kurali_okunamazsa_otekiler_calisir(
 # F2 12. adımın denetim bulguları: takvim satırının "Yapıldı" işareti, A-1 atfı, yeni okulun
 # tamamlanacakları, gerçek D7, gündem maddesi ve ikinci ilan kalemleri
 # ---------------------------------------------------------------------------
-def _yapildi(satir_id: int, gun: str, rol: AccountRole | None = None) -> Any:
+def _yapildi(satir_id: int, gun: str, rol: AccountRole | None = None, gerekce: str = "") -> Any:
     yol = f"/api/v1/oab/compliance-items/{satir_id}/done/"
+    govde = {"done_on": gun, **({"gerekce": gerekce} if gerekce else {})}
     if rol is None or rol == AccountRole.YONETICI:
-        return APIClient().post(yol, {"done_on": gun}, format="json")
+        return APIClient().post(yol, govde, format="json")
     with o.rol_olarak(rol):
-        return APIClient().post(yol, {"done_on": gun}, format="json")
+        return APIClient().post(yol, govde, format="json")
 
 
 def test_f2_takvim_kalemi_yapildi_isaretiyle_duser(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1183,7 +1185,8 @@ def test_f2_olaganustu_genel_kurulda_ikinci_toplanti_a1_atfi() -> None:
     (kalem,) = _isler(_pano(), "GK_IKINCI_TOPLANTI")
     assert kalem["atif"] == f"md. 9/2; {pano.A1_ATIF_EKI}"
     assert "kullanıcı kararı A-1" in kalem["atif"]
-    assert (kalem["ek"]["olaganustu"], kalem["ek"]["ilan_atif"]) == (1, "md. 9/3")
+    # Olağanüstü genel kurulun ilan süresi md. 9/6'dır (kullanıcı kararı AS-6, 12.12.2026).
+    assert (kalem["ek"]["olaganustu"], kalem["ek"]["ilan_atif"]) == (1, "md. 9/6")
 
 
 def test_f2_yeni_okulda_ilanin_eksik_kanali_tamamlanacaklarda() -> None:
@@ -1412,10 +1415,21 @@ def test_f2_tutanakta_ibra_edilmis_kurul_iki_kez_edilmedi_olursa_tek_satir() -> 
     assert [k["ek"]["satir"] for k in _isler(_pano(), "IBRA_BILDIRIMI")] == [satir.pk]
 
 
-def test_f2_yapildigi_gun_genel_kurul_gununden_once_olamaz() -> None:
-    """Takvim satırının son günü yükümlülüğün doğduğu gündür (genel kurulun yapıldığı gün): iş ondan
-    önce yapılmış olamaz. Daha önceki gün sert retle reddedilir (işaret bir kez konur, düzeltme yolu
-    yoktur), satır değişmez, iz düşmez; tam o gün kabul edilir."""
+def _akis_satirlari(satir: ComplianceItem) -> list[ComplianceItem]:
+    return list(
+        ComplianceItem.objects.filter(
+            rule_id=uyum.TAKVIM_GUNU_GENEL_KURULDAN_ONCE_AKISI,
+            subject_type=denetim_izi.model_etiketi(ComplianceItem),
+            subject_id=denetim_izi.kimlik_metni(ComplianceItem, satir.pk),
+        )
+    )
+
+
+def test_f2_yapildigi_gun_genel_kurul_gununden_once_gerekce_ister() -> None:
+    """Kullanıcı kararı AS-62 (12.12.2026): takvim satırının son günü yükümlülüğün doğduğu gündür
+    (genel kurulun yapıldığı gün). Daha önceki gün sert ret değil, uyarı + gerekçedir: gerekçesiz istek
+    400 `gerekce_gerekli` alır, satır değişmez, iz düşmez; gerekçeyle işaret konur ve konusu takvim
+    satırı olan atıfsız akış satırı (`SAPMA`) yazılır. Tam o gün uyarısız kabul edilir."""
     kurul = gko.yapilmis_olagan()
     gk.ibra_yaz(gko.madde(kurul, "IBRA"), yk=gko.IBRA_EDILMEDI, dk=gko.IBRA_EDILDI)
     gk.tutanagi_tamamla(kurul)
@@ -1424,21 +1438,38 @@ def test_f2_yapildigi_gun_genel_kurul_gununden_once_olamaz() -> None:
     ileti = uyum.TAKVIM_GUNU_GENEL_KURULDAN_ONCE.format(gun=gko.BIRINCI_GUN)
     assert "(20.10.2026)" in ileti
     once = AuditTrail.objects.count()
-    for gun in (date(1900, 1, 1), gko.BIRINCI_GUN - timedelta(days=1)):
-        yanit = _yapildi(satir.pk, gun.isoformat())
-        assert yanit.status_code == 400, (gun, yanit.content)
-        assert ileti in json.dumps(yanit.json(), ensure_ascii=False), yanit.content
+    onceki_gun = gko.BIRINCI_GUN - timedelta(days=1)
+    yanit = _yapildi(satir.pk, onceki_gun.isoformat())
+    assert yanit.status_code == 400, yanit.content
+    assert yanit.json()["code"] == "gerekce_gerekli", yanit.content
+    assert ileti in json.dumps(yanit.json(), ensure_ascii=False), yanit.content
     assert ComplianceItem.objects.get(pk=satir.pk).done_on is None
     assert AuditTrail.objects.count() == once
+    assert _akis_satirlari(satir) == []
+    yanit = _yapildi(satir.pk, onceki_gun.isoformat(), gerekce="Uydurma: bildirim önceden yazıldı.")
+    assert yanit.status_code == 200, yanit.content
+    assert ComplianceItem.objects.get(pk=satir.pk).done_on == onceki_gun
+    (akis,) = _akis_satirlari(satir)
+    assert (akis.kind, akis.message, akis.rule_package) == (ComplianceKind.SAPMA, ileti, "")
+    assert akis.justification_group is not None
+
+
+def test_f2_yapildigi_gun_genel_kurul_gunu_uyarisiz() -> None:
+    """Genel kurulun yapıldığı gün ve sonrası uyarısız kabul edilir (akış satırı yazılmaz)."""
+    kurul = gko.yapilmis_olagan()
+    gk.ibra_yaz(gko.madde(kurul, "IBRA"), yk=gko.IBRA_EDILMEDI, dk=gko.IBRA_EDILDI)
+    gk.tutanagi_tamamla(kurul)
+    (satir,) = _ibra_satirlari()
     yanit = _yapildi(satir.pk, gko.BIRINCI_GUN.isoformat())
     assert yanit.status_code == 200, yanit.content
     assert ComplianceItem.objects.get(pk=satir.pk).done_on == gko.BIRINCI_GUN
+    assert _akis_satirlari(satir) == []
 
 
-def test_f2_yapildigi_gunun_alt_siniri_yalniz_genel_kuruldan_dogan_satirda() -> None:
-    """Alt sınır (`due_date`'ten önce olamaz) yalnız konusu genel kurul olan satırdadır: orada
-    `due_date` genel kurulun yapıldığı gündür. Konusu genel kurul olmayan takvim satırının `due_date`'i
-    gerçek son gündür (öteki fazların yükümlülükleri, ör. defter tasdiki): son günden önce yapılmış
+def test_f2_yapildigi_gunun_uyarisi_yalniz_genel_kuruldan_dogan_satirda() -> None:
+    """Uyarı (`due_date`'ten önceki gün) yalnız konusu genel kurul olan satırdadır: orada `due_date`
+    genel kurulun yapıldığı gündür. Konusu genel kurul olmayan takvim satırının `due_date`'i gerçek
+    son gündür (öteki fazların yükümlülükleri, ör. defter tasdiki): son günden önce yapılmış uyarısız
     işaretlenir. Uydurma satırlar."""
     donem = gko.acik_donem()
     kurul = gko.planla()
@@ -1454,6 +1485,7 @@ def test_f2_yapildigi_gunun_alt_siniri_yalniz_genel_kuruldan_dogan_satirda() -> 
     yanit = _yapildi(son_gunlu.pk, once.isoformat())
     assert yanit.status_code == 200, yanit.content
     assert ComplianceItem.objects.get(pk=son_gunlu.pk).done_on == once
+    assert _akis_satirlari(son_gunlu) == []
     kurul_konulu = uyum.takvim_satiri_yaz(
         "TEFBIS_BANKA_BILGISI",
         donem=donem,

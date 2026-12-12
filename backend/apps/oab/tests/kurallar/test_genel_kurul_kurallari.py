@@ -514,7 +514,7 @@ def test_mudurun_13_8_cagrisi_mudur_hesabindan_listede() -> None:
     yazi = DocumentRecord.objects.get()
     assert sonuc.kurul.call_document_id == yazi.pk
     assert (yazi.direction, yazi.subject) == (
-        DocumentDirection.GIDEN,
+        DocumentDirection.GELEN,
         genel_kurul_servisi.MUDUR_YAZISI_KONUSU[AssemblyCaller.BASKAN_VEYA_MUDUR_13_8],
     )
 
@@ -565,7 +565,7 @@ def test_yeni_okul_cagrisi_mudur_hesabindan() -> None:
     yazi = DocumentRecord.objects.get()
     assert cagrilan.call_document_id == yazi.pk
     assert (yazi.direction, yazi.term_id, yazi.record_no) == (
-        DocumentDirection.GIDEN,
+        DocumentDirection.GELEN,
         cagrilan.opens_term_id,
         1,
     )
@@ -1695,7 +1695,8 @@ def test_secim_bicimi_sonradan_girilince_eksik_kapanir() -> None:
     gerekçe istemez): seçimin biçimi sonuçla girilmediyse tutanak tamamlanana dek sonradan girilir;
     liste hâlinde ve açık oyla yapılmışsa eksik kapanır, tutanak gerekçesiz tamamlanır. Gizli oy
     uyarı + gerekçedir (gerekçesiz ret hiçbir şey yazmaz); düzeltilince sapma da kapanır. Sonucu
-    girilmemiş seçimde biçim yazılmaz."""
+    girilmemiş seçimde biçim yazılmaz. Tutanaktan sonra yalnız program yöneticisi ve dönem geçişinden
+    önce (kullanıcı kararı AS-17)."""
     kurul = gko.yapilmis_olagan()
     with pytest.raises(ValueError, match="sonucu girilmedi"):
         genel_kurul_servisi.secim_bicimini_yaz(
@@ -1721,5 +1722,10 @@ def test_secim_bicimi_sonradan_girilince_eksik_kapanir() -> None:
     assert satir.resolved_at is not None
     assert _acik_satirlar("genel_kurul.secim_bicimi") == []
     assert genel_kurul_servisi.tutanagi_tamamla(kurul).kurul.status == AssemblyStatus.TUTANAK_TAMAM
-    with pytest.raises(ValueError, match="bu durumdayken"):
+    # Tutanaktan sonra yalnız program yöneticisi düzeltir (kullanıcı kararı AS-17, 12.12.2026).
+    with o.rol_olarak(AccountRole.SEKRETER), pytest.raises(RolYetkisiz):
+        genel_kurul_servisi.secim_bicimini_yaz(sonuc.madde, liste=True, acik_oy=True)
+    genel_kurul_servisi.secim_bicimini_yaz(sonuc.madde, liste=True, acik_oy=True)
+    genel_kurul_servisi.donem_gecisini_onayla(kurul)
+    with pytest.raises(ValueError, match="dönem geçişi onaylandı"):
         genel_kurul_servisi.secim_bicimini_yaz(sonuc.madde, liste=True, acik_oy=True)

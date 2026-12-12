@@ -18,7 +18,9 @@ temsilci olabilir, başkan kendiliğinden üye olduğu komisyonlarda ayrı satı
 
 DURUM MAKİNESİ (kaynak modülün kusurunun düzeltmesi, tasarım §12.A): kayıt `ADAY` ya da `SECILDI`
 açılır; geçişler `ADAY` → `SECILDI` · `IPTAL`, `SECILDI` → `DUSTU` · `IPTAL`'dir. `DUSTU` ve `IPTAL`
-geri dönmez, `ADAY` düşürülmez. Koruma `save()`'dedir: hangi servis yazarsa yazsın geçiş
+geri dönmez, `ADAY` düşürülmez. Tek istisna olağanüstü genel kurulun seçimiyle düşen üyeliktir
+(`DUSTU (OLAGANUSTU_GK_SECIMI)` → `SECILDI`): o seçim iptal edilince eski üyelik geri gelir (kullanıcı
+kararı AS-14, 12.12.2026; yalnız `uyelik_gecisleri.olaganustu_dusmesini_geri_al` yazar, izlidir). Koruma `save()`'dedir: hangi servis yazarsa yazsın geçiş
 veritabanındaki durumla denetlenir. `seat_type` seçildiği koltuktur, değişmez; yedekten çağrıyı
 `promoted_on` gösterir.
 
@@ -66,6 +68,10 @@ IZINLI_GECISLER: Final[dict[str, frozenset[str]]] = {
     MembershipStatus.DUSTU: frozenset(),
     MembershipStatus.IPTAL: frozenset(),
 }
+
+#: Durum makinesinin tek geri dönüşü (modül başlığı): olağanüstü genel kurulun seçimiyle düşen üyelik,
+#: seçim iptal edilince seçilmiş durumuna döner (kullanıcı kararı AS-14, 12.12.2026).
+GERI_DONEN_DUSME: Final = DropKind.OLAGANUSTU_GK_SECIMI
 
 DURUM_GECISI_GECERSIZ = "Üyelik kaydı bu duruma geçirilemez."
 ACILIS_DURUMU_GECERSIZ = "Üyelik kaydı yalnız aday ya da seçilmiş olarak açılır."
@@ -363,15 +369,22 @@ class OrganMembership(OabBaseModel):
         else:
             update_fields = kwargs.get("update_fields")
             if update_fields is None or "status" in update_fields:
-                eski = (
+                kayit = (
                     type(self)
                     ._base_manager.filter(pk=self.pk)
-                    .values_list("status", flat=True)
+                    .values_list("status", "drop_kind")
                     .first()
+                )
+                eski, eski_dusme = (None, "") if kayit is None else kayit
+                geri_donus = (
+                    eski == MembershipStatus.DUSTU
+                    and eski_dusme == GERI_DONEN_DUSME
+                    and self.status == MembershipStatus.SECILDI
                 )
                 if (
                     eski is not None
                     and eski != self.status
+                    and not geri_donus
                     and self.status not in IZINLI_GECISLER.get(str(eski), frozenset())
                 ):
                     raise UyelikDurumuGecersiz(DURUM_GECISI_GECERSIZ)

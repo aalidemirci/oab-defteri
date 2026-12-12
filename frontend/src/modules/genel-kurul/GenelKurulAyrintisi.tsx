@@ -14,7 +14,10 @@
 //   `mudur_genel_kurul_yazisi` — müdürün kendi çağrısında toplantı bilgisi ve gündem sırası.
 //
 // Sert engeller, uyarı + gerekçe ve dönem kilidi ortak bileşenle gösterilir; son yazmanın uyarıları ve
-// bilgi satırları kartın başında durur. İptal edilmiş ya da tutanağı tamamlanmış genel kurul salt okurdur.
+// bilgi satırları kartın başında durur. İptal edilmiş genel kurul salt okurdur. Tutanağı tamamlanmış
+// genel kurulda yalnız sunucu `oturum.tutanak_sonrasi_duzeltme` derse (program yöneticisi, dönem geçişi
+// onaylanmadan; kullanıcı kararı AS-17, AS-14) Tutanak adımında seçimin, divanın ve adayın düzeltme
+// düğmeleri çizilir (gerekçeli iptal ve yeniden giriş).
 
 import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
@@ -212,6 +215,7 @@ import {
   TUTANAK_TAMAMLANDI,
   TUTANAK_TAMAMLA_BASLIGI,
   TUTANAK_TAMAMLA_METNI,
+  TUTANAK_SONRASI_DUZELTME_NOTU,
   TUTANAK_TAMAM_NOTU,
   UYELIK_DURUMU_TR,
   YETER_SAYI_YOK_NOTU,
@@ -864,8 +868,24 @@ export default function GenelKurulAyrintisi({
   );
 
   const toplantida = st === "YAPILDI" && yaz;
+  // Tutanaktan sonra düzeltme: yalnız seçim, divan ve aday (sunucunun kararı; AS-17, AS-14).
+  const duzeltme = st === "TUTANAK_TAMAM" && kurul.oturum.tutanak_sonrasi_duzeltme === true;
+  const secimYazilir = toplantida || duzeltme;
   const maddeEylemleri = (m: GundemMaddesi) => {
-    if (!toplantida || m.removed_by_vote) return null;
+    if (m.removed_by_vote) return null;
+    if ((m.kind === "SECIM_YK" || m.kind === "SECIM_DK") && !toplantida) {
+      if (!duzeltme) return null;
+      return m.result ? (
+        <Button variant="text" onClick={() => setPencere({ tur: "secim_iptal", madde: m })}>
+          {DUGME_SECIM_IPTAL}
+        </Button>
+      ) : (
+        <Button variant="tonal" onClick={() => setPencere({ tur: "secim", madde: m })}>
+          {DUGME_SECIM}
+        </Button>
+      );
+    }
+    if (!toplantida) return null;
     if (m.kind === "IBRA") {
       return (
         <Button variant="tonal" onClick={() => setPencere({ tur: "ibra", madde: m })}>
@@ -900,10 +920,15 @@ export default function GenelKurulAyrintisi({
   const ibraMetni = (s: GenelKurul["discharge_yk"]) => (s ? IBRA_TR[s] : BOS_DEGER);
   const tutanak = (
     <div className="space-y-5">
+      {duzeltme && (
+        <p role="note" className="text-body-medium text-on-surface-variant">
+          {TUTANAK_SONRASI_DUZELTME_NOTU}
+        </p>
+      )}
       <Bolum
         baslik={DIVAN_BASLIGI}
         eylem={
-          toplantida &&
+          secimYazilir &&
           (etkinDivan.length === 0 ? (
             <Button variant="tonal" icon="gavel" onClick={() => setPencere({ tur: "divan" })}>
               {DUGME_DIVAN}
@@ -961,8 +986,7 @@ export default function GenelKurulAyrintisi({
       <Bolum
         baslik={ADAYLAR_BASLIGI}
         eylem={
-          yaz &&
-          acikKurul && (
+          ((yaz && acikKurul) || duzeltme) && (
             <Button variant="tonal" icon="person_add" onClick={() => setPencere({ tur: "aday" })}>
               {DUGME_ADAY}
             </Button>

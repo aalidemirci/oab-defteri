@@ -72,7 +72,8 @@ export interface PanoKalemi {
    * götürür; kişi kimliği değildir), `durum`, `son_gun` (ISO), `ilan_gun`, `sure_gun` (kural
    * paketinin değerleri), `toplanti`, `eksik` (kanal belirteçleri, virgülle), `tur` (müdürün
    * yazısı), `tarihli`, `yukumluluk` (takvim satırı), `baslangic` (ISO), `ilan_atif` (cümledeki ilan
-   * süresinin atfı, md. 9/3), `olaganustu` (1: olağanüstü genel kurulun ikinci toplantısı, A-1),
+   * süresinin atfı, md. 9/3; olağanüstüde md. 9/6, AS-6), `olaganustu` (1: olağanüstü genel
+   * kurulun ikinci toplantısı, A-1),
    * `satir` (takvim satırının kimliği: "Yapıldı" işareti için; kişi kimliği değildir), `salt_okur`
    * (takvim kalemi: satırın kendi döneminin kural kopyası doğrulanamıyor, D7; "Yapıldı" çizilmez,
    * sunucu da 409 `donem_salt_okur` verir). İbra edilmedi bildirimi ve TEFBİS kalemleri süresizdir
@@ -106,6 +107,14 @@ export const panelApi = {
   kalemler: (): Promise<PanoYaniti> => api.get<PanoYaniti>(PANO_YOLU, { etkinlik: false }),
   yillikTakvim: (donem: number): Promise<YillikTakvim> =>
     api.get<YillikTakvim>(`/oab/terms/${donem}/annual-calendar/`),
-  takvimYapildi: (satir: number, doneOn: string): Promise<{ id: number; done_on: string }> =>
-    api.post<{ id: number; done_on: string }>(takvimYapildiYolu(satir), { done_on: doneOn }),
+  /** `ek`: gerekçe (genel kuruldan doğan satırda genel kuruldan önceki gün; kullanıcı kararı AS-62). */
+  takvimYapildi: (
+    satir: number,
+    doneOn: string,
+    ek: { gerekce?: string } = {},
+  ): Promise<{ id: number; done_on: string }> =>
+    api.post<{ id: number; done_on: string }>(takvimYapildiYolu(satir), {
+      done_on: doneOn,
+      ...ek,
+    }),
 };

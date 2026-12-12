@@ -1212,8 +1212,8 @@ YETENEKLER: Final[Mapping[str, frozenset[tuple[str, str]]]] = {
     "gorev_bolumu_yazma": _ciftler(
         ("oab-yk-duty-assignment", "POST"), ("oab-membership-substitute-call-yk", "POST")
     ),
-    # Yeni dönemin ilk yönetim kurulu görev bölümü (kullanıcı kararı S7 (a); sekreter ve program
-    # yöneticisi). Yetenek rolü söyler, "ilk"i sunucu söyler (kadro okumasının `ilk_gorev_bolumu`'u,
+    # Yeni dönemin ya da olağanüstü genel kurulun seçiminin ardından ilk yönetim kurulu görev bölümü
+    # (kullanıcı kararları S7 (a) ve AS-108 (a), 12.12.2026; sekreter ve program yöneticisi). Yetenek rolü söyler, "ilk"i sunucu söyler (kadro okumasının `ilk_gorev_bolumu`'u,
     # `gorev_bolumu.yk_ilk_gorev_bolumu_mu`); servis program yöneticisini ilk görev bölümüne daraltır.
     "ilk_gorev_bolumu_yazma": _ciftler(("oab-yk-duty-assignment", "POST")),
     # E01 ve E03 karar taslağı ve çizelgesinin üretimi (tasarım §9.6 "Üreten": sekreter, program

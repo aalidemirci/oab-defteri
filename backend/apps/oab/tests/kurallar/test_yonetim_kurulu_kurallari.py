@@ -39,6 +39,7 @@ from apps.oab.models import (
     ComplianceKind,
     DecisionKind,
     DecisionStatus,
+    DropKind,
     EligibilityBar,
     GeneralAssembly,
     MeetingKind,
@@ -1547,13 +1548,13 @@ def test_s7_ilk_olcutu_yalniz_genel_kurulla_acilan_donemde() -> None:
         assert APIClient().post(yol, govde, format="json").status_code == 201
 
 
-def test_s7_olaganustu_genel_kurulun_sectigi_yk_gorev_bolumu_bugun_girilemez() -> None:
-    """Bugünkü davranışın kaydı, kullanıcı kararı değil (açık soru AS-108): olağanüstü genel kurul
-    yönetim kurulunu seçince (U27, md. 13/8) dönem değişmez, eski üyelikler sekreterinki dahil düşer,
-    yeni üyeler görevsiz (`UYE`) seçilir. Dönemde ilk görev bölümü yapılmış olduğundan S7 (a)'nın
-    "ilk"i kapanmıştır: program yöneticisi yeni kurulun görev bölümünü yazamaz (servis
-    `RolYetkisiz`, uç 403) ve görevi sekreter olan seçilmiş üye kalmadığından sekreter hesabı da
-    açılamaz (M-7). AS-108 cevaplanınca bu test cevaba göre değişir."""
+def test_as108_olaganustu_secimden_sonraki_ilk_gorev_bolumunu_yonetici_de_yazar() -> None:
+    """Kullanıcı kararı AS-108 (a) (12.12.2026): olağanüstü genel kurul yönetim kurulunu seçince (U27,
+    md. 13/8) dönem değişmez, eski üyelikler sekreterinki dahil düşer, yeni üyeler görevsiz (`UYE`)
+    seçilir. Dönemde ilk görev bölümü yapılmış olsa da seçimin gününde ya da sonra görev bölümü
+    yapılmadıkça "ilk" yeniden açılır (`gorev_bolumu.yk_ilk_gorev_bolumu_mu`): program yöneticisi yeni
+    kurulun görev bölümünü yazar (servis ve uç 201), kadro okuması "ilk"i söyler. Yazıldıktan sonra
+    "ilk" kapanır: sonraki görev bölümünü program yöneticisi yazamaz (403), sekreter yazar."""
     kurul = gko.ikinci_toplantida_yapilmis_olagan()
     yk, _ = gko.kurullari_sec(kurul)
     yeni = gko.tamamla_ve_onayla(kurul).yeni_donem
@@ -1563,6 +1564,7 @@ def test_s7_olaganustu_genel_kurulun_sectigi_yk_gorev_bolumu_bugun_girilemez() -
         gun=date(2026, 11, 8),
         rol=AccountRole.YONETICI,
     )
+    assert not gorev_bolumu.yk_ilk_gorev_bolumu_mu(yeni)
     olaganustu = gko.olaganustu_cagir(
         gko.planla(kind="OLAGANUSTU", birinci=gko.an(date(2026, 12, 10)))
     )
@@ -1571,25 +1573,135 @@ def test_s7_olaganustu_genel_kurulun_sectigi_yk_gorev_bolumu_bugun_girilemez() -
     secilen = gko.secim(olaganustu, "SECIM_YK", [gko.aday(olaganustu) for _ in range(5)]).secilenler
     assert OabTerm.objects.get(pk=yeni.pk).status == TermStatus.ACIK
     assert OrganMembership.objects.get(pk=yk[1].pk).status == MembershipStatus.DUSTU
-    assert not OrganMembership.objects.filter(
-        term=yeni, organ="YK", status=MembershipStatus.SECILDI, role=MembershipRole.SEKRETER
-    ).exists()
     assert {u.role for u in secilen} == {MembershipRole.UYE}
+    assert gorev_bolumu.son_olaganustu_secim_gunu(yeni) == date(2026, 12, 10)
+    assert gorev_bolumu.yk_ilk_gorev_bolumu_mu(yeni) and _kadro_ilk_mi(yeni)
+    for rol in (AccountRole.BASKAN, AccountRole.MUHASIP, AccountRole.MUDUR):
+        with pytest.raises(RolYetkisiz):
+            o.yk_gorev_bolumu(
+                yeni,
+                {"BASKAN": secilen[0], "SEKRETER": secilen[1]},
+                gun=date(2026, 12, 12),
+                rol=rol,
+            )
+    yol = f"/api/v1/oab/terms/{yeni.pk}/duty-assignment/yk/"
+    govde = _yk_gorev_govdesi(yeni, {"baskan": secilen[0], "sekreter": secilen[1]}, "2026-12-12")
+    with o.rol_olarak(AccountRole.YONETICI):
+        yanit = APIClient().post(yol, govde, format="json")
+    assert yanit.status_code == 201, yanit.content
+    assert not gorev_bolumu.yk_ilk_gorev_bolumu_mu(yeni) and not _kadro_ilk_mi(yeni)
+    assert OrganMembership.objects.get(pk=secilen[1].pk).role == MembershipRole.SEKRETER
+    ikinci = _yk_gorev_govdesi(yeni, {"muhasip": secilen[2]}, "2026-12-20")
+    with o.rol_olarak(AccountRole.YONETICI):
+        yanit = APIClient().post(yol, ikinci, format="json")
+    assert yanit.status_code == 403, yanit.content
+    with o.rol_olarak(AccountRole.SEKRETER):
+        yanit = APIClient().post(yol, ikinci, format="json")
+    assert yanit.status_code == 201, yanit.content
+    assert BoardMeeting.objects.filter(term=yeni, kind=MeetingKind.GOREV_BOLUMU).count() == 3
+
+
+def test_as108_sekreterin_dusmesi_ilki_acmaz() -> None:
+    """AS-108'in en dar yorumu: ölçüt yalnız olağanüstü seçimdir. Dönem içinde sekreterin düşmesi
+    (olağanüstü seçim olmadan) "ilk"i yeniden açmaz; görev bölümü sekreterde kalır (kılavuz)."""
+    kurul = gko.ikinci_toplantida_yapilmis_olagan()
+    yk, _ = gko.kurullari_sec(kurul)
+    yeni = gko.tamamla_ve_onayla(kurul).yeni_donem
+    o.yk_gorev_bolumu(
+        yeni,
+        {"BASKAN": yk[0], "SEKRETER": yk[1]},
+        gun=date(2026, 11, 8),
+        rol=AccountRole.YONETICI,
+    )
+    uyelik_gecisleri.uyeligi_dusur(yk[1], drop_kind=DropKind.ISTIFA, end_date=date(2026, 11, 20))
+    assert gorev_bolumu.son_olaganustu_secim_gunu(yeni) is None
     assert not gorev_bolumu.yk_ilk_gorev_bolumu_mu(yeni) and not _kadro_ilk_mi(yeni)
     with pytest.raises(RolYetkisiz):
         o.yk_gorev_bolumu(
-            yeni,
-            {"BASKAN": secilen[0], "SEKRETER": secilen[1]},
-            gun=date(2026, 12, 12),
-            rol=AccountRole.YONETICI,
+            yeni, {"SEKRETER": yk[2]}, gun=date(2026, 11, 25), rol=AccountRole.YONETICI
         )
-    govde = _yk_gorev_govdesi(yeni, {"baskan": secilen[0], "sekreter": secilen[1]}, "2026-12-12")
-    with o.rol_olarak(AccountRole.YONETICI):
-        yanit = APIClient().post(
-            f"/api/v1/oab/terms/{yeni.pk}/duty-assignment/yk/", govde, format="json"
+
+
+def _olaganustu_secimi(yeni: OabTerm) -> tuple[GeneralAssembly, list[OrganMembership]]:
+    """Açık dönemde olağanüstü genel kurul (10.12.2026) yönetim kurulunu seçer: eski üyelikler düşer."""
+    olaganustu = gko.olaganustu_cagir(
+        gko.planla(kind="OLAGANUSTU", birinci=gko.an(date(2026, 12, 10)))
+    )
+    gk_servisi.ilan_et(olaganustu, kanallar=gko.kanallar(date(2026, 11, 20)))
+    gk_servisi.birinci_toplanti(olaganustu, katilim=gko.katilim(gko.KATILAN))
+    secilen = gko.secim(olaganustu, "SECIM_YK", [gko.aday(olaganustu) for _ in range(5)]).secilenler
+    return GeneralAssembly.objects.get(pk=olaganustu.pk), list(secilen)
+
+
+def test_as14_olaganustu_secimin_iptalinde_eski_yk_geri_gelir() -> None:
+    """Kullanıcı kararı AS-14 (12.12.2026): olağanüstü genel kurulun yönetim kurulu seçimi iptal edilince
+    seçilenler `IPTAL` olur ve o seçimle düşen eski üyelikler (`DUSTU (OLAGANUSTU_GK_SECIMI)`) aynı
+    işlemde görevleriyle `SECILDI`'ye döner (izli; düşme alanları boşalır). Askıya alınmış hesap
+    kendiliğinden açılmaz: bağı yeniden geçerli olduğundan hesap önerilerinde "askıdan çıkar" olur."""
+    kurul = gko.ikinci_toplantida_yapilmis_olagan()
+    yk, _ = gko.kurullari_sec(kurul)
+    yeni = gko.tamamla_ve_onayla(kurul).yeni_donem
+    o.yk_gorev_bolumu(
+        yeni, {"BASKAN": yk[0], "SEKRETER": yk[1]}, gun=date(2026, 11, 8), rol=AccountRole.YONETICI
+    )
+    baskan_hesabi = _hesap_ac("baskan", yk[0])
+    olaganustu, secilen = _olaganustu_secimi(yeni)
+    assert Account.objects.get(pk=baskan_hesabi.pk).status == AccountStatus.ASKIDA
+    eskiler = [u.pk for u in yk]
+    assert set(OrganMembership.objects.filter(pk__in=eskiler).values_list("status", flat=True)) == {
+        MembershipStatus.DUSTU
+    }
+    sonuc = gk_servisi.secimi_iptal_et(
+        gko.madde(olaganustu, "SECIM_YK"), cancel_reason="Uydurma: yanlış genel kurul kaydı."
+    )
+    assert {u.pk for u in sonuc.iptaller} == {u.pk for u in secilen}
+    assert {u.pk for u in sonuc.geri_gelenler} == set(eskiler)
+    for uyelik in OrganMembership.objects.filter(pk__in=eskiler):
+        assert (uyelik.status, uyelik.drop_kind, uyelik.end_date) == (
+            MembershipStatus.SECILDI,
+            "",
+            None,
         )
-    assert yanit.status_code == 403, yanit.content
-    assert BoardMeeting.objects.filter(term=yeni, kind=MeetingKind.GOREV_BOLUMU).count() == 1
+    assert OrganMembership.objects.get(pk=yk[1].pk).role == MembershipRole.SEKRETER
+    assert (
+        AuditTrail.objects.filter(
+            model="oab.OrganMembership", object_id=str(yk[1].pk), action="DURUM"
+        ).count()
+        >= 2
+    )
+    assert Account.objects.get(pk=baskan_hesabi.pk).status == AccountStatus.ASKIDA
+    assert {
+        "tur": "HESAP_ASKIDAN_CIKAR",
+        "hesap": str(baskan_hesabi.pk),
+        "rol": "baskan",
+    } in hesap_baglari.hesap_onerileri()
+    assert not gorev_bolumu.yk_ilk_gorev_bolumu_mu(yeni)
+
+
+def test_as14_gorev_bolumunden_sonra_olaganustu_secim_iptal_edilmez() -> None:
+    """AS-14'ün sınırı (sert, hesap bütünlüğü): olağanüstü genel kurulun seçtiği yönetim kurulu görev
+    bölümünü yaptıysa görevler ve hesaplar yeni kurula geçmiştir; seçimin iptali reddedilir, hiçbir şey
+    yazılmaz."""
+    kurul = gko.ikinci_toplantida_yapilmis_olagan()
+    yk, _ = gko.kurullari_sec(kurul)
+    yeni = gko.tamamla_ve_onayla(kurul).yeni_donem
+    o.yk_gorev_bolumu(
+        yeni, {"BASKAN": yk[0], "SEKRETER": yk[1]}, gun=date(2026, 11, 8), rol=AccountRole.YONETICI
+    )
+    olaganustu, secilen = _olaganustu_secimi(yeni)
+    o.yk_gorev_bolumu(
+        yeni,
+        {"BASKAN": secilen[0], "SEKRETER": secilen[1]},
+        gun=date(2026, 12, 12),
+        rol=AccountRole.YONETICI,
+    )
+    izler = AuditTrail.objects.count()
+    with pytest.raises(ValueError, match="görev bölümünü yaptı"):
+        gk_servisi.secimi_iptal_et(
+            gko.madde(olaganustu, "SECIM_YK"), cancel_reason="Uydurma: geç fark edildi."
+        )
+    assert AuditTrail.objects.count() == izler
+    assert OrganMembership.objects.get(pk=yk[1].pk).status == MembershipStatus.DUSTU
 
 
 def _hesap_ac(rol: str, uyelik: OrganMembership) -> Account:

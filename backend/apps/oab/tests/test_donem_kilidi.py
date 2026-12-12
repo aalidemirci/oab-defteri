@@ -728,6 +728,10 @@ KURALSIZ = {
     "uyelik_gecisleri.uyeligi_iptal_et": (
         "Yanlış kaydın iptali kural okumaz (gerekçe zorunluluğu O1'dir); dönem kilidi yine denetlenir."
     ),
+    "uyelik_gecisleri.olaganustu_dusmesini_geri_al": (
+        "Olağanüstü seçimle düşen üyeliğin geri gelmesi kural okumaz (kullanıcı kararı AS-14); "
+        "çağıranı seçimin iptali yazma kapısıyla başlar; dönem kilidi yine denetlenir."
+    ),
     "uyelik_gecisleri.engel_yaz": (
         "Görev alma engelinin yazımı kural okumaz: seçimdeki uyarı seçimde, görevdeki üyedeki öneri "
         "okumada hesaplanır (F1c 6. adım); dönem kilidi yine denetlenir."

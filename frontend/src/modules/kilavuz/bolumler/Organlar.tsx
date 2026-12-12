@@ -14,7 +14,8 @@
 // yapıldığı günden sayılması (plan F2 §7 U6), olağanüstü genel kurulun seçimiyle eski yönetim kurulu
 // üyeliklerinin kendiliğinden düşmesi (U27, md. 13/8), md. 7/2'nin ertelemesi ve Denetleme Kurulunun
 // genel kurul işi (md. 14/4, 14/5; yalnız `dk_genel_kurul_yazma`). Yeni dönemin ilk yönetim kurulu
-// görev bölümünü program yöneticisi de girer (kullanıcı kararı S7 (a); `ilk_gorev_bolumu_yazma`).
+// görev bölümünü ve olağanüstü genel kurulun seçtiği yönetim kurulunun ilk görev bölümünü program
+// yöneticisi de girer (kullanıcı kararları S7 (a) ve AS-108 (a), 12.12.2026; `ilk_gorev_bolumu_yazma`).
 
 import {
   DUGME_OLUSTUR,
@@ -175,11 +176,13 @@ export default function Organlar(bolum: BolumProps) {
         açılır. Başkan seçilmeden de görev bölümü kaydedilir, kadro uyarısı başkanı eksik gösterir.
       </p>
       <p>
-        Bu sürümde olağanüstü genel kurulun seçtiği yönetim kurulunun görev bölümü programa
-        girilemez. Dönem değişmez; eski kurulun üyelikleri sekreterinki dahil düşer ve hesapları
-        askıya alınır, yeni üyelere görev bölümünden önce hesap açılmaz. Program yöneticisi yalnız
-        yeni dönemin ilk görev bölümünü girer. Program bu hâli henüz desteklemiyor; görev bölümü
-        kararı karar defterine her zamanki gibi el ile yazılır.
+        Olağanüstü genel kurul yönetim kurulunu seçince dönem değişmez; eski kurulun üyelikleri
+        sekreterinki dahil düşer ve hesapları askıya alınır, yeni üyelere görev bölümünden önce
+        hesap açılmaz. Bu yüzden olağanüstü seçimden sonraki ilk görev bölümünü de program
+        yöneticisi girer; düğme onun hesabında bu görev bölümü girilene dek görünür. Dönem içinde
+        yalnız sekreterin üyeliği düşerse görev bölümünü yine sekreter girer: yeni sekreter görev
+        bölümünden sonra hesap alır. Görev bölümü kararı karar defterine her zamanki gibi el ile
+        yazılır.
       </p>
       <p>
         Denetleme Kurulunun asıl üyeleri genel kuruldan sonraki ilk hafta içinde toplanıp

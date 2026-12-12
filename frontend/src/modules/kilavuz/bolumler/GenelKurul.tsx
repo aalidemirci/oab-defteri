@@ -203,9 +203,14 @@ export default function GenelKurul(bolum: BolumProps) {
         {GENEL_KURUL_ADIMLARI.join(" → ")}. Program genel kurulun durumuna göre sıradaki adımı açar;
         tamamlanmış bir adıma basınca o adımın kayıtları görünür, süren adıma basınca da süren adıma
         dönülür. Durumlar: {DURUMLAR}. İptal edilmiş genel kurulun kayıtları salt okunurdur. Tutanak
-        tamamlandıktan sonra ayrıntıda şu yazar: “{TUTANAK_TAMAM_NOTU}” Belgeler yeni sürümle
-        yeniden oluşturulabilir; yeni birlik döneminin açılışı ve {ADIM_SONRASI} adımının işleri
-        tutanaktan sonra yapılır.
+        tamamlandıktan sonra ayrıntıda şu yazar: “{TUTANAK_TAMAM_NOTU}” Yanlış girilen seçim, divan
+        ya da aday tutanaktan sonra da düzeltilir, ama yalnız program yöneticisi ve yeni birlik
+        döneminin açılışı onaylanmadan: Tutanak adımında “{DUGME_SECIM_IPTAL}” ve “
+        {DUGME_DIVAN_IPTAL}” düğmeleri yalnız onun hesabında görünür; kayıt gerekçeyle iptal edilir,
+        silinmez, doğrusu yeniden girilir. Olağanüstü genel kurulun yönetim kurulu seçimi iptal
+        edilirse o seçimle düşen eski üyelikler geri gelir; yeni kurul görev bölümünü yaptıysa seçim
+        artık iptal edilmez. Belgeler yeni sürümle yeniden oluşturulabilir; yeni birlik döneminin
+        açılışı ve {ADIM_SONRASI} adımının işleri tutanaktan sonra yapılır.
       </p>
       {!yaz && (
         <p>

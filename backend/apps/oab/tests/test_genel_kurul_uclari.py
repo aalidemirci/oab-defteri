@@ -612,7 +612,6 @@ def test_e04_hakkinda_ucu_her_rol_okur_basar_yalniz_yonetici_uretir() -> None:
             durum = _yanit(_iste("GET", f"{API}/documents/e04/"))
         assert durum["evrak"] is None and durum["veri_sorumlusu_girildi"] is False, rol
         assert durum["basim_uyarilari"] == list(am.basim_uyarilari(k9_acik=False)), rol
-        assert am.UYARI_TCKN_HUKUKI_SEBEP not in durum["basim_uyarilari"], rol
     ret = _iste("POST", f"{API}/documents/e04/")
     assert ret.status_code == 400 and gke.E04_VERI_SORUMLUSU_YOK in str(ret.json())
     assert not GeneratedDocument.objects.exists()
@@ -649,12 +648,12 @@ def test_e04_hakkinda_ucu_her_rol_okur_basar_yalniz_yonetici_uretir() -> None:
 
 
 def test_e04_hakkinda_ucu_k9_acikken_hukuki_sebep_uyarisi(monkeypatch: pytest.MonkeyPatch) -> None:
-    """K9 (soru 11): ayar açıkken kartın (GET) ve üretimin (POST) basım uyarıları açık biçiminkidir;
-    hukuki sebebin "………" basıldığı uyarısı (`UYARI_TCKN_HUKUKI_SEBEP`) her rolün kartında görünür.
-    Ayarın alanı F3'te gelir; bugün yalnız bu yamayla açılır."""
+    """K9 (soru 11): ayar açıkken kartın (GET) ve üretimin (POST) basım uyarıları açık biçiminkidir.
+    Hukuki sebep taslaktaki gibi basıldığından (kullanıcı kararı AS-70, 12.12.2026) ayrı uyarısı
+    yoktur; liste kapalı biçimle aynıdır. Ayarın alanı F3'te gelir; bugün yalnız bu yamayla açılır."""
     monkeypatch.setattr(gke, "k9_acik", lambda: True)
     acik = list(am.basim_uyarilari(k9_acik=True))
-    assert am.UYARI_TCKN_HUKUKI_SEBEP in acik
+    assert acik == list(am.basim_uyarilari(k9_acik=False))
     for rol in rol_izinleri.ROLLER:
         with o.rol_olarak(AccountRole(rol)):
             durum = _yanit(_iste("GET", f"{API}/documents/e04/"))
@@ -681,8 +680,10 @@ def _ibra_edilmemis_kurul() -> GeneralAssembly:
 
 def test_e12_muhatap_secimi_ve_giden_evrak_kaydi_onerilir_onayla_kaydedilir() -> None:
     """E12 (U20): muhatap il millî eğitim müdürlüğü seçilir; üretim kendiliğinden evrak kaydı yazmaz.
-    Öneri (GET) yazmaz; onay (POST) giden evrakı üretilen evrak bağıyla kaydeder; ikinci kayıt 400 (bir
-    yazı bir kez). Program yöneticisi üretir, sekreter üretemez (§9.6)."""
+    Öneri (GET) yazmaz; onay (POST) giden evrakı üretilen evrak bağıyla kaydeder; ikinci kayıt uyarı +
+    gerekçedir (kullanıcı kararı AS-49, 12.12.2026): gerekçesiz 400 `gerekce_gerekli` ve kayıt yazılmaz,
+    gerekçeyle ikinci kayıt ve konusu o kayıt olan atıfsız akış satırı yazılır. Program yöneticisi
+    üretir, sekreter üretemez (§9.6)."""
     kurul = _ibra_edilmemis_kurul()
     with o.rol_olarak(AccountRole.SEKRETER):
         assert _rol_yetkisiz(_iste("POST", f"{API}/assemblies/{kurul.pk}/documents/e12/", {}))
@@ -701,7 +702,22 @@ def test_e12_muhatap_secimi_ve_giden_evrak_kaydi_onerilir_onayla_kaydedilir() ->
     assert kayit["kayit"]["generated_document"] == e12["id"]
     assert kayit["kayit"]["direction"] == "GIDEN" and kayit["kayit"]["record_no"] == 1
     ret = _iste("POST", f"{API}/documents/{e12['id']}/outgoing-record/", govde)
-    assert ret.status_code == 400 and "bir kez" in str(ret.json())
+    assert ret.status_code == 400 and ret.json()["code"] == "gerekce_gerekli", ret.content
+    assert "ikinci kez" in str(ret.json()) and DocumentRecord.objects.count() == 1
+    ikinci = _yanit(
+        _iste(
+            "POST",
+            f"{API}/documents/{e12['id']}/outgoing-record/",
+            {**govde, "gerekce": "Uydurma: ilk kayıt yanlış deftere düşmüştü."},
+        ),
+        201,
+    )
+    assert ikinci["kayit"]["record_no"] == 2 and DocumentRecord.objects.count() == 2
+    assert ComplianceItem.objects.filter(
+        rule_id=gelen_giden_evrak.URETILEN_EVRAK_IKINCI_KAYIT_AKISI,
+        kind="SAPMA",
+        subject_id=str(ikinci["kayit"]["id"]),
+    ).exists()
     with o.rol_olarak(AccountRole.MUDUR):
         assert _rol_yetkisiz(_iste("POST", f"{API}/documents/{e12['id']}/outgoing-record/", govde))
         okuma = _yanit(_iste("GET", f"{API}/documents/{e12['id']}/outgoing-record/"))
@@ -967,7 +983,7 @@ def test_gelen_giden_evrak_eki_indirme_adi_ve_liste_suzgeci() -> None:
 
 
 def test_genel_uyelik_iptali_genel_kurul_kaydini_genel_kurulun_kapilarina_birakir() -> None:
-    """Plan F2 §10.2 madde 26 (en dar seçenek): F1c'nin genel iptali (`oab-membership-cancel`) genel
+    """Plan F2 §10.2 madde 26 (kullanıcı kararı 12.12.2026, AS-17): F1c'nin genel iptali (`oab-membership-cancel`) genel
     kurulun seçtiği üyeyi ve divanı iptal etmez (seçimin iptali ve divanın düzeltilmesi genel kurulun
     kendi uçlarıdır; S6 (i) tek kaynak); gündem maddesinin sonucu değişmez. Genel kurulun adayını
     yalnız adayı kaydeden roller (§7.1 "Kim") ve seçimin sonucu girilmeden iptal eder."""
@@ -1001,8 +1017,44 @@ def test_genel_uyelik_iptali_genel_kurul_kaydini_genel_kurulun_kapilarina_biraki
         ret = APIClient().post(f"{API}/memberships/{dk_adayi.pk}/cancel/", iptal, format="json")
     assert ret.status_code == 200 and ret.json()["status"] == "IPTAL", ret.content
     # Genel kurulun kendi yolu açıktır: seçimin iptali seçilenleri iptal eder, sonucu boşaltır.
-    iptaller = gk.secimi_iptal_et(g.madde(kurul, "SECIM_YK"), cancel_reason="Uydurma yanlış sonuç.")
+    iptaller = gk.secimi_iptal_et(
+        g.madde(kurul, "SECIM_YK"), cancel_reason="Uydurma yanlış sonuç."
+    ).iptaller
     assert len(iptaller) == 5 and not g.madde(kurul, "SECIM_YK").result
+
+
+def test_tutanaktan_sonra_secim_divan_ve_aday_yalniz_program_yoneticisince_duzeltilir() -> None:
+    """Kullanıcı kararları AS-17 ve AS-14 (12.12.2026): tutanak tamamlandıktan sonra genel kurulun
+    seçimi, divanı ve adayları gerekçeli iptal ve yeniden girişle (ters kayıt) yalnız program
+    yöneticisince düzeltilir; uç kuralı aynıdır (program yöneticisi ve sekreter), sekreteri servis
+    reddeder (403). Ayrıntının `oturum.tutanak_sonrasi_duzeltme`'si yalnız program yöneticisinde ve
+    dönem geçişinden önce doğrudur; dönem geçişi onaylanınca düzeltme 400."""
+    kurul = g.yapilmis_olagan()
+    gk.divan_sec(kurul, baskan=o.kisi(), katip=o.kisi())
+    g.secim(kurul, "SECIM_YK", [g.aday(kurul) for _ in range(5)])
+    assert _oturum(kurul.pk)["tutanak_sonrasi_duzeltme"] is False
+    gk.tutanagi_tamamla(kurul)
+    assert _oturum(kurul.pk)["tutanak_sonrasi_duzeltme"] is True
+    madde = g.madde(kurul, "SECIM_YK")
+    iptal = {"cancel_reason": "Uydurma: tutanakta yanlış aday."}
+    with o.rol_olarak(AccountRole.SEKRETER):
+        assert _oturum(kurul.pk)["tutanak_sonrasi_duzeltme"] is False
+        assert _rol_yetkisiz(
+            _iste("POST", f"{API}/agenda-items/{madde.pk}/election-cancel/", iptal)
+        )
+        divan_yolu = f"{API}/assemblies/{kurul.pk}/presiding-board-cancel/"
+        assert _rol_yetkisiz(_iste("POST", divan_yolu, iptal))
+    _yanit(_iste("POST", f"{API}/agenda-items/{madde.pk}/election-cancel/", iptal))
+    assert not g.madde(kurul, "SECIM_YK").result
+    _yanit(_iste("POST", f"{API}/assemblies/{kurul.pk}/presiding-board-cancel/", iptal))
+    assert gk.kurulun_divani(kurul) == []
+    assert GeneralAssembly.objects.get(pk=kurul.pk).status == "TUTANAK_TAMAM"
+    g.secim(kurul, "SECIM_YK", [g.aday(kurul) for _ in range(5)])
+    gk.divan_sec(kurul, baskan=o.kisi(), katip=o.kisi())
+    gk.donem_gecisini_onayla(kurul)
+    assert _oturum(kurul.pk)["tutanak_sonrasi_duzeltme"] is False
+    ret = _iste("POST", f"{API}/agenda-items/{madde.pk}/election-cancel/", iptal)
+    assert ret.status_code == 400 and "dönem geçişi onaylandı" in str(ret.json()), ret.content
 
 
 # ============================================================ oturumun eylemleri (ekranın süzmesi; 11b)

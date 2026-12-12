@@ -67,7 +67,8 @@ ilk genel kuruludur; iptal edilen genel kurul kalem üretmez.
 * `GK_YENI_OKUL` — yeni açılan okulun ilk genel kurulu (md. 9/1; `genel_kurul.yeni_okul_ay`): okul
   kartında açılış günü var ve birlik dönemi hiç açılmadıysa; aynı iki durumla (sınır açılış günü + kural
   değeri);
-* `GK_ILAN` — ilan (md. 9/3; `genel_kurul.ilan_en_az_gun`, `genel_kurul.ilan_kanallari`): ilan edilmemiş
+* `GK_ILAN` — ilan (md. 9/3, olağanüstüde md. 9/6 — kullanıcı kararı AS-6, `genel_kurul.ilan_atfi`;
+  `genel_kurul.ilan_en_az_gun`, `genel_kurul.ilan_kanallari`): ilan edilmemiş
   genel kurulda (`PLANLANDI`, `CAGRILDI`) `ILAN_BEKLIYOR`, son gün birinci toplantı − kural değeri; ilanı
   yapılmış ve kanıtı hâlâ yazılabilen genel kurulda kanıt günü girilmemiş kanal varsa ilan başına
   `KANIT_EKSIK` (`ek.eksik` kanal belirteçleri, `ek.toplanti` ilanın toplantısı; son gün o toplantı −
@@ -78,15 +79,17 @@ ilk genel kuruludur; iptal edilen genel kurul kalem üretmez.
   toplantı + `genel_kurul.ikinci_toplanti_en_gec_gun` (md. 9/2). md. 9/2 olağan genel kurulu düzenler;
   olağanüstü genel kurulda süre kullanıcı kararı A-1 ile uygulanır: atıf bunu söyler
   ("md. 9/2; kullanıcı kararı A-1 …", `ek.olaganustu` 1; plan F2 §7 U10, tasarım §6.1 "kullanıcı kararı
-  atıfla görünür"). Tarihi ilk ilanda olmayan ikinci toplantının ilan süresinin atfı `ek.ilan_atif`'tedir;
+  atıfla görünür"). Tarihi ilk ilanda olmayan ikinci toplantının ilan süresinin atfı `ek.ilan_atif`'tedir
+  (olağanüstüde md. 9/6);
 * `MUDUR_YAZISI` — müdürün bekleyen yazısı (tasarım §7.10 mudur satırı "yeni okulda ve olağanüstüde
   E05"): yeni açılan okulun planlanmış ilk genel kurulunda çağrı (davet) kaydedilmedi
   (`YENI_OKUL_DAVETI`) ya da çağrının sahibi müdür olduğu hâlde çağrı yazısı (E05) üretilmedi
   (`CAGRI_YAZISI`); son gün ilanın son günüdür (çağrı ilandan önce gelir): birinci toplantı −
   `genel_kurul.ilan_en_az_gun`. Bu son gün iki kuraldan çıktığı için atıf ikisini birlikte taşır
-  (yeni okulda "md. 9/1, 9/3", olağanüstüde "md. 9/6, 9/3"); ilan süresinin atfı ayrıca
+  (yeni okulda "md. 9/1, 9/3"; olağanüstüde ikisi de md. 9/6'dır, atıf "md. 9/6" — AS-6); ilan süresinin
+  atfı ayrıca
   `ek.ilan_atif`'tedir (`GK_OLAGAN`'daki gibi). Çağıranı henüz belli olmayan planlanmış olağanüstü genel
-  kurul müdüre kalem üretmez (en dar seçim);
+  kurul müdüre kalem üretmez (kullanıcı kararı 12.12.2026, AS-53);
 * `IBRA_BILDIRIMI`, `TEFBIS_GIRISI` — açık ya da kapanıştaki dönemin yapılmamış (`done_on` boş) takvim
   satırları: ibra edilmedi bildirimi (md. 11/1-ç) ve okul idaresinin TEFBİS girişleri (md. 23/5; program
   TEFBİS'in yerine geçmez). İleti satırın kişisiz iletisidir. Kalem **süresizdir** (`vade` boş, gecikmez):
@@ -700,7 +703,7 @@ def _ilan_kalemleri(kurul: GeneralAssembly, gun: date) -> list[tuple[str, dict[s
     birinci = genel_kurul.birinci_toplanti_gunu(kurul)
     kayit = kural_kaydi("genel_kurul.ilan_en_az_gun", tarih=birinci, donem=donem)
     ilan_gun = int(kayit["deger"])
-    atif = atif_metni(kayit)
+    atif = genel_kurul.ilan_atfi(kurul.kind, kayit)
     if kurul.status in _ILAN_ONCESI:
         return [
             (
@@ -781,7 +784,7 @@ def _ikinci_toplanti_kalemi(kurul: GeneralAssembly, gun: date) -> list[tuple[str
                 atif=f"{atif}; {A1_ATIF_EKI}" if olaganustu else atif,
                 sure_gun=sure_gun,
                 ilan_gun=int(ilan["deger"]),
-                ilan_atif=atif_metni(ilan),
+                ilan_atif=genel_kurul.ilan_atfi(kurul.kind, ilan),
                 tarihli=int(kurul.second_meeting_at is not None),
                 olaganustu=int(olaganustu),
             ),
@@ -832,10 +835,10 @@ def _mudur_yazisi_kalemi(kurul: GeneralAssembly, gun: date) -> list[tuple[str, d
                 kurul,
                 vade=birinci - timedelta(days=ilan_gun),
                 gun=gun,
-                atif=_birlesik_atif(atif_metni(dayanak), atif_metni(ilan)),
+                atif=_birlesik_atif(atif_metni(dayanak), genel_kurul.ilan_atfi(kurul.kind, ilan)),
                 tur=tur,
                 ilan_gun=ilan_gun,
-                ilan_atif=atif_metni(ilan),
+                ilan_atif=genel_kurul.ilan_atfi(kurul.kind, ilan),
             ),
         )
     ]
@@ -1071,11 +1074,20 @@ def _eksik_ekrani(satir: ComplianceItem, organlar: dict[str, dict[str, str]]) ->
     return _BIRLIK_DONEMI, ""
 
 
-def _uyum_atfi(kural_id: str, donem: OabTerm, gun: date) -> str:
+#: Atfı genel kurulun türüne göre değişen kurallar (olağanüstüde md. 9/6; kullanıcı kararı AS-6).
+_ILAN_KURALLARI: Final = frozenset({"genel_kurul.ilan_en_az_gun", "genel_kurul.ilan_kanallari"})
+
+
+def _uyum_atfi(kural_id: str, donem: OabTerm, gun: date, kurul: int | None = None) -> str:
     try:
-        return atif_metni(kural_kaydi(kural_id, tarih=gun, donem=donem))
+        kayit = kural_kaydi(kural_id, tarih=gun, donem=donem)
     except _KURAL_OKUNAMADI:
         return ""
+    if kural_id in _ILAN_KURALLARI and kurul is not None:
+        tur = GeneralAssembly.objects.filter(pk=kurul).values_list("kind", flat=True).first()
+        if tur is not None:
+            return genel_kurul.ilan_atfi(str(tur), kayit)
+    return atif_metni(kayit)
 
 
 def _tamamlanacaklar(donem: OabTerm, rol: str | None, gun: date) -> list[dict[str, Any]]:
@@ -1102,7 +1114,7 @@ def _tamamlanacaklar(donem: OabTerm, rol: str | None, gun: date) -> list[dict[st
                 rota=rota,
                 sekme=sekme,
                 metin=str(gorunum["message"]),
-                atif=_uyum_atfi(str(gorunum["rule_id"]), donem, gun),
+                atif=_uyum_atfi(str(gorunum["rule_id"]), donem, gun, kurul),
                 **ek,
             )
         )

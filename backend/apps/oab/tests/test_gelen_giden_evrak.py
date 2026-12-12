@@ -241,7 +241,8 @@ def test_mudur_yazisi_yalniz_mudurun_eylemiyle_islenir() -> None:
 
 def test_mudurun_25_2_cagrisi_deftere_islenir() -> None:
     """md. 25/2 hâlinde müdürün olağanüstü çağrısı (yetki md. 9/6'nın 2023 ek ibaresinden): müdürün
-    hesabından yazılır, yazısı evrak defterine giden evrak olarak işlenir; konu atfı md. 9/6 ve 25/2."""
+    hesabından yazılır, yazısı birliğin evrak defterine gelen evrak olarak işlenir (kullanıcı kararı
+    AS-43, 12.12.2026; karşı taraf okul müdürlüğü); konu atfı md. 9/6 ve 25/2."""
     gko.acik_donem()
     gelen_giden_evrak.evrak_defteri_olustur()
     kurul = gko.planla(kind=AssemblyKind.OLAGANUSTU)
@@ -255,7 +256,8 @@ def test_mudurun_25_2_cagrisi_deftere_islenir() -> None:
     assert sonuc.kurul.call_document_id is not None
     yazi = DocumentRecord.objects.get(pk=sonuc.kurul.call_document_id)
     assert yazi.subject == "Olağanüstü genel kurul toplantı çağrısı (md. 9/6, 25/2)"
-    assert yazi.counterparty == gelen_giden_evrak.MUDUR_YAZISI_MUHATABI
+    assert yazi.counterparty == gelen_giden_evrak.MUDUR_YAZISI_MUHATABI == "Okul müdürlüğü"
+    assert yazi.direction == DocumentDirection.GELEN
     assert gk.MUDUR_YAZISI_ISLENDI.format(yil=yazi.year, no=yazi.record_no) in sonuc.bilgiler
     assert gk.cagri_sahibi(sonuc.kurul) == "mudur"
 

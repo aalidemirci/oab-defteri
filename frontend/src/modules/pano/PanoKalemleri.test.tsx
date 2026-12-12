@@ -745,8 +745,41 @@ describe("takvim kaleminin “Yapıldı” işareti", () => {
     await kullanici.type(alan, "2026-11-10");
     const okumaSayisi = papi.kalemler.mock.calls.length;
     await kullanici.click(within(pencere).getByRole("button", { name: YAPILDI_KAYDET }));
-    await waitFor(() => expect(papi.takvimYapildi).toHaveBeenCalledWith(42, "2026-11-10"));
+    await waitFor(() => expect(papi.takvimYapildi).toHaveBeenCalledWith(42, "2026-11-10", {}));
     await waitFor(() => expect(papi.kalemler.mock.calls.length).toBeGreaterThan(okumaSayisi));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: YAPILDI_PENCERESI_BASLIGI })).toBeNull(),
+    );
+  });
+
+  it("genel kuruldan önceki gün gerekçe ister: kutu açılır, gerekçeyle yeniden gönderilir (AS-62)", async () => {
+    const kullanici = userEvent.setup();
+    const ileti =
+      "Bu kayıt için gerekçe yazılmalıdır. Yapıldığı gün genel kurulun yapıldığı günden (20.10.2026) önce; iş genel kuruldan doğar (program uyarısıdır, Yönetmelik hükmü değildir).";
+    papi.kalemler.mockResolvedValue(yanit({ isler: [IBRA], tamamlanacaklar: [] }));
+    papi.takvimYapildi
+      .mockRejectedValueOnce(new ApiError(400, "gerekce_gerekli", ileti))
+      .mockResolvedValueOnce({ id: 42, done_on: "2026-10-19" });
+    basYetkili(["takvim_isareti"]);
+    await kullanici.click(
+      await screen.findByRole("button", {
+        name: `${IBRA_BILDIRIMI_BASLIGI} — yapıldı olarak işaretle`,
+      }),
+    );
+    const pencere = await screen.findByRole("dialog", { name: YAPILDI_PENCERESI_BASLIGI });
+    const alan = within(pencere).getByLabelText(/Yapıldığı gün/);
+    await kullanici.clear(alan);
+    await kullanici.type(alan, "2026-10-19");
+    await kullanici.click(within(pencere).getByRole("button", { name: YAPILDI_KAYDET }));
+    const gerekce = await within(pencere).findByRole("textbox", { name: /Gerekçe/ });
+    expect(within(pencere).getByText(/iş genel kuruldan doğar/)).toBeInTheDocument();
+    await kullanici.type(gerekce, "Uydurma: bildirim önceden yazıldı.");
+    await kullanici.click(within(pencere).getByRole("button", { name: YAPILDI_KAYDET }));
+    await waitFor(() =>
+      expect(papi.takvimYapildi).toHaveBeenLastCalledWith(42, "2026-10-19", {
+        gerekce: "Uydurma: bildirim önceden yazıldı.",
+      }),
+    );
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: YAPILDI_PENCERESI_BASLIGI })).toBeNull(),
     );
@@ -767,6 +800,6 @@ describe("takvim kaleminin “Yapıldı” işareti", () => {
     expect(
       await within(pencere).findByText("Yapıldığı gün bugünden sonra olamaz."),
     ).toBeInTheDocument();
-    expect(papi.takvimYapildi).toHaveBeenCalledWith(41, expect.any(String));
+    expect(papi.takvimYapildi).toHaveBeenCalledWith(41, expect.any(String), {});
   });
 });

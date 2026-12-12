@@ -468,23 +468,26 @@ KURUM_ADLARI: Final[dict[str, str]] = {
     KOL_YUZDE_10: _KURUM_BASKAN,
 }
 
-#: Davetin ve duyurunun giriş cümlesi (md. 9/1 "Genel kurul, birliğin üyelerinden meydana gelir", 9/3).
+#: Davetin ve duyurunun giriş cümlesi (md. 9/1 "Genel kurul, birliğin üyelerinden meydana gelir", ilan
+#: fıkrası). `{fikra}` ilan fıkrasıdır: olağanda 9/3, olağanüstüde 9/6 (`genel_kurul.ilan_fikrasi`;
+#: kullanıcı kararı AS-6, 12.12.2026). Aşağıdaki ilan metinlerinde de öyle.
 DAVET_GIRISI: Final = (
     "Okul-Aile Birliğinin {tur} genel kurul toplantısı aşağıda belirtilen yer ve zamanda, "
     "belirtilen gündemle yapılacaktır; birliğin üyeleri genel kurula davetlidir (Millî Eğitim "
-    "Bakanlığı Okul-Aile Birliği Yönetmeliği (Yönetmelik) md. 9/1, 9/3)."
+    "Bakanlığı Okul-Aile Birliği Yönetmeliği (Yönetmelik) md. 9/1, {fikra})."
 )
-#: İkinci toplantının ayrı ilanında giriş cümlesi (md. 9/2, 9/3; olağanüstüde de, A-1).
+#: İkinci toplantının ayrı ilanında giriş cümlesi (md. 9/2, ilan fıkrası; olağanüstüde de, A-1).
 IKINCI_DAVET_GIRISI: Final = (
     "Okul-Aile Birliğinin {tur} genel kurulunun birinci toplantısında toplantı yeter sayısı "
     "sağlanamamıştır; ikinci toplantı aşağıda belirtilen yer ve zamanda, belirtilen gündemle "
     "çoğunluk aranmaksızın yapılacaktır (Millî Eğitim Bakanlığı Okul-Aile Birliği Yönetmeliği "
-    "(Yönetmelik) md. 9/2, 9/3)."
+    "(Yönetmelik) md. 9/2, {fikra})."
 )
-#: md. 9/3'ün lafzı; gün sayısı kural paketinden (`genel_kurul.ilan_en_az_gun`).
+#: md. 9/3'ün (olağanüstüde md. 9/6'nın aynı cümlesinin) lafzı; gün sayısı kural paketinden
+#: (`genel_kurul.ilan_en_az_gun`).
 ILAN_CUMLESI: Final = (
     "Toplantının yeri, zamanı ve gündemi en az {gun} gün önceden üyelere elden yazılı olarak "
-    "bildirilir, okul ilan panosu ile okulun internet sayfasında duyurulur (md. 9/3)."
+    "bildirilir, okul ilan panosu ile okulun internet sayfasında duyurulur (md. {fikra})."
 )
 #: md. 9/2'nin son cümlesi; gün sayısı kural paketinden (`genel_kurul.ikinci_toplanti_en_gec_gun`).
 IKINCI_TOPLANTI_CUMLESI: Final = (
@@ -512,7 +515,7 @@ YETER_SAYI_DEGERI: Final = (
 )
 GUNDEM_BOLUMU: Final = "Gündem"
 GUNDEM_BASLIKLARI: Final = ("Sıra", "Gündem maddesi")
-KANIT_BOLUMU: Final = "Duyuru kanıtı (md. 9/3)"
+KANIT_BOLUMU: Final = "Duyuru kanıtı (md. {fikra})"
 #: Kanıtın görev unvanı sütunu elle doldurulur (tasarım §9.6 E05 "görev unvanıyla (ad yok)"): ilan
 #: kaydı (`Announcement`, tasarım §5.2.7) bildireni, asanı ve yayımlayanı tutmaz.
 KANIT_BASLIKLARI: Final = ("Kanal", "Gün", "Yapanın görev unvanı (ad yazılmaz)")
@@ -550,7 +553,7 @@ TOPLAM: Final = "Toplam"
 #: E07'nin adlı kipi: sınıf teslim çizelgesi (S9: teslim eden sınıf rehber öğretmeni).
 E07_CIZELGE_ALT: Final = "Sınıf teslim çizelgesi"
 E07_CIZELGE_GIRISI: Final = (
-    "Genel kurulun yazılı daveti (md. 9/3) sınıf rehber öğretmeni eliyle velilere teslim edilir; "
+    "Genel kurulun yazılı daveti (md. {fikra}) sınıf rehber öğretmeni eliyle velilere teslim edilir; "
     "teslim bu çizelgeye işlenir."
 )
 SINIF_BOLUMU: Final = "Sınıf: {sinif}"
@@ -658,7 +661,7 @@ UYARI_IKINCI_ILAN_YOK: Final = (
 )
 UYARI_ILAN_SURESI: Final = (
     "Toplantıya {kalan} gün kaldı; toplantının yeri, zamanı ve gündemi en az {en_az} gün önceden "
-    "bildirilir (md. 9/3)."
+    "bildirilir (md. {fikra})."
 )
 UYARI_YUZDE_10: Final = (
     "Üyelerin başvurusu üzerine çağrı birlik başkanının imzasıyla basıldı; başkan çağırmazsa "
@@ -799,9 +802,14 @@ def _zaman_satirlari(
     return satirlar
 
 
+def _fikra(kurul: GeneralAssembly) -> str:
+    """İlan fıkrası (olağanda 9/3, olağanüstüde 9/6; `genel_kurul.ilan_fikrasi`, AS-6)."""
+    return genel_kurul.ilan_fikrasi(str(kurul.kind))
+
+
 def _davet_girisi(kurul: GeneralAssembly, toplanti: str) -> evrak.Paragraf:
     kalip = IKINCI_DAVET_GIRISI if toplanti == AssemblyMeeting.IKINCI else DAVET_GIRISI
-    return evrak.Paragraf(kalip.format(tur=TUR_ADLARI[str(kurul.kind)]))
+    return evrak.Paragraf(kalip.format(tur=TUR_ADLARI[str(kurul.kind)], fikra=_fikra(kurul)))
 
 
 def _gundem(kurul: GeneralAssembly, uyarilar: _Uyarilar) -> evrak.Tablo:
@@ -1062,7 +1070,7 @@ def _ilan_suresi_uyarisi(
         return
     kalan = (genel_kurul.yerel_gun(an) - timezone.localdate()).days
     if 0 <= kalan < en_az:
-        uyarilar.ekle(UYARI_ILAN_SURESI.format(kalan=kalan, en_az=en_az))
+        uyarilar.ekle(UYARI_ILAN_SURESI.format(kalan=kalan, en_az=en_az, fikra=_fikra(kurul)))
 
 
 def _e05_imzasi(kurul: GeneralAssembly, kol: str, uyarilar: _Uyarilar) -> evrak.Imza:
@@ -1139,12 +1147,12 @@ def e05_belgesi(konu: models.Model, secim: Secim) -> tuple[evrak.Belge, tuple[st
         bloklar=(
             _baslik(E05, kurul, TOPLANTI_ADLARI[toplanti]),
             _davet_girisi(kurul, toplanti),
-            evrak.Paragraf(ILAN_CUMLESI.format(gun=_sayi(en_az))),
+            evrak.Paragraf(ILAN_CUMLESI.format(gun=_sayi(en_az), fikra=_fikra(kurul))),
             evrak.Tablo(basliklar=KONU_BILGI, satirlar=tuple(bilgi), oranlar=(2, 3)),
             evrak.AltBaslik(GUNDEM_BOLUMU),
             gundem,
             *_toplanti_paragraflari(kurul, toplanti),
-            evrak.AltBaslik(KANIT_BOLUMU),
+            evrak.AltBaslik(KANIT_BOLUMU.format(fikra=_fikra(kurul))),
             kanit,
             imza,
             evrak.Dipnot(evrak.KISISEL_VERI_DIPNOTU),
@@ -1249,7 +1257,7 @@ def e07_adli_belgesi(kurul: GeneralAssembly, toplanti: str) -> AdliIcerik:
     uyarilar = _Uyarilar()
     bloklar: list[evrak.Blok] = [
         _baslik(E07, kurul, E07_CIZELGE_ALT),
-        evrak.Paragraf(E07_CIZELGE_GIRISI),
+        evrak.Paragraf(E07_CIZELGE_GIRISI.format(fikra=_fikra(kurul))),
     ]
     siniflar = _veli_siniflari(kurul)
     satir_sayisi = sum(len(satirlar) for _, satirlar in siniflar)
@@ -1393,7 +1401,7 @@ def e08_belgesi(konu: models.Model, secim: Secim) -> tuple[evrak.Belge, tuple[st
 
 def e08_adli_belgesi(kurul: GeneralAssembly, toplanti: str) -> AdliIcerik:
     """E08'in adlı kipi: veli ve personel adlarıyla; yalnız `adli_uret_ve_ver` çağırır (R9). Toplantı
-    almaz (8. adımın en dar seçimi): parafı genel kurulun durumundandır (`_paraf`)."""
+    almaz (kullanıcı kararı 12.12.2026, AS-28): parafı genel kurulun durumundandır (`_paraf`)."""
     belge, uyarilar, satir_sayisi = _e08(kurul, adli=True)
     return AdliIcerik(belge=belge, satir_sayisi=satir_sayisi, uyarilar=uyarilar)
 
@@ -1554,7 +1562,7 @@ E10_BOLUMLER: Final = (
     "E. Seçim sonuçları (md. 10/1-d, 11/1-a, b)",
     "F. Kapanış (md. 10/1-ç)",
 )
-SATIR_ILAN: Final = "İlan günü (md. 9/3)"
+SATIR_ILAN: Final = "İlan günü (md. {fikra})"
 SATIR_BIRINCI_SONUCU: Final = "Birinci toplantı"
 BIRINCI_SONUCU_DEGERI: Final = "{an} · toplantı yeter sayısı sağlanamadı ({katilan} katılan)"
 COGUNLUK_ARANMAZ_DEGERI: Final = "İkinci toplantıda çoğunluk aranmaz (md. 9/2)"
@@ -2031,7 +2039,7 @@ def _toplanti_bilgisi(
     bilgi += [
         (SATIR_TOPLANTI, TOPLANTI_ADLARI[str(kurul.held_at_meeting)]),
         (SATIR_GUN_YER, _gun_yer(kurul, uyarilar)),
-        (SATIR_ILAN, _gun(kurul.announced_on)),
+        (SATIR_ILAN.format(fikra=_fikra(kurul)), _gun(kurul.announced_on)),
     ]
     if ikinci:
         ilk = genel_kurul.ilk_girilen_deger(kurul, "first_attendee_count")
@@ -2800,7 +2808,7 @@ def e14_belgesi(konu: models.Model, secim: Secim) -> tuple[evrak.Belge, tuple[st
 # E04 — kişisel veri aydınlatma metni (dört alt metin; plan F2 §4.1, §9 S6 (iv), S8 (i))
 # ---------------------------------------------------------------------------
 #: Veri sorumlusu boşken (sert; S6 (iv), KE-20): belge üretilmez; kaydedilmiş belge de basılmaz (bu kol
-#: kararın lafzından genişletmedir, ajan seçimi; açık sorular AS-71).
+#: S6 (iv)'ün kaydedilmiş belgeye genişletilmesidir; kullanıcı kararı 12.12.2026, AS-71).
 E04_VERI_SORUMLUSU_YOK: Final = (
     "Okul Bilgileri'nde veri sorumlusu girilmemiş: kişisel veri aydınlatma metni veri sorumlusu "
     "olmadan üretilmez ve basılmaz (KVKK md. 10/1-a)."
@@ -3159,8 +3167,8 @@ def bas(kayit: GeneratedDocument, bicim: str) -> FileResponse:
     Kod bu belgelerden biri değilse, biçim kayıtta yoksa, kayıt veli adı taşıyorsa ya da saklanan
     dosya eklenmemişse 404. Kayıtlı içerik tutmuyorsa (`EvrakIcerigiTutmuyor`) ya da dosya
     okunamazsa bayt verilmez, iz yazılmaz. E04 Okul Bilgileri'nde veri sorumlusu boşken basılmaz
-    (`E04_VERI_SORUMLUSU_YOK`, `ValueError`; S6 (iv)'ün kaydedilmiş belgeye genişletilmesi, ajan
-    seçimi, açık sorular AS-71).
+    (`E04_VERI_SORUMLUSU_YOK`, `ValueError`; S6 (iv)'ün kaydedilmiş belgeye genişletilmesi, kullanıcı
+    kararı 12.12.2026, AS-71).
     """
     kod = str(kayit.doc_type)
     if kod not in KODLAR or bicim not in kayit.formats or kayit.personal_list:

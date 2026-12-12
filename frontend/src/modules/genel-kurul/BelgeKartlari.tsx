@@ -172,7 +172,8 @@ function EvrakKaydiPenceresi({ kayit, onKapat }: { kayit: GkEvrakKaydi; onKapat:
         // Rakam olmayan numara sessizce sıradaki numaraya dönmesin (gelen-giden kayıt penceresi gibi).
         const gecersiz = sayiOku(no) === "gecersiz";
         setNoHatasi(gecersiz ? SAYI_GECERSIZ : undefined);
-        return oneri !== null && oneri.kayitli === null && !gecersiz;
+        // Kayıtlı yazının ikinci kaydı da gönderilir; sunucu gerekçe ister (kullanıcı kararı AS-49).
+        return oneri !== null && !gecersiz;
       }}
       onGonder={async (ek) => {
         await gelenGidenApi.gidenKaydet(kayit.id, {
@@ -198,7 +199,7 @@ function EvrakKaydiPenceresi({ kayit, onKapat }: { kayit: GkEvrakKaydi; onKapat:
           {kayitliMetni(oneri.kayitli.yil, oneri.kayitli.kayit_no)}
         </p>
       )}
-      {oneri && oneri.kayitli === null && (
+      {oneri && (
         <div className="grid gap-3 sm:grid-cols-2">
           <TextField
             label={ALAN_TARIH}

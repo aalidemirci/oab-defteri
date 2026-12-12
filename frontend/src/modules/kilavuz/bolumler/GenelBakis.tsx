@@ -184,8 +184,10 @@ export default function GenelBakis(bolum: BolumProps) {
           TEFBİS girişlerinin ve ibra edilmedi bildiriminin son günü yoktur; satırda “
           {SON_GUN_ETIKETI}” yazmaz. İş yapılınca satırdaki “{YAPILDI_DUGMESI}” düğmesine basın:{" "}
           <strong>{YAPILDI_PENCERESI_BASLIGI}</strong> penceresinde{" "}
-          <strong>{ALAN_YAPILDIGI_GUN}</strong> girilir. {YAPILDI_ACIKLAMASI} TEFBİS girişlerini
-          program yöneticisi, ibra edilmedi bildirimini program yöneticisi ya da sekreter işaretler.
+          <strong>{ALAN_YAPILDIGI_GUN}</strong> girilir. {YAPILDI_ACIKLAMASI} Bu işler genel
+          kuruldan doğar: genel kurulun yapıldığı günden önceki bir gün girilirse program gerekçe
+          ister. TEFBİS girişlerini program yöneticisi, ibra edilmedi bildirimini program yöneticisi
+          ya da sekreter işaretler.
         </p>
       ) : (
         <p>

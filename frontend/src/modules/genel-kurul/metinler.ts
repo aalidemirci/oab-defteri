@@ -93,8 +93,12 @@ export const IPTAL_EDILDI_NOTU = "Bu genel kurul iptal edildi; kayıtları salt 
 /** Tutanaktan sonra yalnız katılım düzeltmesi ve teslim günü yazılır (`genel_kurul._DUZELTILEBILIR_DURUMLAR`,
  * `tutanak_bilgilerini_yaz`). */
 export const TUTANAK_TAMAM_NOTU =
-  "Tutanak tamamlandı; gündem, divan ve seçim kayıtları değişmez. Katılım sayısı yalnız gerekçeli " +
-  "düzeltmeyle değişir, oya bağlı sonuçlar yeniden hesaplanır; tutanağın teslim günü sonradan da girilir.";
+  "Tutanak tamamlandı; gündem kayıtları değişmez. Katılım sayısı yalnız gerekçeli düzeltmeyle " +
+  "değişir, oya bağlı sonuçlar yeniden hesaplanır; tutanağın teslim günü sonradan da girilir.";
+/** Tutanaktan sonra düzeltme (kullanıcı kararı AS-17, AS-14): yalnız program yöneticisinde görünür. */
+export const TUTANAK_SONRASI_DUZELTME_NOTU =
+  "Yanlış girilen seçim, divan ya da aday dönem geçişi onaylanmadan program yöneticisince " +
+  "düzeltilir: kayıt gerekçeyle iptal edilir, silinmez; doğrusu yeniden girilir.";
 
 /** Planla. */
 export const PLANLA_BASLIGI = "Genel kurulu planla";
@@ -200,8 +204,8 @@ export const DUGME_ILAN = "İlanı kaydet";
 export const ILAN_PENCERESI_BASLIGI = "Genel kurulun ilanı";
 export const ILAN_ACIKLAMASI =
   "Toplantının yeri, zamanı ve gündemi üyelere en az on beş gün önce elden yazılı olarak " +
-  "bildirilir, okulun ilan panosunda ve internet sayfasında duyurulur (md. 9/3). İlanla toplantı " +
-  "yeter sayısı o günkü öğrenci mevcudundan hesaplanır ve değişmez.";
+  "bildirilir, okulun ilan panosunda ve internet sayfasında duyurulur (md. 9/3; olağanüstü genel " +
+  "kurulda md. 9/6). İlanla toplantı yeter sayısı o günkü öğrenci mevcudundan hesaplanır ve değişmez.";
 export const ALAN_ELDEN_YAZILI = "Elden yazılı bildirimin günü";
 export const ALAN_ILAN_PANOSU = "İlan panosuna asıldığı gün";
 export const ALAN_INTERNET = "İnternet sayfasında yayımlandığı gün";
@@ -387,7 +391,8 @@ export const DUGME_SECIM_IPTAL = "Seçimi düzelt";
 export const SECIM_IPTAL_BASLIGI = "Seçimin sonucu iptal edilsin mi?";
 export const SECIM_IPTAL_METNI =
   "Yanlış girilen seçim sonucu iptal edilir: seçilenlerin kaydı silinmez, iptal gerekçesiyle kalır. " +
-  "Sonra doğru sonuç girilir.";
+  "Sonra doğru sonuç girilir. Olağanüstü genel kurulda bu seçimle düşen eski yönetim kurulu " +
+  "üyelikleri geri gelir; askıya alınan hesapları Kullanıcılar ekranından askıdan çıkarılır.";
 export const SECIM_IPTAL_EDILDI = "Seçimin sonucu iptal edildi.";
 export const SECIM_IPTAL_EDILEMEDI = "Seçimin sonucu iptal edilemedi.";
 export const TUTANAK_BILGILERI_BASLIGI = "Tutanağın bilgileri";
@@ -496,7 +501,7 @@ export const DUGME_EVRAK_KAYDI = "Gelen-giden evrak defterine kaydet";
 export const EVRAK_KAYDI_BASLIGI = "Giden evrak kaydı";
 export const EVRAK_KAYDI_ACIKLAMASI =
   "Programın hazırladığı resmî yazı kendiliğinden kaydedilmez. Önerilen kaydı denetleyip onaylayın; " +
-  "bir yazı bir kez kaydedilir.";
+  "aynı yazının ikinci kaydı gerekçe ister.";
 export const EVRAK_KAYDI_OKUNAMADI = "Kaydın önerisi okunamadı.";
 export const GIDEN_KAYDEDILDI = "Yazı gelen-giden evrak defterine kaydedildi.";
 export const GIDEN_KAYDEDILEMEDI = "Yazı kaydedilemedi.";
@@ -639,9 +644,9 @@ export function duzeltmeMetni(toplanti: string, alan: string, eski: string, yeni
   return `${toplanti} · ${alan}: ${eski} → ${yeni}`;
 }
 
-/** "Bu yazı 2026/14 numarayla kaydedildi." */
+/** "Bu yazı 2026/14 numarayla kaydedildi; ikinci kayıt gerekçe ister." (kullanıcı kararı AS-49) */
 export function kayitliMetni(yil: number, no: number): string {
-  return `Bu yazı ${yil}/${no} numarayla kaydedildi.`;
+  return `Bu yazı ${yil}/${no} numarayla kaydedildi; ikinci kayıt gerekçe ister.`;
 }
 
 /** "Veli adlı · 120 satır · 21.10.2026 09:30" */
