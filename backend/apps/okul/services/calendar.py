@@ -22,9 +22,8 @@ gösterir. Tablonun kapsamadığı yılda dini bayram eklenmez ve yanıt bunu s�
 (`religious_available=False`); kullanıcı elle girer.
 
 ARİFE KARARI (aileden): arife günleri (28 Ekim ile Ramazan ve Kurban Bayramı
-arifeleri) öğleden sonra yarım gün tatildir (2429 sayılı Kanun; metni
-`docs/mevzuat/`'ta yoktur, bu not atıf değil bağlamdır — kullanıcı metnine
-girmez). Arife AÇIK GÜNDÜR ve tohumlanmaz:
+arifeleri) öğleden sonra yarım gün tatildir (2429 sayılı Kanun md. 1 ve 2/B;
+`docs/mevzuat/`. Bu not bağlamdır, kullanıcı metnine girmez). Arife AÇIK GÜNDÜR ve tohumlanmaz:
   1. Günün ilk yarısı mesai sürer; okul açıktır.
   2. Kapalı gün kaydı gün birimlidir (yarım gün tutulamaz); arifeyi kapalı saymak
      yarım günlük tatili bütün güne çevirir ve süre hesaplarını bir gün kaydırırdı.

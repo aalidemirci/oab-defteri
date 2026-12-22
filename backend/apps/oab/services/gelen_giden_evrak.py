@@ -16,9 +16,8 @@ müdürün hesabıdır (F0-F1 planı F1b-2 "müdür yazısının evrak kaydını
 DEFTER. Defter `OfficialBook(GELEN_GIDEN_EVRAK_DEFTERI)`'dir, dönemsizdir; kayıt kullanımdaki (`KULLANIMDA`)
 defterin en yenisine yazılır. Tasdik bilgisi boş bırakılabilir. Tasarım §5.2.8 tasdik kaydı yokken ya
 da yanlış makamla (md. 23/2: karar defteri dışındaki defterler il/ilçe millî eğitim müdürlüğünce) kullanımı
-uyarı sayar; kural paketinde bu kural yoktur (`r2`; tasarımın kural tablosunda öteki defterlerin tasdiki
-kural kimliği almaz, defter ekranı ve E22 F3'tedir) ve program bu adımda denetlemez: tasdik uyarısı
-F3'te gelir (kullanıcı kararı 12.12.2026, AS-48). Geçiş kaydındaki
+uyarı sayar; kuralı `defter.mem_tasdiki` `r3`'le pakete girdi (plan F3 §9 S6), denetimi defter ekranıyla
+F3'te bağlanır ve program bugün denetlemez (kullanıcı kararı 12.12.2026, AS-48). Geçiş kaydındaki
 "programdan önceki son sıra no" (`last_no_before_program`) defterin programa kaydedildiği takvim
 yılının numarasıdır (yerel gün); o yılın ilk program kaydının beklenen numarası onun bir fazlasıdır.
 

@@ -13,7 +13,7 @@ oab-teyit: "31.10.2026 — mevzuat.gov.tr konsolide metninden birebir aktarıld�
 ---
 
 > **Korpus notu (31.10.2026):** Okul-aile birliğinin kantin olarak belirlenen alanları kiraya vermesi
-> KDV'den istisnadır (md. 17/4-d; ibare 7103 sayılı Kanunla 21.03.2018'de eklendi — dipnot 40). Program
+> KDV'den istisnadır (md. 17/4-d; ibare 21.03.2018 tarihli ve 7103 sayılı Kanunun 30 uncu maddesiyle eklendi, 27.03.2018'de yürürlüğe girdi — dipnot 40; RG 27.03.2018, 2. mükerrer, 7103 md. 93/1-g). Program
 > kantin kira tahsilatında KDV hesaplamaz. Alınmayan fıkra ve bentler `(…)` ile gösterilmiştir.
 > mevzuat.gov.tr'deki dipnot imleri metinden atılmış, bende ilişkin iki dipnot aşağıda aynen verilmiştir.
 > Fıkra numarası ("4. Diğer İstisnalar") ile bent sırası aynı sayfada denetlenmiştir.

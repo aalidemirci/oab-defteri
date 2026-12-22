@@ -433,7 +433,8 @@ def _toplanti_gunu(_: pytest.MonkeyPatch) -> Istek:
 
 
 def _kural_surumu_gecisi(monkeypatch: pytest.MonkeyPatch) -> Istek:
-    """Kural sürümü güncellemesi (F2 2. adım; tasarım §6.2-5): `r1`'e bağlı açık dönem `r2`'ye geçer.
+    """Kural sürümü güncellemesi (F2 2. adım; tasarım §6.2-5): `r1`'e bağlı açık dönem en yeni
+    revizyona geçer.
     Dönem satırının `GUNCELLE`'si ve paket-revizyon çiftini taşıyan olay satırı (`GUNCELLE`); hedefin
     kopyası önceden vardır, yeni kopya yazılmaz. Dönem yalnız `r1` dağıtılmışken açılır (F1 kurulumunun
     hâli; hiç bağlanmadığı eski revizyona inilemez, `kural_bagi.hedefler`)."""
@@ -446,7 +447,7 @@ def _kural_surumu_gecisi(monkeypatch: pytest.MonkeyPatch) -> Istek:
     kural_bagi.kopya_dondur(gercek.en_yeni)
     return Istek(
         f"/api/v1/oab/terms/{donem.pk}/rule-revision/",
-        {"paket": "OAB-2023.12", "rev": 2},
+        {"paket": gercek.en_yeni.kimlik, "rev": gercek.en_yeni.rev},
         _turler("GUNCELLE"),
     )
 
