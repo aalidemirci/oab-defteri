@@ -160,7 +160,9 @@ export default function DefterPenceresi({
         {defter ? DUZELTME_ACIKLAMASI : karar ? KARAR_PENCERESI_ACIKLAMASI : DEFTER_ACIKLAMASI}
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
+        {/* En uzun makam adı yarım sütuna sığmaz. */}
         <Select
+          className="sm:col-span-2"
           label={ALAN_TASDIK_MAKAMI}
           value={makam}
           placeholder="— yok —"

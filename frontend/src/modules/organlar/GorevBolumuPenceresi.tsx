@@ -1,7 +1,8 @@
 // Görev bölümü pencereleri (tasarım §7.2; plan F1c 6. adım notları; ekranı 11. adımda).
 //
-// * Yönetim kurulu (sekreter, `gorev_bolumu_yazma`; yeni dönemin ve olağanüstü seçimin ardından ilk
-//   görev bölümünde program yöneticisi de, `ilk_gorev_bolumu_yazma`, S7 (a), AS-108 (a)): verilen görevler dört görevin alt kümesidir
+// * Yönetim kurulu (sekreter, `gorev_bolumu_yazma`; sekreter görevi boşken program yöneticisi de,
+//   `sekretersiz_gorev_bolumu_yazma`, kullanıcı kararı 23.12.2026; kayıttan sonra kurulda sekreter
+//   kalmayacaksa pencere bunu baştan söyler, kaydı engellemez): verilen görevler dört görevin alt kümesidir
 //   (dönem içi görev değişimi; verilen görevin önceki sahibi üye olur), en az biri; bir üyeye tek görev.
 //   Görevdeki her asılın katılım satırı zorunludur (katıldı · özürlü · özürsüz; özrün nedeni tutulmaz).
 // * Denetleme Kurulu (yalnız Denetleme Kurulu, `dk_gorev_bolumu_yazma`): başkan zorunlu, denetim planı
@@ -42,6 +43,7 @@ import {
   KATILIM_BASLIGI,
   OZURLU,
   OZURSUZ,
+  SEKRETERSIZ_KAYIT_BILGISI,
   TEK_GOREV,
   TOPLANTI_ZAMANI_ZORUNLU,
   YK_GOREV_BOLUMU_ACIKLAMASI,
@@ -202,6 +204,10 @@ export function YkGorevBolumuPenceresi({
   ];
 
   const katilimKadrosu = toplantiKadrosu(asillar, digerleri, zaman);
+  // Görevdeki sekreter başka göreve geçmedikçe yerinde kalır.
+  const sekreterKalir =
+    gorevler.SEKRETER !== "" ||
+    asillar.some((u) => u.role === "SEKRETER" && !Object.values(gorevler).includes(String(u.id)));
 
   const vazgec = () => {
     ug.sifirla();
@@ -288,6 +294,14 @@ export function YkGorevBolumuPenceresi({
                 />
               ))}
             </div>
+            {!sekreterKalir && (
+              <p
+                role="status"
+                className="rounded-shape-md bg-secondary-container px-3 py-2 text-body-medium text-on-secondary-container"
+              >
+                {SEKRETERSIZ_KAYIT_BILGISI}
+              </p>
+            )}
             {alanHatalari.gorev && (
               <p role="alert" className="text-body-small text-error">
                 {alanHatalari.gorev}

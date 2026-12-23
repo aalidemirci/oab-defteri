@@ -32,7 +32,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.oab.kurallar import VERI_YOK, YururlukteDegerYok, kural
+from apps.oab.kurallar import VERI_YOK, YururlukteDegerYok, erisim, kural
 from apps.oab.kurallar import yukleyici as yk
 from apps.oab.models import (
     AssemblyKind,
@@ -384,11 +384,27 @@ def test_tamamlanacaklar_rol_gorunumu_ve_ekrani() -> None:
             ("EKSIK", "/organlar", "dk"),
         ], rol
         if uyum.engel_dayanagini_okur_mu(rol.value):
-            assert satirlar[0]["metin"] == engel.message and satirlar[0]["atif"], rol
+            # Genel iletinin önünde kuralın açıklaması durur.
+            assert satirlar[0]["metin"].endswith(f". {engel.message}") and satirlar[0]["atif"], rol
         else:
             assert satirlar[0]["metin"] == uyum.ENGEL_GENEL_METNI and satirlar[0]["atif"] == "", rol
     uyum.eksik_kapat(engel)
     assert len(_pano()["tamamlanacaklar"]) == 1
+
+
+def test_tamamlanacaklar_ayni_kuralin_satirlarini_toplar() -> None:
+    """Aynı kuralın aynı ekrana götüren satırları tek kalemdir (`ek.sayi`); başka kurulun ve başka kuralın
+    satırı ayrı kalır. Genel "bilgi girilmedi" iletisinin önünde kuralın açıklaması durur; ad yoktur."""
+    donem = o.donem()
+    kural = "yonetim_kurulu.tek_birlik"
+    uyeler = [o.secilmis(donem) for _ in range(3)]
+    for uyelik in uyeler:
+        _eksik(donem, uyelik, kural)
+    (kalem,) = _pano()["tamamlanacaklar"]
+    aciklama = str(erisim.kural_kaydi(kural, tarih=o.SECIM_GUNU, donem=donem)["aciklama"])
+    assert kalem["metin"] == f"{aciklama} {erisim.EKSIK_NOTU}"
+    assert (kalem["ek"], kalem["sekme"], kalem["atif"]) == ({"sayi": 3}, "yk", "md. 12/4")
+    assert all(u.person.full_name not in str(kalem) for u in uyeler)
 
 
 def test_yarim_taslak_yalniz_kendi_hesabinda_ve_metinsiz() -> None:
@@ -1307,8 +1323,12 @@ def test_f2_gundem_maddesinin_eksigi_genel_kurula_goturur() -> None:
         resolved_at=None,
     )
     tamamlanacaklar = _pano()["tamamlanacaklar"]
-    (kalem,) = [s for s in tamamlanacaklar if s["metin"] == satir.message]
-    assert (kalem["rota"], kalem["sekme"], kalem["ek"]) == ("/genel-kurul", "", {"kurul": kurul.pk})
+    (kalem,) = [s for s in tamamlanacaklar if s["metin"].endswith(satir.message)]
+    assert (kalem["rota"], kalem["sekme"], kalem["ek"]) == (
+        "/genel-kurul",
+        "",
+        {"kurul": kurul.pk},
+    )
 
 
 def test_f2_ikinci_ilanin_eksik_kanali(monkeypatch: pytest.MonkeyPatch) -> None:

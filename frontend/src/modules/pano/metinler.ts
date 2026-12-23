@@ -429,7 +429,10 @@ export function tamamlanacakMetni(kalem: Pick<PanoKalemi, "kod" | "metin" | "ek"
     const ad = DEFTER_ADI[String(kalem.ek.defter)] ?? DIGER_DEFTER_ADI;
     return `${ad}: ${kalem.metin || TASDIK_GIRILMEDI}`;
   }
-  return kalem.kod === "VERI_SORUMLUSU" ? VERI_SORUMLUSU_TAMAMLANACAK : kalem.metin;
+  if (kalem.kod === "VERI_SORUMLUSU") return VERI_SORUMLUSU_TAMAMLANACAK;
+  // Aynı kuralın aynı ekrana götüren satırları tek kalemdir; kaç kayıtta eksik olduğu yazar.
+  const sayi = kalemSayisi(kalem.ek);
+  return sayi > 1 ? `${kalem.metin} (${sayi} kayıt)` : kalem.metin;
 }
 
 /** "Son gün 22.10.2026" ya da "Süresi doldu · 17.10.2026"; toplantıda "Toplantı günü 03.11.2026". */

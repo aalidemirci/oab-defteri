@@ -80,6 +80,8 @@ export const UYELIK_SECIN = "Üyeliği seçin.";
 export const AD_OKUNAMADI = "Adı okunamadı";
 /** Organ rolünde açılabilecek üyelik yokken bandın bağlantısı (neden sunucunundur). */
 export const ORGANLARA_GIT = "Organlar ekranını aç";
+/** Rolün görevi boşken ve görev bölümünü program yöneticisi girebiliyorken aynı bağlantı. */
+export const GOREV_BOLUMUNU_GIR = "Görev bölümünü gir";
 
 /**
  * Geçici parolanın kapalı zarfı (plan F1b-2 "Geçici parola"; BSG Yön. md. 10/1: parola herkesin

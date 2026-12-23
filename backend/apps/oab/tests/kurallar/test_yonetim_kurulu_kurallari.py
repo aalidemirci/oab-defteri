@@ -733,8 +733,7 @@ def test_gorev_bolumu_ucu_gerekce_akisi() -> None:
     assert (toplanti.kind, toplanti.status) == (MeetingKind.GOREV_BOLUMU, "YAPILDI")
     assert toplanti.attendances.count() == 5
     assert _toplanti_satirlari(toplanti, f"{YK}.gorev_bolumu_gun")[0].kind == ComplianceKind.SAPMA
-    # Uç bu dönemde yalnız sekreterindir (tasarım §7.2 "Kim"): dönem genel kurulla açılmadığı için
-    # program yöneticisinin ilk görev bölümü payı (S7 (a)) yoktur; başkan hiç yazmaz.
+    # Sekreter seçildi: uç artık yalnız sekreterindir (tasarım §7.2 "Kim"); başkan hiç yazmaz.
     for rol in (AccountRole.YONETICI, AccountRole.BASKAN):
         with o.rol_olarak(rol):
             assert APIClient().post(yol, govde, format="json").status_code == 403
@@ -1482,9 +1481,9 @@ def _yk_gorev_govdesi(
     }
 
 
-def _kadro_ilk_mi(donem: OabTerm) -> bool:
+def _kadro_sekretersiz_mi(donem: OabTerm) -> bool:
     veri = APIClient().get(f"/api/v1/oab/terms/{donem.pk}/roster/YK/").json()
-    return bool(veri["ilk_gorev_bolumu"])
+    return bool(veri["sekreter_gorevi_bos"])
 
 
 @pytest.mark.parametrize("ilk_yazan", [AccountRole.YONETICI, AccountRole.SEKRETER])
@@ -1494,7 +1493,8 @@ def test_s7_yeni_donemin_ilk_gorev_bolumunu_yonetici_de_yazar(ilk_yazan: Account
     hesap alamaz, önceki dönemin sekreteri yeniden seçilmemiş olabilir); sonraki görev bölümleri yalnız
     sekreterdedir. Uçta: ilkinde program yöneticisi ve sekreter 201, ikincisinde program yöneticisi
     403, sekreter 201; öteki roller her zaman 403 (ilkinde servis kapısı da `RolYetkisiz` verir).
-    Kadro okuması "ilk"i söyler (Organlar'ın düğmesi)."""
+    Kadro okuması sekreter görevinin boş olduğunu söyler (Organlar'ın düğmesi; ölçüt 23.12.2026'dan beri
+    budur, `gorev_bolumu` modül başlığı)."""
     kurul = gko.ikinci_toplantida_yapilmis_olagan()
     yk, _ = gko.kurullari_sec(kurul)
     yeni = gko.tamamla_ve_onayla(kurul).yeni_donem
@@ -1508,12 +1508,12 @@ def test_s7_yeni_donemin_ilk_gorev_bolumunu_yonetici_de_yazar(ilk_yazan: Account
         AccountRole.DENETLEME_KURULU,
         AccountRole.MUDUR,
     )
-    assert gorev_bolumu.yk_ilk_gorev_bolumu_mu(yeni) and _kadro_ilk_mi(yeni)
+    assert selectors.yk_sekreter_gorevi_bos_mu(yeni) and _kadro_sekretersiz_mi(yeni)
     for rol in digerleri:
         with o.rol_olarak(rol):
             yanit = APIClient().post(yol, ilk, format="json")
         assert yanit.status_code == 403, (rol, yanit.content)
-        # Servis kapısı uç kuralından bağımsızdır: "ilk" açıkken (program yöneticisi kolu ret sebebini
+        # Servis kapısı uç kuralından bağımsızdır: sekreter yokken (program yöneticisi kolu ret sebebini
         # örtmez) öteki roller servisten de geçemez (`gorev_bolumu.yk_gorev_bolumu_kapisi`).
         with pytest.raises(RolYetkisiz):
             o.yk_gorev_bolumu(
@@ -1523,7 +1523,7 @@ def test_s7_yeni_donemin_ilk_gorev_bolumunu_yonetici_de_yazar(ilk_yazan: Account
     with o.rol_olarak(ilk_yazan):
         yanit = APIClient().post(yol, ilk, format="json")
     assert yanit.status_code == 201, yanit.content
-    assert not gorev_bolumu.yk_ilk_gorev_bolumu_mu(yeni) and not _kadro_ilk_mi(yeni)
+    assert not selectors.yk_sekreter_gorevi_bos_mu(yeni) and not _kadro_sekretersiz_mi(yeni)
     for rol in (AccountRole.YONETICI, *digerleri):
         with o.rol_olarak(rol):
             yanit = APIClient().post(yol, ikinci, format="json")
@@ -1535,18 +1535,16 @@ def test_s7_yeni_donemin_ilk_gorev_bolumunu_yonetici_de_yazar(ilk_yazan: Account
     assert BoardMeeting.objects.filter(term=yeni).count() == 2
 
 
-def test_s7_ilk_olcutu_yalniz_genel_kurulla_acilan_donemde() -> None:
-    """S7 (a)'nın "ilk"i dardır (`gorev_bolumu.yk_ilk_gorev_bolumu_mu`): genel kurulla açılmamış dönemde
-    (geçiş kurulumunun dönemi) görev bölümü hiç yapılmamış olsa da program yöneticisi yazmaz, yalnız
-    sekreter yazar (F1c davranışı). Servis kapısı uçtan bağımsızdır: yazarsız ya da `SISTEM` bağlamı
-    da reddedilir (fail-closed)."""
+def test_sekreter_yokken_gecis_doneminde_yonetici_de_yazar() -> None:
+    """Kullanıcı kararı 23.12.2026: ölçüt dönemin nasıl açıldığı değil, sekreter görevinin boş
+    olmasıdır (`selectors.yk_sekreter_gorevi_bos_mu`). Geçiş kurulumunun döneminde de sekreter yokken
+    program yöneticisi yazar; sekretersiz görev bölümünden sonra yeniden yazabilir, sekreter
+    seçilince yazamaz. Servis kapısı uçtan bağımsızdır: yazarsız ya da `SISTEM` bağlamı reddedilir."""
     donem = o.donem()
+    assert not selectors.yk_sekreter_gorevi_bos_mu(donem)  # üyesi girilmemiş kurul
     uyeler = o.yk_kurulu(donem)
-    assert not gorev_bolumu.yk_ilk_gorev_bolumu_mu(donem) and not _kadro_ilk_mi(donem)
+    assert selectors.yk_sekreter_gorevi_bos_mu(donem) and _kadro_sekretersiz_mi(donem)
     yol = f"/api/v1/oab/terms/{donem.pk}/duty-assignment/yk/"
-    govde = _yk_gorev_govdesi(donem, {"baskan": uyeler[0]}, "2026-10-16")
-    yanit = APIClient().post(yol, govde, format="json")
-    assert yanit.status_code == 403, yanit.content
     for kim in (None, Yazar(hesap_id=None, rol=None)):
         with yazar_olarak(kim), pytest.raises(RolYetkisiz):
             gorev_bolumu.yk_gorev_bolumu(
@@ -1559,17 +1557,25 @@ def test_s7_ilk_olcutu_yalniz_genel_kurulla_acilan_donemde() -> None:
                 ],
             )
     assert not BoardMeeting.objects.exists()
+    for gorevler, gun in (
+        ({"baskan": uyeler[0]}, "2026-10-16"),
+        ({"sekreter": uyeler[1]}, "2026-10-20"),
+    ):
+        yanit = APIClient().post(yol, _yk_gorev_govdesi(donem, gorevler, gun), format="json")
+        assert yanit.status_code == 201, yanit.content
+    assert not selectors.yk_sekreter_gorevi_bos_mu(donem) and not _kadro_sekretersiz_mi(donem)
+    sonraki = _yk_gorev_govdesi(donem, {"muhasip": uyeler[2]}, "2026-10-25")
+    assert APIClient().post(yol, sonraki, format="json").status_code == 403
     with o.rol_olarak(AccountRole.SEKRETER):
-        assert APIClient().post(yol, govde, format="json").status_code == 201
+        assert APIClient().post(yol, sonraki, format="json").status_code == 201
 
 
 def test_as108_olaganustu_secimden_sonraki_ilk_gorev_bolumunu_yonetici_de_yazar() -> None:
     """Kullanıcı kararı AS-108 (a) (12.12.2026): olağanüstü genel kurul yönetim kurulunu seçince (U27,
     md. 13/8) dönem değişmez, eski üyelikler sekreterinki dahil düşer, yeni üyeler görevsiz (`UYE`)
-    seçilir. Dönemde ilk görev bölümü yapılmış olsa da seçimin gününde ya da sonra görev bölümü
-    yapılmadıkça "ilk" yeniden açılır (`gorev_bolumu.yk_ilk_gorev_bolumu_mu`): program yöneticisi yeni
-    kurulun görev bölümünü yazar (servis ve uç 201), kadro okuması "ilk"i söyler. Yazıldıktan sonra
-    "ilk" kapanır: sonraki görev bölümünü program yöneticisi yazamaz (403), sekreter yazar."""
+    seçilir. Sekreter görevi boşaldığından (`selectors.yk_sekreter_gorevi_bos_mu`) program yöneticisi yeni
+    kurulun görev bölümünü yazar (servis ve uç 201), kadro okuması bunu söyler. Sekreter seçilince
+    yetki kapanır: sonraki görev bölümünü program yöneticisi yazamaz (403), sekreter yazar."""
     kurul = gko.ikinci_toplantida_yapilmis_olagan()
     yk, _ = gko.kurullari_sec(kurul)
     yeni = gko.tamamla_ve_onayla(kurul).yeni_donem
@@ -1579,7 +1585,7 @@ def test_as108_olaganustu_secimden_sonraki_ilk_gorev_bolumunu_yonetici_de_yazar(
         gun=date(2026, 11, 8),
         rol=AccountRole.YONETICI,
     )
-    assert not gorev_bolumu.yk_ilk_gorev_bolumu_mu(yeni)
+    assert not selectors.yk_sekreter_gorevi_bos_mu(yeni)
     olaganustu = gko.olaganustu_cagir(
         gko.planla(kind="OLAGANUSTU", birinci=gko.an(date(2026, 12, 10)))
     )
@@ -1589,8 +1595,7 @@ def test_as108_olaganustu_secimden_sonraki_ilk_gorev_bolumunu_yonetici_de_yazar(
     assert OabTerm.objects.get(pk=yeni.pk).status == TermStatus.ACIK
     assert OrganMembership.objects.get(pk=yk[1].pk).status == MembershipStatus.DUSTU
     assert {u.role for u in secilen} == {MembershipRole.UYE}
-    assert gorev_bolumu.son_olaganustu_secim_gunu(yeni) == date(2026, 12, 10)
-    assert gorev_bolumu.yk_ilk_gorev_bolumu_mu(yeni) and _kadro_ilk_mi(yeni)
+    assert selectors.yk_sekreter_gorevi_bos_mu(yeni) and _kadro_sekretersiz_mi(yeni)
     for rol in (AccountRole.BASKAN, AccountRole.MUHASIP, AccountRole.MUDUR):
         with pytest.raises(RolYetkisiz):
             o.yk_gorev_bolumu(
@@ -1604,7 +1609,7 @@ def test_as108_olaganustu_secimden_sonraki_ilk_gorev_bolumunu_yonetici_de_yazar(
     with o.rol_olarak(AccountRole.YONETICI):
         yanit = APIClient().post(yol, govde, format="json")
     assert yanit.status_code == 201, yanit.content
-    assert not gorev_bolumu.yk_ilk_gorev_bolumu_mu(yeni) and not _kadro_ilk_mi(yeni)
+    assert not selectors.yk_sekreter_gorevi_bos_mu(yeni) and not _kadro_sekretersiz_mi(yeni)
     assert OrganMembership.objects.get(pk=secilen[1].pk).role == MembershipRole.SEKRETER
     ikinci = _yk_gorev_govdesi(yeni, {"muhasip": secilen[2]}, "2026-12-20")
     with o.rol_olarak(AccountRole.YONETICI):
@@ -1616,9 +1621,10 @@ def test_as108_olaganustu_secimden_sonraki_ilk_gorev_bolumunu_yonetici_de_yazar(
     assert BoardMeeting.objects.filter(term=yeni, kind=MeetingKind.GOREV_BOLUMU).count() == 3
 
 
-def test_as108_sekreterin_dusmesi_ilki_acmaz() -> None:
-    """AS-108'in en dar yorumu: ölçüt yalnız olağanüstü seçimdir. Dönem içinde sekreterin düşmesi
-    (olağanüstü seçim olmadan) "ilk"i yeniden açmaz; görev bölümü sekreterde kalır (kılavuz)."""
+def test_sekreter_dusunce_gorev_bolumunu_yonetici_de_yazar() -> None:
+    """Kullanıcı kararı 23.12.2026 (AS-108'in "sekreterin düşmesi açmaz" sınırını kaldırır): dönem
+    içinde sekreter düşünce hesabı askıya alınır, yenisinin hesabı görev bölümünden önce açılmaz;
+    görev bölümünü program yöneticisi yazar. Sekreter seçilince yetki kapanır."""
     kurul = gko.ikinci_toplantida_yapilmis_olagan()
     yk, _ = gko.kurullari_sec(kurul)
     yeni = gko.tamamla_ve_onayla(kurul).yeni_donem
@@ -1628,13 +1634,17 @@ def test_as108_sekreterin_dusmesi_ilki_acmaz() -> None:
         gun=date(2026, 11, 8),
         rol=AccountRole.YONETICI,
     )
-    uyelik_gecisleri.uyeligi_dusur(yk[1], drop_kind=DropKind.ISTIFA, end_date=date(2026, 11, 20))
-    assert gorev_bolumu.son_olaganustu_secim_gunu(yeni) is None
-    assert not gorev_bolumu.yk_ilk_gorev_bolumu_mu(yeni) and not _kadro_ilk_mi(yeni)
     with pytest.raises(RolYetkisiz):
         o.yk_gorev_bolumu(
-            yeni, {"SEKRETER": yk[2]}, gun=date(2026, 11, 25), rol=AccountRole.YONETICI
+            yeni, {"MUHASIP": yk[2]}, gun=date(2026, 11, 15), rol=AccountRole.YONETICI
         )
+    uyelik_gecisleri.uyeligi_dusur(yk[1], drop_kind=DropKind.ISTIFA, end_date=date(2026, 11, 20))
+    assert selectors.yk_sekreter_gorevi_bos_mu(yeni) and _kadro_sekretersiz_mi(yeni)
+    for rol in (AccountRole.BASKAN, AccountRole.MUHASIP, AccountRole.MUDUR):
+        with pytest.raises(RolYetkisiz):
+            o.yk_gorev_bolumu(yeni, {"SEKRETER": yk[2]}, gun=date(2026, 11, 25), rol=rol)
+    o.yk_gorev_bolumu(yeni, {"SEKRETER": yk[2]}, gun=date(2026, 11, 25), rol=AccountRole.YONETICI)
+    assert not selectors.yk_sekreter_gorevi_bos_mu(yeni) and not _kadro_sekretersiz_mi(yeni)
 
 
 def _olaganustu_secimi(yeni: OabTerm) -> tuple[GeneralAssembly, list[OrganMembership]]:
@@ -1690,7 +1700,7 @@ def test_as14_olaganustu_secimin_iptalinde_eski_yk_geri_gelir() -> None:
         "hesap": str(baskan_hesabi.pk),
         "rol": "baskan",
     } in hesap_baglari.hesap_onerileri()
-    assert not gorev_bolumu.yk_ilk_gorev_bolumu_mu(yeni)
+    assert not selectors.yk_sekreter_gorevi_bos_mu(yeni)
 
 
 def test_as14_gorev_bolumunden_sonra_olaganustu_secim_iptal_edilmez() -> None:

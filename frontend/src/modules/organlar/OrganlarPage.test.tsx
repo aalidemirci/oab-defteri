@@ -86,7 +86,7 @@ vi.mock("../genel-kurul/api", async (importOriginal) => ({
 const yarimMetinMock = vi.hoisted(() => ({ oku: vi.fn(), kaydet: vi.fn(), temizle: vi.fn() }));
 vi.mock("../uyum/api", () => ({ yarimMetinApi: yarimMetinMock }));
 
-import { katilimSatirlari, toplantiKadrosu } from "./GorevBolumuPenceresi";
+import { YkGorevBolumuPenceresi, katilimSatirlari, toplantiKadrosu } from "./GorevBolumuPenceresi";
 import OrganlarPage from "./OrganlarPage";
 import { ogretmenGovdesi } from "./UyeEklePenceresi";
 import { bilgiGovdesi } from "./UyelikEylemleri";
@@ -132,6 +132,8 @@ import {
   YEDEK_PENCERESI_BASLIGI,
   YK_GOREV_BOLUMU_BASLIGI,
   acikUyariMetni,
+  SEKRETERSIZ_KAYIT_BILGISI,
+  SEKRETER_YOK_NOTU,
   kadroOzeti,
   kaldirEtiketi,
   komisyonOzeti,
@@ -237,7 +239,7 @@ const YK_KADRO: Kadro = {
     { uyelik: 11, program: 1, beyan: 2 },
     { uyelik: 12, program: 0, beyan: null },
   ],
-  ilk_gorev_bolumu: false,
+  sekreter_gorevi_bos: false,
 };
 
 const DK_KADRO: Kadro = {
@@ -257,7 +259,7 @@ const DK_KADRO: Kadro = {
   oneriler: [],
   uyum_satirlari: [],
   secilme_sayaclari: [{ uyelik: 21, program: 1, beyan: 1 }],
-  ilk_gorev_bolumu: false,
+  sekreter_gorevi_bos: false,
 };
 
 const ALIM_KADRO: Kadro = {
@@ -282,7 +284,7 @@ const ALIM_KADRO: Kadro = {
   oneriler: [],
   uyum_satirlari: [],
   secilme_sayaclari: [],
-  ilk_gorev_bolumu: false,
+  sekreter_gorevi_bos: false,
 };
 
 const KISI: BirlikKisisi = {
@@ -321,9 +323,9 @@ const SEKRETER: YetenekAdi[] = [
   "yedek_cagri_yazisi",
   "gorev_alma_engeli",
   "gorev_bolumu_yazma",
-  "ilk_gorev_bolumu_yazma",
   "karar_taslagi_uretme",
   "organ_yazma",
+  "sekretersiz_gorev_bolumu_yazma",
   "temsilci_yazma",
   "toplanti_gunu_yazma",
   "uyelik_dusurme",
@@ -450,23 +452,66 @@ describe("Organlar — yönetim kurulu", () => {
       "Yedek (1. sıra)",
     );
     expect(screen.getByRole("button", { name: /Uydurcan Eskikaya/ })).toHaveTextContent("Düştü");
-    // Program yöneticisi sonraki görev bölümünü yazmaz (yalnız sekreter; S7 (a)); belgeyi üretir.
+    // Program yöneticisi sekreter varken görev bölümünü yazmaz (yalnız sekreter); belgeyi üretir.
     expect(screen.queryByRole("button", { name: DUGME_GOREV_BOLUMU })).toBeNull();
     expect(await screen.findByRole("button", { name: "Belgeyi oluştur" })).toBeInTheDocument();
     expect(screen.getByLabelText("Toplantı günü")).toBeInTheDocument();
   });
 
-  it("S7 (a): program yöneticisi görev bölümü düğmesini yalnız yeni dönemin ilk görev bölümünde görür", async () => {
+  it("program yöneticisi görev bölümü düğmesini yalnız sekreter görevi boşken görür", async () => {
     organlarApiMock.kadro.mockImplementation(async (_d: number, organ: string) =>
-      organ === "YK" ? { ...YK_KADRO, ilk_gorev_bolumu: true } : DK_KADRO,
+      organ === "YK" ? { ...YK_KADRO, sekreter_gorevi_bos: true } : DK_KADRO,
     );
     const ilk = bas();
     expect(await screen.findByRole("button", { name: DUGME_GOREV_BOLUMU })).toBeInTheDocument();
+    expect(screen.getByText(SEKRETER_YOK_NOTU)).toBeInTheDocument();
     ilk.unmount();
-    // Yeteneği olmayan rol (başkan) ilk görev bölümünde de düğmeyi görmez.
+    // Yeteneği olmayan rol (başkan) sekreter yokken de düğmeyi ve notu görmez.
     bas(BASKAN_ROLU);
     expect(await screen.findByText(kadroOzeti(2, 1))).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: DUGME_GOREV_BOLUMU })).toBeNull();
+    expect(screen.queryByText(SEKRETER_YOK_NOTU)).toBeNull();
+  });
+
+  it("?ac=gorev-bolumu görev bölümü penceresini bir kez açar; giremeyen rolde açmaz", async () => {
+    const user = userEvent.setup();
+    organlarApiMock.kadro.mockImplementation(async (_d: number, organ: string) =>
+      organ === "YK" ? { ...YK_KADRO, sekreter_gorevi_bos: true } : DK_KADRO,
+    );
+    const yol = "/organlar?tab=yk&ac=gorev-bolumu";
+    const ilk = bas(YONETICI, yol);
+    const pencere = await screen.findByRole("dialog", { name: YK_GOREV_BOLUMU_BASLIGI });
+    await user.click(within(pencere).getByRole("button", { name: "Vazgeç" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    ilk.unmount();
+    bas(BASKAN_ROLU, yol);
+    expect(await screen.findByText(kadroOzeti(2, 1))).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("görev bölümünde sekreter kalmayacaksa baştan söylenir; sekreter seçilince bilgi kalkar", async () => {
+    const user = userEvent.setup();
+    const ciz = (asillar: Uyelik[]) =>
+      render(
+        <SnackbarProvider>
+          <YkGorevBolumuPenceresi
+            donem={3}
+            asillar={asillar}
+            onKapat={vi.fn()}
+            onKaydedildi={vi.fn()}
+          />
+        </SnackbarProvider>,
+      );
+    const bos = ciz([BASKAN, UYE]);
+    expect(screen.getByText(SEKRETERSIZ_KAYIT_BILGISI)).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Sekreter"), String(UYE.id));
+    expect(screen.queryByText(SEKRETERSIZ_KAYIT_BILGISI)).toBeNull();
+    bos.unmount();
+    // Görevdeki sekreter başka göreve geçerse kurul sekretersiz kalır.
+    ciz([BASKAN, { ...UYE, role: "SEKRETER" }]);
+    expect(screen.queryByText(SEKRETERSIZ_KAYIT_BILGISI)).toBeNull();
+    await user.selectOptions(screen.getByLabelText("Muhasip"), String(UYE.id));
+    expect(screen.getByText(SEKRETERSIZ_KAYIT_BILGISI)).toBeInTheDocument();
   });
 
   it("üyelik penceresi: sayaç, engel hükmü, uyum satırı; dayanak yalnız düğmeyle okunur", async () => {

@@ -605,12 +605,11 @@ class OrganRosterView(APIView):
                 "oneriler": _oneriler(asillar),
                 "uyum_satirlari": _uyelik_uyum_satirlari(donem, organ),
                 "secilme_sayaclari": _secilme_sayaclari(organ, [*asillar, *yedekler]),
-                # İlk yönetim kurulu görev bölümü mü (yeni dönemin ya da olağanüstü seçimin ardından;
-                # kullanıcı kararları S7 (a), AS-108 (a)): program
-                # yöneticisinin görev bölümü düğmesi yalnız bunda çizilir (yetenek
-                # `ilk_gorev_bolumu_yazma`; tek tanım `gorev_bolumu.yk_ilk_gorev_bolumu_mu`).
-                "ilk_gorev_bolumu": organ == OrganType.YONETIM_KURULU
-                and gorev_bolumu.yk_ilk_gorev_bolumu_mu(donem),
+                # Yönetim kurulunda sekreter yok mu: program yöneticisinin görev bölümü düğmesi yalnız
+                # bunda çizilir (kullanıcı kararı 23.12.2026; yetenek `sekretersiz_gorev_bolumu_yazma`,
+                # servis aynı ölçütle daraltır).
+                "sekreter_gorevi_bos": organ == OrganType.YONETIM_KURULU
+                and selectors.yk_sekreter_gorevi_bos_mu(donem),
             }
         )
 

@@ -28,20 +28,15 @@ görev verilmez. Bir görev bölümü kaydı:
   Görev bölümü, görevdeki asılların seçilme ya da yedekten çağrı gününden önce olamaz (sert, tarih
   sırası; iki kurulda da).
 
-YÖNETİM KURULU: kaydı ve karar taslağını sekreter yazar (uç kuralı; tasarım §7.2). Yeni dönemin İLK
-görev bölümünü program yöneticisi de yazar (kullanıcı kararı S7 (a), 15.11.2026; plan F2 §9): yeni
-yönetim kurulunun üyeleri görev bölümünden önce hesap alamaz, önceki dönemin sekreteri yeniden
-seçilmemiş olabilir. Olağanüstü genel kurulun yönetim kuruluna seçim yapmasından (U27, md. 13/8)
-sonraki ilk görev bölümünü de program yöneticisi yazar (kullanıcı kararı AS-108 (a), 12.12.2026):
-eski üyelikler sekreterinki dahil düşer, yeni üyeler görevsiz seçilir ve görev bölümünden önce hesap
-almaz. "İlk"in tek tanımı `yk_ilk_gorev_bolumu_mu`dur: dönem açıktır ve ya dönemde olağanüstü
-seçimin gününde ya da sonra yapılmış (`YAPILDI`) görev bölümü yoktur, ya da (olağanüstü seçim
-yoksa) dönem genel kurulla açılmıştır (`opened_by_assembly`; U28'in "yeni dönem"i) ve dönemde yönetim
-kurulunun yapılmış görev bölümü toplantısı yoktur. Sekreterin dönem içinde düşmesi "ilk"i açmaz
-(AS-108'in en dar yorumu). Sonraki görev bölümleri yalnız sekreterdedir; kapı servis
-katmanında da koşar (`yk_gorev_bolumu_kapisi`; uç kuralı iki rolü açar, servis yöneticiyi ilk görev
-bölümüne daraltır). Geçiş kurulumunun dönemi genel kurulla açılmadığı için orada yalnız sekreter
-yazar (F1c davranışı). Başkan atanınca
+YÖNETİM KURULU: kaydı ve karar taslağını sekreter yazar (uç kuralı; tasarım §7.2). Sekreter görevi
+boşken program yöneticisi de yazar (kullanıcı kararı 23.12.2026): sekreterin hesabı ancak görev
+bölümünden sonra açılır, kurulda sekreter yokken görev bölümünü başka kimse giremez. Tek ölçüt
+`selectors.yk_sekreter_gorevi_bos_mu`dur: dönem açıktır, kurulun görevdeki asılı vardır ve hiçbirinin
+görevi sekreterlik değildir. Önceki iki kararı kapsar: genel kurulla açılan yeni dönemin (S7 (a),
+15.11.2026) ve olağanüstü seçimin (AS-108 (a), 12.12.2026) ardından üyeler görevsizdir. Sekreter
+seçilmeden yapılan görev bölümünde, sekreter dönem içinde düşünce ve geçiş kurulumunun döneminde de
+yazar (AS-108'in "sekreterin düşmesi açmaz" sınırı bu kararla kalktı). Sekreter seçilince yazan yine
+yalnız sekreterdir; kapı servis katmanında da koşar (`yk_gorev_bolumu_kapisi`). Başkan atanınca
 başkanın kendiliğinden üye olduğu üç komisyonun temsilci satırları açılır; başkanlığı bırakan önceki
 başkanın satırları düşer, başka bir göreve geçmiş olsa da (`temsilciler.baskan_temsilciliklerini_esitle`;
 E03). Başkanlığı düşmeyle ya da iptalle biten kişinin satırları o geçişte düşer
@@ -93,7 +88,6 @@ from apps.oab.models import (
     OrganMembership,
     OrganType,
     SeatGroup,
-    TermStatus,
 )
 from apps.oab.services import (
     donem_kilidi,
@@ -378,65 +372,17 @@ def _atamalari_dogrula(
 # ---------------------------------------------------------------------------
 # Yönetim kurulu (md. 12/3)
 # ---------------------------------------------------------------------------
-def son_olaganustu_secim_gunu(donem: OabTerm) -> date | None:
-    """Dönemde olağanüstü genel kurulun yönetim kuruluna son seçim yaptığı gün (U27, md. 13/8): o
-    genel kurulun seçtiği (bugün seçilmiş ya da sonradan düşmüş) yönetim kurulu üyeliklerinin en geç
-    seçilme günü (`start_date`, genel kurulun yapıldığı gün). İptal edilmiş seçim sayılmaz (seçimin
-    iptali kayıtları `IPTAL` yapar). Yoksa `None`. Okumadır."""
-    gunler = OrganMembership.objects.filter(
-        term=donem,
-        organ=OrganType.YONETIM_KURULU,
-        assembly__kind=AssemblyKind.OLAGANUSTU,
-        status__in=(MembershipStatus.SECILDI, MembershipStatus.DUSTU),
-        start_date__isnull=False,
-    ).values_list("start_date", flat=True)
-    return max((gun for gun in gunler if gun is not None), default=None)
-
-
-def yk_ilk_gorev_bolumu_mu(donem: OabTerm) -> bool:
-    """Yönetim kurulunun bu dönemdeki görev bölümü, kurulun bugünkü bileşiminden sonraki İLK görev
-    bölümü mü (kullanıcı kararları S7 (a), 15.11.2026 ve AS-108 (a), 12.12.2026; modül başlığı
-    "YÖNETİM KURULU")? Tek tanımdır. Dönem açıktır ve iki hâlden biri vardır:
-
-    * dönemde olağanüstü genel kurul yönetim kuruluna seçim yaptı (`son_olaganustu_secim_gunu`) ve o
-      günde ya da sonra yapılmış (`YAPILDI`) yönetim kurulu görev bölümü yoktur (AS-108 (a): eski
-      üyelikler sekreterinki dahil düşmüş, yeni üyeler görev bölümünden önce hesap alamaz);
-    * dönem genel kurulla açılmıştır (U28'in "yeni dönem"i, `hesap_baglari.onceki_donem_hesaplarini_
-      askiya_al` ile aynı ölçüt) ve dönemde yönetim kurulunun yapılmış görev bölümü toplantısı yoktur
-      (S7 (a)).
-
-    Ölçüt yalnız olağanüstü seçimdir: dönem içinde sekreterin düşmesi ya da yedek çağrısı "ilk"i
-    açmaz (AS-108'in en dar yorumu). Okumadır, yazmaz."""
-    if donem.status != TermStatus.ACIK:
-        return False
-    gorev_bolumleri = BoardMeeting.objects.filter(
-        term=donem,
-        organ=OrganType.YONETIM_KURULU,
-        kind=MeetingKind.GOREV_BOLUMU,
-        status=MeetingStatus.YAPILDI,
-    )
-    secim_gunu = son_olaganustu_secim_gunu(donem)
-    if secim_gunu is not None:
-        return not any(
-            held_at is not None and _gun(held_at) >= secim_gunu
-            for held_at in gorev_bolumleri.values_list("held_at", flat=True)
-        )
-    if donem.opened_by_assembly_id is None:
-        return False
-    return not gorev_bolumleri.exists()
-
-
 def yk_gorev_bolumu_kapisi(donem: OabTerm) -> None:
-    """Yönetim kurulu görev bölümünün servis kapısı (tasarım §7.2 "Kim"; kullanıcı kararları S7 (a) ve
-    AS-108 (a)): sekreter her görev bölümünü, program yöneticisi yalnız yeni dönemin ya da son
-    olağanüstü seçimin ardından ilk görev bölümünü yazar (`yk_ilk_gorev_bolumu_mu`). Öteki roller, yazarsız ve `SISTEM` bağlamı reddedilir (403
-    `rol_yetkisiz`; fail-closed). Uç kuralı iki rolü açar; daraltma buradadır."""
+    """Yönetim kurulu görev bölümünün servis kapısı (tasarım §7.2 "Kim"; modül başlığı "YÖNETİM
+    KURULU"): sekreter her görev bölümünü, program yöneticisi yalnız sekreter görevi boşken yazar
+    (`selectors.yk_sekreter_gorevi_bos_mu`). Öteki roller, yazarsız ve `SISTEM` bağlamı reddedilir
+    (403 `rol_yetkisiz`; fail-closed). Uç kuralı iki rolü açar; daraltma buradadır."""
     kim = yazar()
     if kim is None or kim.sistem_mi:
         raise RolYetkisiz
     if kim.rol == AccountRole.SEKRETER.value:
         return
-    if kim.rol == AccountRole.YONETICI.value and yk_ilk_gorev_bolumu_mu(donem):
+    if kim.rol == AccountRole.YONETICI.value and selectors.yk_sekreter_gorevi_bos_mu(donem):
         return
     raise RolYetkisiz
 

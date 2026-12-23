@@ -314,10 +314,9 @@ BUGUNKU_ISLER: Final[Mapping[Satir, BugunkuIs]] = {
             _parca("veli listesinden birlik kişisi ekleme", "oab-person-from-parent"),
             # Organlar ve Temsilciler ekranları (F1c 11. adım). Parçalar uç kurallarının rol
             # kümelerine göre ayrılır: program yöneticisi ve yönetim kurulu rolleri üyelik, görev alma
-            # engeli, alım komisyonu ve temsilci kaydını yazar; yeni birlik döneminin ilk görev bölümü
-            # program yöneticisi ve sekreterin (kullanıcı kararı S7 (a); servis yöneticiyi ilkine
-            # daraltır), sonraki görev bölümleri ve yönetim kurulu yedeğinin çağrısı yalnız
-            # sekreterindir; Denetleme Kurulu yedeğinin çağrısı program yöneticisinin; düşme, görev
+            # engeli, alım komisyonu ve temsilci kaydını yazar; yönetim kurulunun görev bölümü sekreterin,
+            # sekreter görevi boşken program yöneticisinindir (kullanıcı kararı 23.12.2026; servis
+            # daraltır), yönetim kurulu yedeğinin çağrısı yalnız sekreterindir; Denetleme Kurulu yedeğinin çağrısı program yöneticisinin; düşme, görev
             # bölümü evrakı, temsilci çizelgesi ve aylık toplantı günü ikisinindir.
             _parca(
                 "üyelik ve temsilci kaydı",
@@ -329,12 +328,12 @@ BUGUNKU_ISLER: Final[Mapping[Satir, BugunkuIs]] = {
                 "oab-representative-list",
             ),
             _parca(
-                "yeni birlik döneminde yönetim kurulunun ilk görev bölümü", "oab-yk-duty-assignment"
+                "yönetim kurulunun görev bölümü (program yöneticisi yalnız sekreter görevi boşken)",
+                "oab-yk-duty-assignment",
             ),
             # Çağrı yazısı (F3a-4b) çağrıyı yapan rolündür: uç ikisine açıktır, servis kurula göre daraltır.
             _parca(
-                "sonraki görev bölümleri, yedek çağrısı ve çağrı yazısı",
-                "oab-yk-duty-assignment",
+                "yedek çağrısı ve çağrı yazısı",
                 "oab-membership-substitute-call-yk",
                 "oab-document-e65",
             ),

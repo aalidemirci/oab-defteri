@@ -270,7 +270,12 @@ describe("Pano kalemleri", () => {
     expect(satir).toHaveTextContent("Eksik");
     expect(satir).toHaveTextContent(EKSIK.metin);
     expect(satir).toHaveTextContent("Dayanak: md. 12/4");
+    expect(satir).not.toHaveTextContent("kayıt)");
     unmount();
+    papi.kalemler.mockResolvedValue(yanit({ tamamlanacaklar: [{ ...EKSIK, ek: { sayi: 10 } }] }));
+    const toplu = bas();
+    expect(await screen.findByText(`${EKSIK.metin} (10 kayıt)`)).toBeInTheDocument();
+    toplu.unmount();
     papi.kalemler.mockResolvedValue(yanit({ tamamlanacaklar: [] }));
     bas();
     await screen.findByRole("region", { name: HAFTA_BASLIGI });

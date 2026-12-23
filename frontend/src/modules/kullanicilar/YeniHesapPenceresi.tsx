@@ -79,6 +79,7 @@ import {
   DUGME_PUSULA,
   DUGME_SIFIRLA,
   HAZIRLANIYOR,
+  GOREV_BOLUMUNU_GIR,
   ORGANLARA_GIT,
   PUSULA_ACIKLAMASI,
   PUSULA_HAZIRLANAMADI,
@@ -352,10 +353,16 @@ function HesapFormu({
         {secili?.organlara_yonlendir === true && !secili.acilabilir && (
           <div className="sm:col-span-2">
             <Link
-              to="/organlar"
+              to={
+                secili.gorev_bolumu_ac === true
+                  ? "/organlar?tab=yk&ac=gorev-bolumu"
+                  : secili.rol === "denetleme_kurulu"
+                    ? "/organlar?tab=dk"
+                    : "/organlar"
+              }
               className="inline-flex text-label-large text-primary underline underline-offset-2"
             >
-              {ORGANLARA_GIT}
+              {secili.gorev_bolumu_ac === true ? GOREV_BOLUMUNU_GIR : ORGANLARA_GIT}
             </Link>
           </div>
         )}

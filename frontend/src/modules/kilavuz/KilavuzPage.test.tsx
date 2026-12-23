@@ -153,6 +153,7 @@ import {
   DUGME_KAPAT,
   DUGME_SIFIRLA,
   KULLANICILAR_BASLIGI,
+  GOREV_BOLUMUNU_GIR,
   ORGANLARA_GIT,
   YENI_HESAP_BASLIGI,
 } from "../kullanicilar/metinler";
@@ -743,6 +744,7 @@ describe("KilavuzPage — bölüm içerikleri", () => {
       DUGME_KAPAT,
       ALAN_UYELIK,
       ORGANLARA_GIT,
+      GOREV_BOLUMUNU_GIR,
     ],
     "okul-karti": [sekmeAdi(AYAR_SEKMELERI, "okul")],
     "ders-yili-kapali-gunler": [

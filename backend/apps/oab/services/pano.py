@@ -179,7 +179,7 @@ from apps.oab.kurallar import (
     kural,
     kural_kaydi,
 )
-from apps.oab.kurallar.erisim import atif_metni
+from apps.oab.kurallar.erisim import EKSIK_NOTU, atif_metni
 from apps.oab.kurallar.erisim import denetle as paket_denetle
 from apps.oab.models import (
     AgendaItem,
@@ -1332,6 +1332,14 @@ def _uyum_atfi(kural_id: str, donem: OabTerm, gun: date, kurul: int | None = Non
     return atif_metni(kayit)
 
 
+def _kural_aciklamasi(kural_id: str, donem: OabTerm, gun: date) -> str:
+    """Kuralın kişisiz açıklaması; kural okunamazsa (rolde gizlenen kimlik dahil) boş."""
+    try:
+        return str(kural_kaydi(kural_id, tarih=gun, donem=donem)["aciklama"])
+    except _KURAL_OKUNAMADI:
+        return ""
+
+
 def _tamamlanacaklar(donem: OabTerm, rol: str | None, gun: date) -> list[dict[str, Any]]:
     satirlar = list(
         ComplianceItem.objects.filter(
@@ -1340,7 +1348,10 @@ def _tamamlanacaklar(donem: OabTerm, rol: str | None, gun: date) -> list[dict[st
     )
     organlar = _konu_organlari(satirlar)
     kurullar = _konu_kurullari(satirlar)
-    sonuc: list[dict[str, Any]] = []
+    # Aynı kuralın aynı ekrana götüren satırları tek kalemdir; `ek.sayi` kaç kayıtta olduğudur (birden çoksa; kişisiz
+    # sayım). Genel "bilgi girilmedi" iletisinin önüne kuralın açıklaması konur: ileti tek başına hangi
+    # bilginin eksik olduğunu söylemez.
+    gruplar: dict[tuple[Any, ...], dict[str, Any]] = {}
     for satir in satirlar:
         gorunum = uyum.uyum_satiri_gorunumu(satir, rol)
         kurul = kurullar.get((satir.subject_type, satir.subject_id))
@@ -1350,17 +1361,23 @@ def _tamamlanacaklar(donem: OabTerm, rol: str | None, gun: date) -> list[dict[st
             ek["kurul"] = kurul
         else:
             rota, sekme = _eksik_ekrani(satir, organlar)
-        sonuc.append(
-            _kalem(
-                EKSIK,
-                rota=rota,
-                sekme=sekme,
-                metin=str(gorunum["message"]),
-                atif=_uyum_atfi(str(gorunum["rule_id"]), donem, gun, kurul),
-                **ek,
-            )
+        kural, metin = str(gorunum["rule_id"]), str(gorunum["message"])
+        if metin == EKSIK_NOTU:
+            metin = f"{_kural_aciklamasi(kural, donem, gun)} {EKSIK_NOTU}".strip()
+        anahtar = (kural, metin, rota, sekme, kurul)
+        if anahtar in gruplar:
+            grup = gruplar[anahtar]["ek"]
+            grup["sayi"] = grup.get("sayi", 1) + 1
+            continue
+        gruplar[anahtar] = _kalem(
+            EKSIK,
+            rota=rota,
+            sekme=sekme,
+            metin=metin,
+            atif=_uyum_atfi(kural, donem, gun, kurul),
+            **ek,
         )
-    return sonuc
+    return list(gruplar.values())
 
 
 def _okul_karti_tamamlanacaklari(rol: str | None) -> list[dict[str, Any]]:

@@ -248,6 +248,15 @@ export const YK_GOREV_BOLUMU_ACIKLAMASI =
   "Kurul, görevdeki asıl üyeleri arasından başkan, başkan yardımcısı, muhasip ve sekreter seçer " +
   "(md. 12/3). Yalnız verilen görevleri seçin; görevin önceki sahibi üye olur. Kayıt bir görev " +
   "bölümü toplantısı ve karar taslağı açar; görevi değişen üyenin hesabı askıya alınır.";
+/** Kayıttan sonra kurulda sekreter kalmayacaksa pencerede baştan görünen bilgi (kaydı engellemez). */
+export const SEKRETERSIZ_KAYIT_BILGISI =
+  "Bu seçimle kurulda sekreter olmayacak. Sekreter hesabı yalnız bu göreve seçilen üyeye açılır; " +
+  "karar defteri kaydını ve yönetim kurulu belgelerini sekreter hesabı hazırlar. Kurul sekreterini " +
+  "seçtiyse Sekreter alanından işaretleyin; seçmediyse böyle de kaydedilir.";
+/** Organlar'da program yöneticisine: sekreter görevi boş. */
+export const SEKRETER_YOK_NOTU =
+  "Kurulda sekreter yok. Kurul sekreterini seçince görev bölümünü siz girin; sonra Kullanıcılar " +
+  "ekranından sekreter hesabını açın.";
 export const DK_GOREV_BOLUMU_BASLIGI = "Denetleme Kurulunun görev bölümü ve denetim planı";
 export const DK_GOREV_BOLUMU_ACIKLAMASI =
   "Asıl üyeler genel kuruldan sonraki ilk hafta içinde toplanır ve aralarından bir başkan seçer " +

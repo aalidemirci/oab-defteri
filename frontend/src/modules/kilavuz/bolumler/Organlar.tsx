@@ -13,9 +13,9 @@
 // F2: genel kurulun seçimi (`YK_SECIM_NOTU`, `DK_SECIM_NOTU`), görev bölümü süresinin genel kurulun
 // yapıldığı günden sayılması (plan F2 §7 U6), olağanüstü genel kurulun seçimiyle eski yönetim kurulu
 // üyeliklerinin kendiliğinden düşmesi (U27, md. 13/8), md. 7/2'nin ertelemesi ve Denetleme Kurulunun
-// genel kurul işi (md. 14/4, 14/5; yalnız `dk_genel_kurul_yazma`). Yeni dönemin ilk yönetim kurulu
-// görev bölümünü ve olağanüstü genel kurulun seçtiği yönetim kurulunun ilk görev bölümünü program
-// yöneticisi de girer (kullanıcı kararları S7 (a) ve AS-108 (a), 12.12.2026; `ilk_gorev_bolumu_yazma`).
+// genel kurul işi (md. 14/4, 14/5; yalnız `dk_genel_kurul_yazma`). Sekreter görevi boşken
+// yönetim kurulunun görev bölümünü program yöneticisi de girer (kullanıcı kararı 23.12.2026;
+// `sekretersiz_gorev_bolumu_yazma`).
 
 import {
   DUGME_OLUSTUR,
@@ -174,22 +174,22 @@ export default function Organlar(bolum: BolumProps) {
       <p>
         Yönetim kurulunun görev bölümünü sekreter “{DUGME_GOREV_BOLUMU}” düğmesiyle girer:
         toplantının günü, saati ve yeri, görevdeki her asıl üyenin katılımı ve verilen görevler.
-        Genel kurulla açılan yeni birlik döneminin ilk görev bölümünü program yöneticisi de girer:
-        yeni kurulun üyelerine görev bölümünden önce hesap açılmaz, önceki dönemin sekreteri yeniden
-        seçilmemiş olabilir. Düğme program yöneticisinin hesabında yalnız bu ilk görev bölümü
-        girilene dek görünür; sonraki görev bölümlerini sekreter girer. Yalnız verilen görevler
-        seçilir; görevin önceki sahibi üye olur. Kayıt bir görev bölümü toplantısı ve karar taslağı
-        açar. Görevi değişen üyenin hesabı askıya alınır; yeni görevin hesabı Kullanıcılar ekranında
-        açılır. Başkan seçilmeden de görev bölümü kaydedilir, kadro uyarısı başkanı eksik gösterir.
+        Kurulda sekreter yokken görev bölümünü program yöneticisi de girer: hesap ancak göreve
+        seçilen üyeye açıldığından sekreterin henüz hesabı yoktur. Bu, genel kurulun seçtiği yeni
+        kurulda, sekreter seçilmeden yapılan görev bölümünden sonra ve sekreterin üyeliği düşünce
+        böyledir. Seçimi kurul yapar, program yöneticisi yalnız kaydeder. Düğme program
+        yöneticisinin hesabında sekreter seçilene dek görünür; sonraki görev bölümlerini sekreter
+        girer. Seçimlerinizle kurulda sekreter kalmayacaksa pencere bunu baştan söyler, kaydı
+        engellemez. Yalnız verilen görevler seçilir; görevin önceki sahibi üye olur. Kayıt bir görev
+        bölümü toplantısı ve karar taslağı açar. Görevi değişen üyenin hesabı askıya alınır; yeni
+        görevin hesabı Kullanıcılar ekranında açılır. Başkan seçilmeden de görev bölümü kaydedilir,
+        kadro uyarısı başkanı eksik gösterir.
       </p>
       <p>
         Olağanüstü genel kurul yönetim kurulunu seçince dönem değişmez; eski kurulun üyelikleri
         sekreterinki dahil düşer ve hesapları askıya alınır, yeni üyelere görev bölümünden önce
-        hesap açılmaz. Bu yüzden olağanüstü seçimden sonraki ilk görev bölümünü de program
-        yöneticisi girer; düğme onun hesabında bu görev bölümü girilene dek görünür. Dönem içinde
-        yalnız sekreterin üyeliği düşerse görev bölümünü yine sekreter girer: yeni sekreter görev
-        bölümünden sonra hesap alır. Görev bölümü kararı karar defterine her zamanki gibi el ile
-        yazılır.
+        hesap açılmaz. Bu yüzden yeni kurulun görev bölümünü de program yöneticisi girer. Görev
+        bölümü kararı karar defterine her zamanki gibi el ile yazılır.
       </p>
       <p>
         Denetleme Kurulunun asıl üyeleri genel kuruldan sonraki ilk hafta içinde toplanıp

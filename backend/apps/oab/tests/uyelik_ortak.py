@@ -315,7 +315,7 @@ def yk_gorev_bolumu(
     rol: AccountRole | None = AccountRole.SEKRETER,
 ) -> gorev_bolumu.GorevBolumu:
     """Yönetim kurulunun görev bölümü: görevdeki her asıl katıldı. Varsayılan yazar sekreterdir
-    (tasarım §7.2 "Kim"); yeni dönemin ilk görev bölümünü program yöneticisi de yazar (S7 (a)).
+    (tasarım §7.2 "Kim"); sekreter görevi boşken program yöneticisi de yazar (23.12.2026).
     `rol=None`: çağıranın kurduğu yazar bağlamı kullanılır (ör. organ hesabının kendi oturumu)."""
     with rol_olarak(rol) if rol is not None else nullcontext():
         return gorev_bolumu.yk_gorev_bolumu(

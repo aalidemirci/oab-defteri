@@ -31,6 +31,7 @@ from rest_framework.test import APIClient
 
 from apps.oab.models import (
     BoardMeeting,
+    DropKind,
     MembershipRole,
     MembershipStatus,
     OabTerm,
@@ -912,7 +913,26 @@ def test_secenekler_ve_hesap_acma_ucu_uyelik_secimi() -> None:
     ]
     # Görev bölümü yapılmamış rol (görevli üye yok) açılamaz.
     assert (roller["sekreter"]["acilabilir"], roller["sekreter"]["uyelikler"]) == (False, [])
-    assert roller["sekreter"]["neden"] == hesaplar._NO_ELIGIBLE_MEMBERSHIP_MESSAGE
+    # Neden boş görevi adıyla söyler; sekreter yokken görev bölümünü program yöneticisi girer (kullanıcı
+    # kararı 23.12.2026), sekreter varken bağlantı görev bölümü penceresini açmaz.
+    assert roller["sekreter"]["neden"] == hesap_baglari.GOREV_BOS_YONETICI.format(gorev="sekreter")
+    for rol in ("sekreter", "baskan"):
+        assert (roller[rol]["organlara_yonlendir"], roller[rol]["gorev_bolumu_ac"]) == (True, True)
+    assert roller["muhasip"]["gorev_bolumu_ac"] is False
+    dk = roller["denetleme_kurulu"]
+    assert (dk["neden"], dk["organlara_yonlendir"], dk["gorev_bolumu_ac"]) == (
+        hesaplar._NO_ELIGIBLE_MEMBERSHIP_MESSAGE,
+        True,
+        False,
+    )
+    _gorevli(donem, MembershipRole.SEKRETER)
+    roller = {r["rol"]: r for r in istemci.get(f"{API}options/").json()["roller"]}
+    assert roller["sekreter"]["acilabilir"] is True
+    assert roller["baskan"]["neden"] == hesap_baglari.GOREV_BOS_SEKRETER.format(gorev="başkan")
+    assert (roller["baskan"]["organlara_yonlendir"], roller["baskan"]["gorev_bolumu_ac"]) == (
+        True,
+        False,
+    )
     assert (roller["mudur"]["uyelik_gerekli"], roller["mudur"]["uyelikler"]) == (False, [])
     govde = {
         "rol": "muhasip",
@@ -943,6 +963,38 @@ def test_secenekler_ve_hesap_acma_ucu_uyelik_secimi() -> None:
     )
     yonetici = next(s for s in istemci.get(API).json()["hesaplar"] if s["id"] == TEST_HESAP_ID)
     assert yonetici["uyelik_bagi"] is None
+
+
+def test_secenekler_gorevi_bosalan_rolde_once_gorev_bolumunu_soyler() -> None:
+    """Sekreter düşünce askıdaki hesabı rolün sınırını doldurmayı sürdürür; "Yeni hesap" penceresi yine
+    görev bölümünü söyler ve bağlantısını verir. Görev dolunca sınır nedeni ("önce onu kapatın") gelir."""
+    donem = o.donem()
+    _gorevli(donem, MembershipRole.BASKAN)
+    sekreter = _gorevli(donem, MembershipRole.SEKRETER)
+    hesap = _ac(AccountRole.SEKRETER, sekreter)
+
+    def secenek() -> dict[str, Any]:
+        roller = APIClient().get(f"{API}options/").json()["roller"]
+        return next(r for r in roller if r["rol"] == "sekreter")
+
+    assert (secenek()["neden"], secenek()["gorev_bolumu_ac"]) == (
+        hesaplar._SINGLE_ROLE_MESSAGE,
+        False,
+    )
+    uyelik_gecisleri.uyeligi_dusur(sekreter, drop_kind=DropKind.ISTIFA, end_date=date(2026, 11, 20))
+    assert _hesap(hesap.pk).status == AccountStatus.ASKIDA
+    bos = secenek()
+    assert (bos["acilabilir"], bos["organlara_yonlendir"], bos["gorev_bolumu_ac"]) == (
+        False,
+        True,
+        True,
+    )
+    assert bos["neden"] == hesap_baglari.GOREV_BOS_YONETICI.format(gorev="sekreter")
+    _gorevli(donem, MembershipRole.SEKRETER)
+    assert (secenek()["neden"], secenek()["gorev_bolumu_ac"]) == (
+        hesaplar._SINGLE_ROLE_MESSAGE,
+        False,
+    )
 
 
 def test_fabrika_organ_hesabini_uyelige_bagli_acar() -> None:

@@ -20,6 +20,7 @@ import pytest
 from django.db import IntegrityError, transaction
 from rest_framework.test import APIClient
 
+from apps.oab import selectors
 from apps.oab.hatalar import GecisKapali, GerekceGerekli, KuralSert
 from apps.oab.models import (
     AssemblyCaller,
@@ -1040,7 +1041,7 @@ def test_f2_pilot_akisi_ikinci_toplantida_secim() -> None:
     # sekreterindir.
     gorev_gunu = date(2026, 11, 12)
     assert gorev_bolumu.dk_secen_genel_kurul_gunu(yeni) == gko.IKINCI_GUN
-    assert gorev_bolumu.yk_ilk_gorev_bolumu_mu(yeni)
+    assert selectors.yk_sekreter_gorevi_bos_mu(yeni)
     yk = secilenler["YK"]
     o.yk_gorev_bolumu(
         yeni,
@@ -1053,7 +1054,7 @@ def test_f2_pilot_akisi_ikinci_toplantida_secim() -> None:
         gun=gorev_gunu,
         rol=AccountRole.YONETICI,
     )
-    assert not gorev_bolumu.yk_ilk_gorev_bolumu_mu(yeni)
+    assert not selectors.yk_sekreter_gorevi_bos_mu(yeni)
     for _ in range(2):
         o.dk_ogretmeni(yeni, o.ogretmen())
     o.dk_gorev_bolumu(yeni, secilenler["DK"][0], gun=gorev_gunu)

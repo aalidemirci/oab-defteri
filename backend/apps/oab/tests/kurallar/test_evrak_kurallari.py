@@ -967,9 +967,8 @@ def test_e63_her_rolun_pusulasi_bugunku_islerdir() -> None:
     yöneticisi ve yönetim kurulu rolleri), dönem geçişinin onayı, yıllık iş takviminin basımı, kural
     sürümü güncellemesi ve veli adlı çıktılar (program yöneticisi), Denetleme Kurulunun olağanüstü
     çağrısı. F2 12. adım: Genel Bakış'ta takvim işinin "Yapıldı" işareti (program yöneticisi ve
-    sekreter). F2 kapısı (kullanıcı kararı S7 (a)): yeni birlik döneminde yönetim kurulunun ilk görev
-    bölümü program yöneticisi ve sekreterin, sonraki görev bölümleri ve yedek çağrısı yalnız
-    sekreterin. F3a-4b: Yönetim Kurulu Toplantıları (program yöneticisi ve yönetim kurulu rolleri; "deftere
+    sekreter). Yönetim kurulunun görev bölümü sekreterin, sekreter görevi boşken program
+    yöneticisinin de (kullanıcı kararı 23.12.2026); yedek çağrısı yalnız sekreterin. F3a-4b: Yönetim Kurulu Toplantıları (program yöneticisi ve yönetim kurulu rolleri; "deftere
     işlendi" işareti, karar defterinin kaydı ve belgeler sekreterin), karar bağları (sekreter), yedeğin çağrı
     yazısı (çağrıyı yapan rol) ve deftere geçirilecek kayıtların dökümü (program yöneticisi ve sekreter).
     Sonraki fazların işleri hiçbir pusulada yoktur."""
@@ -991,7 +990,8 @@ def test_e63_her_rolun_pusulasi_bugunku_islerdir() -> None:
             "genel kuruldan sonra yeni birlik döneminin onayı, kişisel veri aydınlatma metni (Hakkında)",
             "Kişiler, Organlar, Temsilciler: öğretmen ve diğer personel kaydı, e-Okul aktarımı, "
             "ayrılış havuzu, birlik kişileri, veli listesinden birlik kişisi ekleme, üyelik ve "
-            "temsilci kaydı, yeni birlik döneminde yönetim kurulunun ilk görev bölümü, Denetleme "
+            "temsilci kaydı, yönetim kurulunun görev bölümü (program yöneticisi yalnız sekreter "
+            "görevi boşken), Denetleme "
             "Kurulu yedeğinin çağrısı ve çağrı yazısı, üyeliğin düşmesi, görev bölümü evrakı ve temsilci çizelgesi",
             f"Genel Kurul: {sihirbaz}, çağrı, iptal ve üyelerin başvuru yazısının bağı, dosya "
             "ekleri, belgelerin üretimi",
@@ -1033,8 +1033,8 @@ def test_e63_her_rolun_pusulasi_bugunku_islerdir() -> None:
             kendi,
         ),
         AccountRole.SEKRETER: (
-            "Kişiler, Organlar, Temsilciler: birlik kişileri, üyelik ve temsilci kaydı, yeni birlik "
-            "döneminde yönetim kurulunun ilk görev bölümü, sonraki görev bölümleri, yedek "
+            "Kişiler, Organlar, Temsilciler: birlik kişileri, üyelik ve temsilci kaydı, yönetim "
+            "kurulunun görev bölümü (program yöneticisi yalnız sekreter görevi boşken), yedek "
             "çağrısı ve çağrı yazısı, yedek çağrısı ve temsilci kararının bağlanması, üyeliğin düşmesi, görev bölümü evrakı ve temsilci çizelgesi",
             f"Genel Kurul: {sihirbaz}, çağrı, çağrı kararının bağlanması, dosya ekleri, belgelerin "
             "üretimi",

@@ -5,9 +5,9 @@
 // * `organ_yazma` — Denetleme Kurulunun öğretmen koltuğuna seçilmiş üye, üyeliğin kişisiz bilgileri,
 //   kaydın iptali, alım komisyonu üyesi (program yöneticisi ve yönetim kurulu rolleri);
 // * `gorev_bolumu_yazma` — yönetim kurulunun görev bölümü ve yedek çağrısı (yalnız sekreter);
-//   `ilk_gorev_bolumu_yazma` — yeni birlik döneminin ya da olağanüstü genel kurulun seçtiği kurulun ilk
-//   görev bölümü (sekreter ve program yöneticisi; kullanıcı kararları S7 (a) ve AS-108 (a)): düğme
-//   yalnız kadro okuması `ilk_gorev_bolumu` derken çizilir, "ilk"i sunucu söyler;
+//   `sekretersiz_gorev_bolumu_yazma` — sekreter görevi boşken görev bölümü (sekreter ve program
+//   yöneticisi; kullanıcı kararı 23.12.2026): düğme yalnız kadro okuması `sekreter_gorevi_bos` derken
+//   çizilir. `?ac=gorev-bolumu` (Kullanıcılar'ın "Yeni hesap" penceresinden) pencereyi doğrudan açar;
 // * `dk_gorev_bolumu_yazma` — Denetleme Kurulunun görev bölümü, denetim planı ve tutanağı (yalnız
 //   Denetleme Kurulu; M8 ⁵); `dk_yedek_cagirma` — Denetleme Kurulu yedeğinin çağrısı (program yöneticisi);
 // * `uyelik_dusurme` — düşme (program yöneticisi ve sekreter); `gorev_alma_engeli` — engelin yazımı ve
@@ -28,7 +28,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { useTabParam } from "../../hooks/useTabParam";
 import { formatDate } from "../../lib/format";
@@ -95,6 +95,7 @@ import {
   SEKME_ALIM,
   SEKME_DK,
   SEKME_YK,
+  SEKRETER_YOK_NOTU,
   UYELIK_IPTAL_BASLIGI,
   UYELIK_IPTAL_METNI,
   YEDEK_KARARI_YOK,
@@ -139,7 +140,7 @@ export default function OrganlarPage() {
         ? acik(
             "organ_yazma",
             "gorev_bolumu_yazma",
-            "ilk_gorev_bolumu_yazma",
+            "sekretersiz_gorev_bolumu_yazma",
             "uyelik_dusurme",
             "gorev_alma_engeli",
             "toplanti_gunu_yazma",
@@ -413,14 +414,31 @@ function KurulSekmesi({
     engel: yazilir && yetki.acik("gorev_alma_engeli"),
     gecis: gecisAcik(donem) && yetki.acik("birlik_donemi_yazma"),
   };
-  // Yönetim kurulunda sekreter her görev bölümünü, program yöneticisi yalnız yeni dönemin ilkini yazar
-  // (S7 (a); servis aynı daraltmayı yapar).
+  // Yönetim kurulunda sekreter her görev bölümünü, program yöneticisi yalnız sekreter görevi boşken yazar
+  // (servis aynı daraltmayı yapar).
   const gorevYazar =
     yazilir &&
     (yk
       ? yetki.acik("gorev_bolumu_yazma") ||
-        (yetki.acik("ilk_gorev_bolumu_yazma") && kadro?.ilk_gorev_bolumu === true)
+        (yetki.acik("sekretersiz_gorev_bolumu_yazma") && kadro?.sekreter_gorevi_bos === true)
       : yetki.acik("dk_gorev_bolumu_yazma"));
+  const sekreterYokNotu = yk && gorevYazar && !yetki.acik("gorev_bolumu_yazma");
+  // Bağlantıyla istenen görev bölümü penceresi: kadro okununca bir kez açılır, parametre silinir.
+  const [parametreler, setParametreler] = useSearchParams();
+  const gorevIstendi = yk && parametreler.get("ac") === "gorev-bolumu";
+  const kadroHazir = kadro !== null && yetki.durum === "hazir";
+  useEffect(() => {
+    if (!gorevIstendi || !kadroHazir) return;
+    if (gorevYazar) setPencere({ tur: "gorev" });
+    setParametreler(
+      (onceki) => {
+        const yeni = new URLSearchParams(onceki);
+        yeni.delete("ac");
+        return yeni;
+      },
+      { replace: true },
+    );
+  }, [gorevIstendi, kadroHazir, gorevYazar, setParametreler]);
   const uretir = yazilir && yetki.acik(yk ? "karar_taslagi_uretme" : "dk_gorev_bolumu_yazma");
 
   const uyariSayilari = useMemo(() => {
@@ -486,6 +504,11 @@ function KurulSekmesi({
                 >
                   {DUGME_YK_TOPLANTILARI}
                 </Link>
+              </p>
+            )}
+            {sekreterYokNotu && (
+              <p className="rounded-shape-md bg-secondary-container px-3 py-2 text-body-medium text-on-secondary-container">
+                {SEKRETER_YOK_NOTU}
               </p>
             )}
             <AtifliUyarilar uyarilar={kadro.kadro_uyarilari} baslik={KADRO_UYARILARI_BASLIGI} />

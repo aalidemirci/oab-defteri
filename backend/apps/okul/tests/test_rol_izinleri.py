@@ -428,9 +428,9 @@ ROL_TABLOSU: dict[str, dict[str, str]] = {
     "oab-membership-eligibility-basis": {"GET": "Y+YK", "HEAD": "Y+YK", "PUT": "Y+YK"},
     "oab-membership-list": {"GET": "H", "HEAD": "H", "POST": "Y+YK"},
     # F1c 6. adım: tasarım §7.2'nin "Kim" sütunu (görev bölümü ve YK yedeği sekreter, DK yedeği
-    # program yöneticisi, düşme ikisi); DK görev bölümü M8 ⁵. F2 kapısı (kullanıcı kararı S7 (a)): YK
-    # görev bölümünün ucu program yöneticisine de açılır, servis onu yeni dönemin ilk görev bölümüne
-    # daraltır (`gorev_bolumu.yk_gorev_bolumu_kapisi`).
+    # program yöneticisi, düşme ikisi); DK görev bölümü M8 ⁵. YK görev bölümünün
+    # ucu program yöneticisine de açıktır, servis onu sekreter görevinin boş olduğu hâle (kullanıcı kararı
+    # 23.12.2026) daraltır (`gorev_bolumu.yk_gorev_bolumu_kapisi`).
     "oab-yk-duty-assignment": {"POST": "Y+SEK"},
     "oab-dk-duty-assignment": {"POST": "DK"},
     "oab-membership-substitute-call-yk": {"POST": "SEK"},
@@ -958,7 +958,6 @@ def test_yetenek_adlari_ve_rollerin_yetenekleri_anlik_goruntusu() -> None:
         "guncelleme",
         "guvenlik",
         "iki_depo",
-        "ilk_gorev_bolumu_yazma",
         "kapali_gun_yazma",
         "karar_bagi_yazma",
         "karar_defteri_yazma",
@@ -971,6 +970,7 @@ def test_yetenek_adlari_ve_rollerin_yetenekleri_anlik_goruntusu() -> None:
         "mudur_genel_kurul_yazisi",
         "okul_karti_yazma",
         "organ_yazma",
+        "sekretersiz_gorev_bolumu_yazma",
         "son_oturum_onay",
         "takvim_isareti",
         "temsilci_yazma",
@@ -985,7 +985,7 @@ def test_yetenek_adlari_ve_rollerin_yetenekleri_anlik_goruntusu() -> None:
     ]
     # "Gördüm" ve Denetleme Kurulunun görev bölümü ve genel kurul işi yalnız Denetleme Kurulunundur;
     # yönetim kurulunun görev bölümünü ve yedek çağrısını yalnız sekreter yazar (tasarım §7.2 "Kim");
-    # yeni dönemin ilk görev bölümünü program yöneticisi de yazar (`ilk_gorev_bolumu_yazma`, S7 (a));
+    # sekreter görevi boşken görev bölümünü program yöneticisi de yazar (`sekretersiz_gorev_bolumu_yazma`);
     # müdürün yazısı yalnız müdürün (¹).
     yalniz_baskalari = {
         "geri_yukleme_gordum",
@@ -1025,10 +1025,10 @@ def test_yetenek_adlari_ve_rollerin_yetenekleri_anlik_goruntusu() -> None:
             "genel_kurul_evraki",
             "genel_kurul_yazma",
             "gorev_bolumu_yazma",
-            "ilk_gorev_bolumu_yazma",
             "karar_bagi_yazma",
             "karar_defteri_yazma",
             "karar_taslagi_uretme",
+            "sekretersiz_gorev_bolumu_yazma",
             "takvim_isareti",
             "toplanti_gunu_yazma",
             "uyelik_dusurme",
