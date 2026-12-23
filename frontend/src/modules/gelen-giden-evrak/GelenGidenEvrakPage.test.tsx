@@ -29,6 +29,16 @@ vi.mock("./api", async (importOriginal) => ({
   gelenGidenApi: apiMock,
 }));
 
+const dokumMock = vi.hoisted(() => ({ liste: vi.fn(), uret: vi.fn() }));
+vi.mock("../evrak/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../evrak/api")>()),
+  evrakDokumu: (defter: number, yil: number) => ({
+    anahtar: `evrak-defteri/${defter}/${yil}`,
+    liste: () => dokumMock.liste(defter, yil),
+    uret: () => dokumMock.uret(defter, yil),
+  }),
+}));
+
 const yarimMetinMock = vi.hoisted(() => ({ oku: vi.fn(), kaydet: vi.fn(), temizle: vi.fn() }));
 vi.mock("../uyum/api", () => ({ yarimMetinApi: yarimMetinMock }));
 
@@ -37,6 +47,7 @@ import {
   DEFTERLER_OKUNAMADI,
   DEFTER_YOK,
   DEFTER_YOK_ACIKLAMASI,
+  DOKUM_ADI,
   DUGME_DEFTER,
   DUGME_YENI_KAYIT,
   KAYIT_EKLENDI,
@@ -87,6 +98,7 @@ function bas(yetenekler: string[] = ["evrak_kaydi"]) {
 beforeEach(() => {
   apiMock.defterler.mockResolvedValue({ defterler: [DEFTER], varsayilan: 2 });
   apiMock.kayitlar.mockResolvedValue([KAYIT]);
+  dokumMock.liste.mockResolvedValue([]);
   yarimMetinMock.oku.mockResolvedValue(null);
   yarimMetinMock.kaydet.mockResolvedValue(undefined);
   yarimMetinMock.temizle.mockResolvedValue(undefined);
@@ -208,6 +220,44 @@ describe("Gelen-Giden Evrak", () => {
     await user.click(within(pencere).getByRole("button", { name: "Gerekçeyle kaydet" }));
     expect(apiMock.defterKaydet).toHaveBeenLastCalledWith(
       expect.objectContaining({ certified_on: null, gerekce: "Uydurma: tasdik bekleniyor." }),
+    );
+  });
+
+  it("deftere geçirilecek kayıtlar dökümü seçili defter ve yılındır; yalnız üretebilen rol oluşturur, okuyan rol PDF ve Excel kaydeder", async () => {
+    const user = userEvent.setup();
+    const yil = new Date().getFullYear();
+    const dokum = {
+      id: 31,
+      kod: "E23",
+      surum: 1,
+      durum: "GECERLI",
+      uretim_zamani: "2026-12-20T10:00:00+03:00",
+      bicimler: ["PDF", "XLSX"],
+      donem_anahtari: String(yil),
+    };
+    dokumMock.uret.mockResolvedValue({
+      evrak: dokum,
+      uyarilar: ["Defterde atlanan kayıt no var."],
+    });
+    const { unmount } = bas(["evrak_kaydi", "evrak_dokumu_uretme"]);
+    expect(await screen.findByRole("heading", { name: DOKUM_ADI })).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Belgeyi oluştur" }));
+    expect(dokumMock.uret).toHaveBeenCalledWith(2, yil);
+    expect(await screen.findByText("Defterde atlanan kayıt no var.")).toBeInTheDocument();
+    // Yıl değişince öteki yılın kaydı okunur, önceki yılın uyarısı kalmaz.
+    await user.selectOptions(screen.getByLabelText("Yıl"), String(yil - 1));
+    await waitFor(() => expect(dokumMock.liste).toHaveBeenLastCalledWith(2, yil - 1));
+    expect(screen.queryByText("Defterde atlanan kayıt no var.")).toBeNull();
+    unmount();
+    dokumMock.liste.mockResolvedValue([dokum]);
+    bas(["evrak_kaydi"]);
+    expect(await screen.findByRole("button", { name: "PDF olarak kaydet" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Excel olarak kaydet" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Word olarak kaydet" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Belgeyi/ })).toBeNull();
+    expect(screen.getByRole("link", { name: "Defterler'i aç" })).toHaveAttribute(
+      "href",
+      "/birlik-donemi/defterler",
     );
   });
 

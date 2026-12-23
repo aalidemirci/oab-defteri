@@ -123,8 +123,8 @@ KARAR_DONEMI_TUTMUYOR = "Yedek çağırma kararı yedeğin birlik döneminin kar
 #: Karar bağı yokluğunun akış satırı (Yönetmelik maddesi değildir; tasarım §7.2, plan F1c kararları).
 KARARSIZ_CAGRI_AKISI = "akis.yedek_cagrisi_karar_bagi"
 KARARSIZ_CAGRI = (
-    "Yedek çağrısı bir yönetim kurulu kararına bağlanmadı; karar defterindeki kararın bilgisi sonra "
-    "eklenir (program uyarısıdır, Yönetmelik hükmü değildir)."
+    "Yedek çağrısı bir yönetim kurulu kararına bağlanmadı; karar sonradan bağlanabilir "
+    "(program uyarısıdır, Yönetmelik hükmü değildir)."
 )
 KARAR_CAGRIDAN_SONRA_AKISI = "akis.yedek_cagrisi_karar_gunu"
 KARAR_CAGRIDAN_SONRA = (

@@ -114,6 +114,7 @@ def test_oturum_ozetinin_anahtarlari_sabittir(client: APIClient) -> None:
             "donem_gecisi_onayi",
             "eokul_aktarimi",
             "erisim_gunlugu",
+            "evrak_dokumu_uretme",
             "evrak_kaydi",
             "genel_kurul_cagri",
             "genel_kurul_dosya_eki",
@@ -140,7 +141,9 @@ def test_oturum_ozetinin_anahtarlari_sabittir(client: APIClient) -> None:
             "toplanti_gunu_yazma",
             "uyelik_dusurme",
             "veli_listesi",
+            "yedek_cagri_yazisi",
             "yillik_is_takvimi_uretme",
+            "yk_toplanti_yazma",
             "yol_haritasi",
         ],
     }

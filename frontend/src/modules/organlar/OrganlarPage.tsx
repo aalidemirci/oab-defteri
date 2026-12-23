@@ -13,7 +13,10 @@
 // * `uyelik_dusurme` — düşme (program yöneticisi ve sekreter); `gorev_alma_engeli` — engelin yazımı ve
 //   dayanağının okunması (program yöneticisi ve yönetim kurulu rolleri; tasarım §4.4.2 ¹¹);
 // * `karar_taslagi_uretme` — yönetim kurulu görev bölümü karar taslağı (program yöneticisi ve sekreter);
-//   `toplanti_gunu_yazma` — aylık toplantı günü (aynı roller).
+//   `toplanti_gunu_yazma` — aylık toplantı günü (aynı roller);
+// * `karar_bagi_yazma` — kararsız çağrılmış yönetim kurulu yedeğine kararının sonradan bağlanması (yalnız
+//   sekreter; F3 U34); `yedek_cagri_yazisi` — çağrı yazısı, kurulun yedeğini çağıran rolde;
+//   `evrak_kaydi` — yazının giden evrak kaydı.
 //
 // Yönetim kurulu ve Denetleme Kurulunun veli üyesi genel kurulda seçilir (Genel Kurul ekranı, F2);
 // programdan önce seçilmiş görevdeki kurul geçiş kurulumundadır. Denetleme Kurulu sekmesinde yalnız
@@ -56,9 +59,11 @@ import { useYetki } from "../oturum/yetki";
 import { organlarApi } from "./api";
 import type { Kadro, KadroOrgani, Uyelik } from "./api";
 import DkGenelKurulBolumu from "./DkGenelKurulBolumu";
-import { DonemBasligi, donemYazilir, gecisAcik, useDonemSecimi } from "./donem";
+import KararBagiPenceresi from "./KararBagiPenceresi";
+import { DonemBasligi, donemIsiBiter, donemYazilir, gecisAcik, useDonemSecimi } from "./donem";
 import { DkGorevBolumuPenceresi, YkGorevBolumuPenceresi } from "./GorevBolumuPenceresi";
 import {
+  ALAN_YEDEK_KARARI,
   ALIM_ACIKLAMASI,
   ASIL_YOK,
   BOLUM_ASILLAR,
@@ -72,10 +77,12 @@ import {
   DK_SECIM_NOTU,
   DONEM_YOK_ORGAN_ACIKLAMASI,
   DUGME_BIRLIK_DONEMINE_GIT,
+  DUGME_CAGRI_KARARI_BAGLA,
   DUGME_DK_GOREV_BOLUMU,
   DUGME_GOREV_BOLUMU,
   DUGME_KOMISYON_UYESI_EKLE,
   DUGME_OGRETMEN_EKLE,
+  DUGME_YK_TOPLANTILARI,
   DURUM_TR,
   KADRO_OKUNAMADI,
   KADRO_UYARILARI_BASLIGI,
@@ -90,8 +97,10 @@ import {
   SEKME_YK,
   UYELIK_IPTAL_BASLIGI,
   UYELIK_IPTAL_METNI,
+  YEDEK_KARARI_YOK,
   YEDEK_YOK,
   YK_SECIM_NOTU,
+  YK_TOPLANTILARI_NOTU,
   acikUyariMetni,
   kadroOzeti,
   komisyonOzeti,
@@ -101,7 +110,7 @@ import {
 import ToplantiGunuKarti from "./ToplantiGunuKarti";
 import { KomisyonUyesiPenceresi, OgretmenUyePenceresi } from "./UyeEklePenceresi";
 import { BilgiPenceresi, DusmePenceresi, EngelPenceresi, YedekPenceresi } from "./UyelikEylemleri";
-import UyelikPenceresi from "./UyelikPenceresi";
+import UyelikPenceresi, { cagrilmisYedek } from "./UyelikPenceresi";
 import type { UyelikEylemi } from "./UyelikPenceresi";
 
 // TABS[0] varsayılan sekmedir (useTabParam fallback) — başa yeni anahtar EKLEME.
@@ -339,7 +348,7 @@ function useKadro(donem: number, organ: KadroOrgani) {
 function uyelikEylemleri(
   uyelik: Uyelik,
   organ: KadroOrgani,
-  yetkiler: Record<"organ" | "yedek" | "dusme" | "engel" | "gecis", boolean>,
+  yetkiler: Record<"organ" | "yedek" | "karar" | "dusme" | "engel" | "gecis", boolean>,
 ): UyelikEylemi[] {
   const sonuc: UyelikEylemi[] = [];
   const acik = uyelik.status === "ADAY" || uyelik.status === "SECILDI";
@@ -348,6 +357,15 @@ function uyelikEylemleri(
   if (acik && organ !== "ALIM_KOMISYONU" && yetkiler.engel) sonuc.push("engel");
   if (acik && organ !== "ALIM_KOMISYONU" && yetkiler.organ) sonuc.push("bilgi");
   if (bekleyenYedek && yetkiler.yedek) sonuc.push("yedek");
+  // Karar bir kez bağlanır; Denetleme Kurulunun yedeği yönetim kurulu kararıyla çağrılmaz.
+  if (
+    organ === "YK" &&
+    cagrilmisYedek(uyelik) &&
+    uyelik.promoted_by_decision === null &&
+    yetkiler.karar
+  ) {
+    sonuc.push("karar");
+  }
   if (uyelik.status === "SECILDI" && organ !== "ALIM_KOMISYONU" && yetkiler.dusme) {
     sonuc.push("dusme");
   }
@@ -390,6 +408,7 @@ function KurulSekmesi({
   const yetkiler = {
     organ: yazilir && yetki.acik("organ_yazma"),
     yedek: yazilir && yetki.acik(yk ? "gorev_bolumu_yazma" : "dk_yedek_cagirma"),
+    karar: donemIsiBiter(donem) && yetki.acik("karar_bagi_yazma"),
     dusme: yazilir && yetki.acik("uyelik_dusurme"),
     engel: yazilir && yetki.acik("gorev_alma_engeli"),
     gecis: gecisAcik(donem) && yetki.acik("birlik_donemi_yazma"),
@@ -458,6 +477,17 @@ function KurulSekmesi({
             <p className="text-body-small text-on-surface-variant">
               {yk ? YK_SECIM_NOTU : DK_SECIM_NOTU}
             </p>
+            {yk && (
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body-small text-on-surface-variant">
+                {YK_TOPLANTILARI_NOTU}
+                <Link
+                  to="/yk-toplantilari"
+                  className="text-label-large text-primary underline underline-offset-2"
+                >
+                  {DUGME_YK_TOPLANTILARI}
+                </Link>
+              </p>
+            )}
             <AtifliUyarilar uyarilar={kadro.kadro_uyarilari} baslik={KADRO_UYARILARI_BASLIGI} />
             {kadro.oneriler.length > 0 && (
               <Bolum baslik={ONERILER_BASLIGI}>
@@ -513,6 +543,11 @@ function KurulSekmesi({
           oneriler={kadro.oneriler.filter((o) => o.uyelik === pencere.uyelik.id)}
           eylemler={uyelikEylemleri(pencere.uyelik, organ, yetkiler)}
           dayanakOkunur={yetki.acik("gorev_alma_engeli")}
+          cagriYazisi={{
+            uretir: yetkiler.yedek && yetki.acik("yedek_cagri_yazisi"),
+            // Kayıt açık birlik döneminin defterine yazılır; kapanmış dönemin yazısı da kaydedilebilir.
+            kaydeder: yetki.acik("evrak_kaydi"),
+          }}
           onEylem={(eylem) => setPencere({ tur: eylem, uyelik: pencere.uyelik })}
           onKapat={() => setPencere(null)}
         />
@@ -538,6 +573,25 @@ function KurulSekmesi({
           onKapat={() => setPencere(null)}
           onKaydedildi={kaydedildi}
         />
+      )}
+      {pencere?.tur === "karar" && (
+        <KararBagiPenceresi
+          baslik={DUGME_CAGRI_KARARI_BAGLA}
+          etiket={ALAN_YEDEK_KARARI}
+          bosMetin={YEDEK_KARARI_YOK}
+          donem={pencere.uyelik.term}
+          tur="YEDEK_CAGIRMA"
+          baglam="organlar.karar_bagi"
+          onKapat={() => setPencere(null)}
+          onBagla={async (karar, ek) => {
+            await organlarApi.cagriKarariBagla(pencere.uyelik.id, { karar, ...ek });
+            kaydedildi();
+          }}
+        >
+          <p className="break-words text-body-large text-on-surface">
+            {pencere.uyelik.person_name ?? "—"}
+          </p>
+        </KararBagiPenceresi>
       )}
       {pencere?.tur === "dusme" && (
         <DusmePenceresi
@@ -608,6 +662,7 @@ function KomisyonSekmesi({ donem }: { donem: BirlikDonemi }) {
   const yetkiler = {
     organ: yazilir && yetki.acik("organ_yazma"),
     yedek: false,
+    karar: false,
     dusme: false,
     engel: false,
     gecis: gecisAcik(donem) && yetki.acik("birlik_donemi_yazma"),

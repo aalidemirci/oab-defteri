@@ -1,7 +1,8 @@
 // Temsilciler ekranı (tasarım §5.2.2 "Temsil türleri", §6.4.4; plan F1c kararları "Temsilciler ayrı
 // ekran", 6. adım notları; ekranı F1c 11. adım). Her rol okur (M2 "O"); temsilci kaydı `temsilci_yazma`,
 // kaydın iptali `organ_yazma` (genel üyelik iptal ucu), çizelgenin belgesi (E03) `karar_taslagi_uretme`
-// yeteneğindedir (program yöneticisi ve sekreter).
+// yeteneğindedir (program yöneticisi ve sekreter); kararsız görevlendirmeye kararının sonradan bağlanması
+// `karar_bagi_yazma`'dadır (yalnız sekreter; F3 U34).
 //
 // Çizelge sunucunundur (E03'ün tek kaynağı): satırlar kademe ve kantin koşulundan, kampüs satırı okul
 // kartından gelir; satırın uyarısı ve eksikliği kural paketinin atıflı iletisidir (kaydedilmez, gerekçe
@@ -45,19 +46,26 @@ import {
 import type { BirlikKisisi } from "../kisiler/birlikKisileriApi";
 import { organlarApi } from "../organlar/api";
 import type { Uyelik } from "../organlar/api";
-import { DonemBasligi, donemYazilir, gecisAcik, useDonemSecimi } from "../organlar/donem";
 import {
-  ALAN_KARAR_BAGLANMASIN,
+  DonemBasligi,
+  donemIsiBiter,
+  donemYazilir,
+  gecisAcik,
+  useDonemSecimi,
+} from "../organlar/donem";
+import {
   DONEM_YOK_ORGAN_ACIKLAMASI,
   DUGME_BIRLIK_DONEMINE_GIT,
+  DUGME_KARAR_BAGLA,
   DUGME_KAYDI_IPTAL,
-  KARAR_BAGI_YARDIMI,
+  KARAR_YOK,
   SECIM_KANALI_TR,
 } from "../organlar/metinler";
+import KararBagiPenceresi from "../organlar/KararBagiPenceresi";
 import {
+  KararSecimi,
   KisiSecimi,
   PencereHatasi,
-  kararSecenekleri,
   useBaglanabilirKararlar,
   useEtkinKisiler,
 } from "../organlar/ortak";
@@ -86,8 +94,10 @@ import {
   TEMSILCI_GIRILMEDI,
   TEMSILCI_IPTAL_BASLIGI,
   TEMSILCI_IPTAL_METNI,
+  TEMSILCI_KARAR_BASLIGI,
   TEMSILCI_PENCERESI_BASLIGI,
   temsilciIptalEtiketi,
+  temsilciKararEtiketi,
   temsilciMetni,
 } from "./metinler";
 
@@ -167,7 +177,18 @@ function SatirDurumu({ satir }: { satir: CizelgeSatiri }) {
   );
 }
 
-type Pencere = { tur: "ekle"; temsil?: TemsilTuru } | { tur: "iptal"; uyelik: Uyelik } | null;
+type Pencere =
+  | { tur: "ekle"; temsil?: TemsilTuru }
+  | { tur: "iptal"; uyelik: Uyelik }
+  | { tur: "karar"; uyelik: Uyelik; kurul: string }
+  | null;
+
+/** Kararı sonradan bağlanabilir mi? Başkanın kendiliğinden üyeliği karara dayanmaz (`karari_bagla`). */
+function kararBekler(u: Uyelik): boolean {
+  return (
+    u.elected_by === "YK_KARARI" && u.status === "SECILDI" && u.representative_decision === null
+  );
+}
 
 function Cizelge({ donem }: { donem: BirlikDonemi }) {
   const yetki = useYetki();
@@ -180,6 +201,7 @@ function Cizelge({ donem }: { donem: BirlikDonemi }) {
   const yazilir = donemYazilir(donem);
   const ekleyebilir = yazilir && yetki.acik("temsilci_yazma");
   const iptalEdebilir = yazilir && yetki.acik("organ_yazma");
+  const kararBaglar = donemIsiBiter(donem) && yetki.acik("karar_bagi_yazma");
   // Devralınan kaydın iptali geçiş kaydıdır: program yöneticisi, geçiş açıkken (sunucu da denetler).
   const devralinanIptal = gecisAcik(donem) && yetki.acik("birlik_donemi_yazma");
 
@@ -259,6 +281,19 @@ function Cizelge({ donem }: { donem: BirlikDonemi }) {
                                 {CIP_KARAR_BAGLI}
                               </span>
                             )}
+                            {kararBaglar && kararBekler(u) && (
+                              <Button
+                                variant="text"
+                                icon="link"
+                                className="whitespace-nowrap"
+                                aria-label={temsilciKararEtiketi(satir.ad, u.person_name)}
+                                onClick={() =>
+                                  setPencere({ tur: "karar", uyelik: u, kurul: satir.ad })
+                                }
+                              >
+                                {DUGME_KARAR_BAGLA}
+                              </Button>
+                            )}
                             {iptalEdebilir && (u.source !== "DEVRALINAN" || devralinanIptal) && (
                               <Button
                                 variant="text"
@@ -309,6 +344,24 @@ function Cizelge({ donem }: { donem: BirlikDonemi }) {
           onKapat={() => setPencere(null)}
           onEklendi={kaydedildi}
         />
+      )}
+      {pencere?.tur === "karar" && (
+        <KararBagiPenceresi
+          baslik={TEMSILCI_KARAR_BASLIGI}
+          etiket={ALAN_KARAR}
+          bosMetin={KARAR_YOK}
+          donem={pencere.uyelik.term}
+          baglam="organlar.karar_bagi"
+          onKapat={() => setPencere(null)}
+          onBagla={async (karar) => {
+            await organlarApi.temsilciKarariBagla(pencere.uyelik.id, karar);
+            kaydedildi();
+          }}
+        >
+          <p className="break-words text-body-large text-on-surface">
+            {pencere.kurul}: {pencere.uyelik.person_name ?? "—"}
+          </p>
+        </KararBagiPenceresi>
       )}
       {pencere?.tur === "iptal" && (
         <IptalPenceresi
@@ -442,13 +495,13 @@ function TemsilciPenceresi({
             helperText={PROGRAMA_BASLAMA_YARDIMI}
           />
         </div>
-        <Select
-          label={ALAN_KARAR}
-          value={karar}
-          onChange={(e) => setKarar(e.target.value)}
-          options={[{ value: "", label: ALAN_KARAR_BAGLANMASIN }, ...kararSecenekleri(kararlar)]}
-          helperText={KARAR_BAGI_YARDIMI}
-          disabled={kararlar.length === 0}
+        <KararSecimi
+          etiket={ALAN_KARAR}
+          liste={kararlar}
+          deger={karar}
+          onDegis={setKarar}
+          bosMetin={KARAR_YOK}
+          turlu
         />
       </div>
     </Dialog>

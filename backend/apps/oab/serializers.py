@@ -37,7 +37,7 @@ from apps.oab.models import (
 from apps.oab.models.kisi import KISI_ADI_MAX
 from apps.oab.models.kurul import KISA_METIN_MAX
 from apps.oab.models.uyelik import MEM_ONAY_NO_MAX
-from apps.oab.services import donem_kilidi
+from apps.oab.services import donem_kilidi, kurullar
 from apps.oab.services.donemler import TOPLANTI_GUNU_UST
 from apps.okul.models import PARENT_NAME_MAX, Personnel, SchoolYear
 from apps.okul.serializers import CorruptFieldsMixin
@@ -103,6 +103,9 @@ class BaglanabilirKararSerializer(serializers.ModelSerializer[BoardDecision]):
     için."""
 
     toplanti_gunu = serializers.SerializerMethodField()
+    #: Kararın toplantıdaki sırası (toplantı ekranındaki "Karar 2"): sıra no'su girilmemiş, aynı günün
+    #: aynı türden kararları seçimde ayrılsın.
+    toplanti_sirasi = serializers.SerializerMethodField()
 
     class Meta:
         model = BoardDecision
@@ -114,12 +117,16 @@ class BaglanabilirKararSerializer(serializers.ModelSerializer[BoardDecision]):
             "page_no",
             "decision_date",
             "toplanti_gunu",
+            "toplanti_sirasi",
         ]
         read_only_fields = fields
 
     def get_toplanti_gunu(self, karar: BoardDecision) -> str | None:
         an = karar.meeting.held_at
         return None if an is None else timezone.localdate(an).isoformat()
+
+    def get_toplanti_sirasi(self, karar: BoardDecision) -> int:
+        return BoardDecision.objects.filter(meeting_id=karar.meeting_id, pk__lte=karar.pk).count()
 
 
 class OabTermAcilisSerializer(serializers.Serializer[dict[str, Any]]):
@@ -445,6 +452,9 @@ class YkToplantisiSerializer(CorruptFieldsMixin, serializers.ModelSerializer[Boa
 
     katilim = ToplantiKatilimiSerializer(source="attendances", many=True, read_only=True)
     kararlar = KararSerializer(source="decisions", many=True, read_only=True)
+    #: Oyların üst sınırı (`kurullar.katilan_sayisi`): yalnız oyları girilecek taslağı olan yapılmış
+    #: toplantıda; ötekilerde null.
+    katilan = serializers.SerializerMethodField()
 
     class Meta:
         model = BoardMeeting
@@ -460,8 +470,16 @@ class YkToplantisiSerializer(CorruptFieldsMixin, serializers.ModelSerializer[Boa
             "status",
             "cancel_reason",
             "katilim",
+            "katilan",
             "kararlar",
         ]
+
+    def get_katilan(self, toplanti: BoardMeeting) -> int | None:
+        if toplanti.status != MeetingStatus.YAPILDI or not any(
+            k.status == DecisionStatus.TASLAK for k in toplanti.decisions.all()
+        ):
+            return None
+        return kurullar.katilan_sayisi(toplanti)
 
 
 #: Elle planlanan toplantı türleri: görev bölümü toplantısını görev bölümü kaydı açar (md. 12/3).
@@ -758,10 +776,11 @@ class KararDefteriGecisSerializer(serializers.Serializer[dict[str, Any]]):
 
 
 class YarimMetinSerializer(serializers.Serializer[dict[str, Any]]):
-    """Gerekçe kutusunun yarım metni (tasarım §7 "Yarım kalan metin"); boş metin kaydı siler."""
+    """Yarım metin: gerekçe kutusu ya da karar metni (tasarım §7 "Yarım kalan metin"); boş metin kaydı
+    siler. Sınır, saklanan en uzun metnin (karar metni) sınırıdır."""
 
     metin = serializers.CharField(
-        max_length=_NOT_UST, allow_blank=True, trim_whitespace=False, required=True
+        max_length=_KARAR_METNI_UST, allow_blank=True, trim_whitespace=False, required=True
     )
     baglam = serializers.CharField(
         max_length=_YARIM_METIN_BAGLAMI_UST, required=False, allow_blank=True, default=""

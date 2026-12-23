@@ -145,6 +145,8 @@ def test_baglanabilir_kararlar_yalniz_kabul_ya_da_defter() -> None:
     (karar,) = APIClient().get(uc).json()
     assert karar["id"] == sonuc.karar.pk and karar["status"] == DecisionStatus.KABUL_EDILDI
     assert karar["toplanti_gunu"] == "2026-10-16"
+    # Sıra no'su girilmemiş kararı toplantı ekranındaki sırası ("Karar 1") ayırır.
+    assert karar["toplanti_sirasi"] == 1
     assert "text" not in karar
     with o.rol_olarak(AccountRole.MUDUR):
         assert len(APIClient().get(uc).json()) == 1

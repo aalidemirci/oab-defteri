@@ -166,6 +166,9 @@ export const CAGRI_YAZISI_BAGLANDI = "Çağrı yazısı bağlandı.";
 export const CAGRI_YAZISI_BAGLANAMADI = "Çağrı yazısı bağlanamadı.";
 export const CAGRI_YAZISI_BAGLI = "Çağrı yazısı bağlı.";
 export const CAGRI_YAZISI_BAGSIZ = "Çağrı yazısının evrak kaydı bağlanmadı.";
+/** Yönetim kurulunun çağrı kararı (çağrıyla birlikte ya da sonradan bağlanır). */
+export const ALAN_CAGRI_KARARI = "Genel kurul çağrısı kararı";
+export const CAGRI_KARARI_YOK = "Bu birlik döneminde kabul edilmiş genel kurul çağrısı kararı yok.";
 
 /** Denetleme Kurulunun çağrısı (md. 14/5; ⁵). */
 export const DK_CAGRI_BASLIGI = "Olağanüstü genel kurul çağrısı";

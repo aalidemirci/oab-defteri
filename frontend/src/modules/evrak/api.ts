@@ -9,7 +9,7 @@ import { api } from "../../lib/api";
 import { dosyaAdi } from "../../lib/download";
 import { formatDateTime } from "../../lib/format";
 
-export type EvrakKodu = "E01" | "E02" | "E03" | "E04" | "E14";
+export type EvrakKodu = "E01" | "E02" | "E03" | "E04" | "E14" | "E15" | "E16" | "E23" | "E65";
 export type EvrakBicimi = "pdf" | "docx" | "xlsx";
 
 /** `GET terms/<pk>/documents/` satırı: dönemin geçerli kaydı (kişisiz). */
@@ -21,6 +21,8 @@ export interface EvrakKaydi {
   durum: string;
   uretim_zamani: string;
   bicimler: string[];
+  /** Belgenin dönem anahtarı (gelen-giden evrak dökümünde takvim yılı); öteki belgelerde yok ya da boş. */
+  donem_anahtari?: string;
 }
 
 /** Üretimin yanıtı: kayıt ve basım uyarıları (belgeye basılmaz). */
@@ -39,15 +41,53 @@ const DOSYA_KOKLERI: Record<EvrakKodu, string> = {
   E03: "Temsilci-Görevlendirme-Çizelgesi",
   E04: "Kişisel-Veri-Aydınlatma-Metni",
   E14: "Yıllık-İş-Takvimi",
+  E15: "Yönetim-Kurulu-Toplantı-Gündemi-ve-Karar-Taslağı",
+  E16: "Yönetim-Kurulu-Toplantı-ve-Katılım-Çizelgesi",
+  E23: "Gelen-Giden-Evrak-Defterine-Geçirilecek-Kayıtlar",
+  E65: "Yedek-Üyenin-Çağrı-Yazısı",
 };
 
 /** Sunucunun adı yoksa: belge kökü + üretim günü (Europe/Istanbul) + uzantı. */
 export function evrakYedekDosyaAdi(kayit: EvrakKaydi, bicim: EvrakBicimi): string {
-  return dosyaAdi(
-    [DOSYA_KOKLERI[kayit.kod], formatDateTime(kayit.uretim_zamani).slice(0, 10)],
-    bicim,
-  );
+  const kok = DOSYA_KOKLERI[kayit.kod] + (kayit.donem_anahtari ? `-${kayit.donem_anahtari}` : "");
+  return dosyaAdi([kok, formatDateTime(kayit.uretim_zamani).slice(0, 10)], bicim);
 }
+
+/** Kartın evrak kaynağı: geçerli kayıtların okunması ve üretim (konu belgeye göre değişir). */
+export interface EvrakKaynagi {
+  /** Kaynağın kimliği: değişince kart yeniden okur (ör. "yk-toplanti/12"). */
+  anahtar: string;
+  liste: () => Promise<EvrakKaydi[]>;
+  uret: () => Promise<EvrakUretimi>;
+}
+
+const uretimYolu = (yol: string) => ({
+  liste: () => api.get<EvrakKaydi[]>(yol),
+  uret: () => api.post<EvrakUretimi>(yol),
+});
+
+/** Yönetim kurulu toplantısının gündemi ve karar taslağı (E15; konusu toplantı). */
+export const toplantiEvraki = (toplanti: number): EvrakKaynagi => ({
+  anahtar: `yk-toplanti/${toplanti}`,
+  ...uretimYolu(`/oab/yk-meetings/${toplanti}/documents/e15/`),
+});
+
+/** Gelen-giden evrak defterine geçirilecek kayıtlar (E23; konusu defter ve takvim yılı). */
+export const evrakDokumu = (defter: number, yil: number): EvrakKaynagi => {
+  const yol = `/oab/document-books/${defter}/documents/e23/`;
+  return {
+    anahtar: `evrak-defteri/${defter}/${yil}`,
+    liste: async () =>
+      (await api.get<EvrakKaydi[]>(yol)).filter((k) => k.donem_anahtari === String(yil)),
+    uret: () => api.post<EvrakUretimi>(yol, { yil }),
+  };
+};
+
+/** Yedek üyenin asıl üyeliğe çağrı yazısı (E65; konusu üyelik). */
+export const yedekCagriYazisi = (uyelik: number): EvrakKaynagi => ({
+  anahtar: `uyelik/${uyelik}`,
+  ...uretimYolu(`/oab/memberships/${uyelik}/documents/e65/`),
+});
 
 export const evrakApi = {
   liste: (donem: number): Promise<EvrakKaydi[]> =>

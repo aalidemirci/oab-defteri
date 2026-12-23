@@ -421,8 +421,8 @@ CAGRI_SURESI_KURAL_SURUMU: Final = (
 #: Yönetmelik maddesi değildir, atıf basılmaz; F1c'nin yedek çağrısı emsali).
 KARARSIZ_CAGRI_AKISI: Final = "akis.genel_kurul_cagri_karar_bagi"
 KARARSIZ_CAGRI: Final = (
-    "Genel kurul çağrısı bir yönetim kurulu kararına bağlanmadı; karar defterindeki kararın bilgisi "
-    "sonra eklenir (program uyarısıdır, Yönetmelik hükmü değildir)."
+    "Genel kurul çağrısı bir yönetim kurulu kararına bağlanmadı; karar sonradan "
+    "bağlanabilir (program uyarısıdır, Yönetmelik hükmü değildir)."
 )
 #: Bağlanan çağrı kararının günü ya da başka genel kurula bağı (akış satırı; Yönetmelik maddesi değildir).
 CAGRI_KARARI_UYUMSUZ_AKISI: Final = "akis.genel_kurul_cagri_karari_uyumsuz"

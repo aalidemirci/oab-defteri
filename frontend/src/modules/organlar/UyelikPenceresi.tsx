@@ -6,6 +6,10 @@
 // yeteneğinde (program yöneticisi ve yönetim kurulu rolleri) "Dayanağı göster" düğmesiyle okunur, okuma
 // erişim günlüğüne yazılır (tasarım §4.4.2 ¹¹). Uyum satırları sunucudan rolün görünümüyle gelir:
 // Denetleme Kurulu ve müdür engel satırını atıfsız genel metinle görür (kullanıcı kararı 10.11.2026).
+//
+// Asıl üyeliğe çağrılmış yedekte çağrı yazısının kartı ve yazının giden evrak kaydı (F3 U39). Kayıt
+// penceresi üstte açılmaz, bu pencerenin yerini alır ve kapanınca buraya dönülür: iç içe iki `Dialog` aynı
+// Escape ve Tab olayını dinler.
 
 import { useState } from "react";
 
@@ -15,6 +19,8 @@ import Dialog from "../../ui/Dialog";
 import { hataOku } from "../../ui/ErrorBand";
 import type { SayfaHatasi } from "../../ui/ErrorBand";
 import type { ReactNode } from "react";
+import EvrakKarti from "../evrak/EvrakKarti";
+import { yedekCagriYazisi } from "../evrak/api";
 import {
   ALAN_GOREV,
   ALAN_KOLTUK,
@@ -26,6 +32,8 @@ import {
   KOLTUK_GRUBU_VELI,
   koltukMetni,
 } from "../gecis-kurulumu/metinler";
+import GidenEvrakKaydiPenceresi from "../genel-kurul/GidenEvrakKaydiPenceresi";
+import { DUGME_EVRAK_KAYDI } from "../genel-kurul/metinler";
 import { UyumSatirlari } from "../uyum/UyariGerekce";
 import { organlarApi } from "./api";
 import type {
@@ -48,11 +56,15 @@ import {
   ALAN_SUC_BEYANI,
   ALAN_TEK_BIRLIK_BEYANI,
   ALAN_UZMANLIK,
+  ALAN_YEDEK_KARARI,
   ALAN_YK_SAYAC,
+  CAGRI_YAZISI_ACIKLAMASI,
+  CAGRI_YAZISI_ADI,
   CIP_ERTELENDI,
   DAYANAK_OKUMA_NOTU,
   DAYANAK_OKUNAMADI,
   DUGME_BILGILER,
+  DUGME_CAGRI_KARARI_BAGLA,
   DUGME_DAYANAK,
   DUGME_DUSUR,
   DUGME_ENGEL,
@@ -62,6 +74,8 @@ import {
   DUSME_TURU_TR,
   ENGEL_DAYANAGI_TR,
   ENGEL_YOK,
+  KARAR_BAGLI,
+  KARAR_BAGSIZ,
   KAYIT_DEVRALINAN,
   KAYIT_PROGRAM,
   ONERILER_BASLIGI,
@@ -74,7 +88,16 @@ import {
 import { PencereHatasi } from "./ortak";
 
 /** Pencereden açılan eylem (pencere kapanır, eylemin penceresi açılır). */
-export type UyelikEylemi = "engel" | "bilgi" | "yedek" | "dusme" | "iptal";
+export type UyelikEylemi = "engel" | "bilgi" | "yedek" | "karar" | "dusme" | "iptal";
+
+/** Asıl üyeliğe çağrılmış yedek mi? (Düşmüşse de çağrısının kararı ve yazısı kaydın parçasıdır.) */
+export function cagrilmisYedek(uyelik: Uyelik): boolean {
+  return (
+    uyelik.seat_type === "YEDEK" &&
+    uyelik.promoted_on !== null &&
+    (uyelik.status === "SECILDI" || uyelik.status === "DUSTU")
+  );
+}
 
 function Bilgi({ etiket, children }: { etiket: string; children: ReactNode }) {
   return (
@@ -93,6 +116,7 @@ export default function UyelikPenceresi({
   oneriler,
   eylemler,
   dayanakOkunur,
+  cagriYazisi = { uretir: false, kaydeder: false },
   onEylem,
   onKapat,
 }: {
@@ -105,11 +129,14 @@ export default function UyelikPenceresi({
   eylemler: readonly UyelikEylemi[];
   /** "Dayanağı göster" düğmesi (`gorev_alma_engeli`). */
   dayanakOkunur: boolean;
+  /** Çağrı yazısını üretebilir mi, giden evraka kaydedebilir mi? (Kart her role görünür.) */
+  cagriYazisi?: { uretir: boolean; kaydeder: boolean };
   onEylem: (eylem: UyelikEylemi) => void;
   onKapat: () => void;
 }) {
   const [dayanak, setDayanak] = useState<EngelDayanagiYaniti | null>(null);
   const [okunuyor, setOkunuyor] = useState(false);
+  const [kaydedilen, setKaydedilen] = useState<number | null>(null);
   const [hata, setHata] = useState<SayfaHatasi | null>(null);
 
   const dayanagiOku = async () => {
@@ -136,9 +163,22 @@ export default function UyelikPenceresi({
     engel: [DUGME_ENGEL, "gpp_maybe"],
     bilgi: [DUGME_BILGILER, "edit"],
     yedek: [DUGME_YEDEK_CAGIR, "how_to_reg"],
+    karar: [DUGME_CAGRI_KARARI_BAGLA, "link"],
     dusme: [DUGME_DUSUR, "person_remove"],
     iptal: [DUGME_KAYDI_IPTAL, "block"],
   };
+
+  const cagrilmis = organ !== "ALIM_KOMISYONU" && cagrilmisYedek(uyelik);
+
+  if (kaydedilen !== null) {
+    return (
+      <GidenEvrakKaydiPenceresi
+        evrak={kaydedilen}
+        baglam={`gelen_giden_evrak.cagri_yazisi.${organ === "DK" ? "dk" : "yk"}`}
+        onKapat={() => setKaydedilen(null)}
+      />
+    );
+  }
 
   return (
     <Dialog
@@ -170,6 +210,11 @@ export default function UyelikPenceresi({
           <Bilgi etiket={ALAN_SECILDIGI_GUN}>{formatDate(uyelik.start_date)}</Bilgi>
           {uyelik.promoted_on && (
             <Bilgi etiket={ALAN_CAGRI_GUNU}>{formatDate(uyelik.promoted_on)}</Bilgi>
+          )}
+          {cagrilmis && organ === "YK" && (
+            <Bilgi etiket={ALAN_YEDEK_KARARI}>
+              {uyelik.promoted_by_decision !== null ? KARAR_BAGLI : KARAR_BAGSIZ}
+            </Bilgi>
           )}
           <Bilgi etiket={ALAN_KAYIT}>
             {uyelik.source === "DEVRALINAN" ? KAYIT_DEVRALINAN : KAYIT_PROGRAM}
@@ -237,6 +282,32 @@ export default function UyelikPenceresi({
               ))}
             </ul>
           </section>
+        )}
+
+        {cagrilmis && (
+          <EvrakKarti
+            donem={uyelik.term}
+            kaynak={yedekCagriYazisi(uyelik.id)}
+            kod="E65"
+            baslik={CAGRI_YAZISI_ADI}
+            aciklama={CAGRI_YAZISI_ACIKLAMASI}
+            uretebilir={cagriYazisi.uretir}
+          >
+            {(kayit) =>
+              kayit !== null &&
+              cagriYazisi.kaydeder && (
+                <div className="flex justify-end">
+                  <Button
+                    variant="outlined"
+                    icon="move_to_inbox"
+                    onClick={() => setKaydedilen(kayit.id)}
+                  >
+                    {DUGME_EVRAK_KAYDI}
+                  </Button>
+                </div>
+              )
+            }
+          </EvrakKarti>
         )}
 
         {(eylemler.length > 0 || (dayanakOkunur && engelVar && dayanak === null)) && (

@@ -61,6 +61,7 @@ from apps.oab.models import (
     SeatType,
     TermStatus,
 )
+from apps.oab.serializers import YkToplantisiSerializer
 from apps.oab.services import (
     gelen_giden_evrak,
     gorev_bolumu,
@@ -2005,6 +2006,29 @@ def test_ayni_gun_dusen_ve_yerine_cagrilan_tek_koltuktur() -> None:
     with pytest.raises(KuralSert):
         kurullar.toplanti_yapildi(toplanti, held_at=o.saat(gun))
     kurullar.toplanti_yeter_sayi_yok(toplanti, held_at=o.saat(gun))
+
+
+def test_oylarin_ust_siniri_ekrana_koltuk_sayisiyla_gider() -> None:
+    """Aynı gün düşen ve çağrılan üyenin ikisi de katıldıysa ekrandaki "katıldı" sayısı da oyların üst
+    sınırıdır (`katilan`); oyları girilecek taslak yokken sayılmaz."""
+    donem = o.donem()
+    *asillar, yedek = o.yk_kurulu(donem, asil=5, yedek=1)
+    gun = date(2026, 11, 17)
+    uyelik_gecisleri.uyeligi_dusur(asillar[2], drop_kind="ISTIFA", end_date=gun)
+    cagrilan = uyelik_gecisleri.yedek_cagir(
+        yedek, organ="YK", promoted_on=gun, gerekce=uyum.Gerekce(metin="Uydurma.")
+    )
+    toplanti = _planli(donem, gun)
+    kurullar.katilim_toplu_yaz(
+        toplanti, [_satir(u, i) for u, i in zip([*asillar, cagrilan], "+++++-", strict=True)]
+    )
+    kurullar.katilim_toplu_yaz(toplanti, [_satir(cagrilan, "+")])
+    kurullar.toplanti_yapildi(toplanti, held_at=o.saat(gun))
+    toplanti.refresh_from_db()
+    assert YkToplantisiSerializer(toplanti).data["katilan"] is None
+    kurullar.karar_taslagi_olustur(toplanti, kind="OLAGAN")
+    assert toplanti.attendances.filter(present=True).count() == 6
+    assert YkToplantisiSerializer(toplanti).data["katilan"] == 5
 
 
 def test_olaganustu_secim_gunu_onceki_kurulun_toplantisi_kaydedilir() -> None:

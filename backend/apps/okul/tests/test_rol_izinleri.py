@@ -945,6 +945,7 @@ def test_yetenek_adlari_ve_rollerin_yetenekleri_anlik_goruntusu() -> None:
         "donem_gecisi_onayi",
         "eokul_aktarimi",
         "erisim_gunlugu",
+        "evrak_dokumu_uretme",
         "evrak_kaydi",
         "genel_kurul_cagri",
         "genel_kurul_dosya_eki",
@@ -959,6 +960,8 @@ def test_yetenek_adlari_ve_rollerin_yetenekleri_anlik_goruntusu() -> None:
         "iki_depo",
         "ilk_gorev_bolumu_yazma",
         "kapali_gun_yazma",
+        "karar_bagi_yazma",
+        "karar_defteri_yazma",
         "karar_taslagi_uretme",
         "kisi_yazma",
         "kisisel_veri_ciktisi",
@@ -974,7 +977,10 @@ def test_yetenek_adlari_ve_rollerin_yetenekleri_anlik_goruntusu() -> None:
         "toplanti_gunu_yazma",
         "uyelik_dusurme",
         "veli_listesi",
+        "yedek_cagri_yazisi",
         "yillik_is_takvimi_uretme",
+        "yk_toplanti_evraki",
+        "yk_toplanti_yazma",
         "yol_haritasi",
     ]
     # "Gördüm" ve Denetleme Kurulunun görev bölümü ve genel kurul işi yalnız Denetleme Kurulunundur;
@@ -987,6 +993,10 @@ def test_yetenek_adlari_ve_rollerin_yetenekleri_anlik_goruntusu() -> None:
         "dk_genel_kurul_yazma",
         "gorev_bolumu_yazma",
         "mudur_genel_kurul_yazisi",
+        # F3a-4b: karar defterini, sakat kararı, karar bağını ve toplantı evrakını yalnız sekreter yazar.
+        "karar_defteri_yazma",
+        "karar_bagi_yazma",
+        "yk_toplanti_evraki",
     }
     assert yetenekler("yonetici") == [ad for ad in tum if ad not in yalniz_baskalari]
     # Görev alma engelini yönetim kurulu rolleri de yazar ve dayanağını okur (tasarım §4.4.2 ¹¹); düşme,
@@ -1002,6 +1012,7 @@ def test_yetenek_adlari_ve_rollerin_yetenekleri_anlik_goruntusu() -> None:
         "organ_yazma",
         "son_oturum_onay",
         "temsilci_yazma",
+        "yk_toplanti_yazma",
     ]
     for rol in YK_ROLLERI - {"sekreter", "baskan"}:
         assert yetenekler(rol) == yk_ortak
@@ -1009,15 +1020,20 @@ def test_yetenek_adlari_ve_rollerin_yetenekleri_anlik_goruntusu() -> None:
     assert yetenekler("sekreter") == sorted(
         [
             *yk_ortak,
+            "evrak_dokumu_uretme",
             "genel_kurul_cagri",
             "genel_kurul_evraki",
             "genel_kurul_yazma",
             "gorev_bolumu_yazma",
             "ilk_gorev_bolumu_yazma",
+            "karar_bagi_yazma",
+            "karar_defteri_yazma",
             "karar_taslagi_uretme",
             "takvim_isareti",
             "toplanti_gunu_yazma",
             "uyelik_dusurme",
+            "yedek_cagri_yazisi",
+            "yk_toplanti_evraki",
         ]
     )
     assert yetenekler("denetleme_kurulu") == [

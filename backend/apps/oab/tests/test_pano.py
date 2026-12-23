@@ -14,6 +14,9 @@ müdürün bekleyen yazısı, ibra edilmedi bildirimi ve TEFBİS takvim satırla
 sorumlusunun tamamlanacağı; her kalemde yetkili ve yetkisiz roller, sınır günleri (tam son gün, bir gün
 önce ve sonra; Europe/Istanbul gece yarısı), kişi adı taraması ve yazmazlık. Süreler kural paketinden
 okunarak beklenir (testte sabit süre yazılmaz; yalnız uydurma takvim günleri).
+
+F3a (plan F3 §6.3): ayın toplantısı, planlanmış ve sonucu yazılmamış toplantı, deftere işlenecek karar,
+devamsızlık önerisi, md. 13/8 süresi (kadro ve yedek kalemleriyle çifte kalem yok) ve defter tasdiki.
 """
 
 from __future__ import annotations
@@ -33,6 +36,7 @@ from apps.oab.kurallar import VERI_YOK, YururlukteDegerYok, kural
 from apps.oab.kurallar import yukleyici as yk
 from apps.oab.models import (
     AssemblyKind,
+    BoardMeeting,
     ComplianceItem,
     ComplianceKind,
     DraftText,
@@ -49,14 +53,17 @@ from apps.oab.models import (
 from apps.oab.services import (
     donem_kilidi,
     gecis,
+    kararlar,
     kisiler,
     kural_bagi,
     kurullar,
     pano,
     takvim,
     temsilciler,
+    uyelik_gecisleri,
     uyelikler,
     uyum,
+    yk_toplantilari,
 )
 from apps.oab.services import genel_kurul as gk
 from apps.oab.services import genel_kurul_evraki as gke
@@ -237,17 +244,17 @@ def test_programdan_once_olusmus_kurulda_sure_kalemi_yok() -> None:
 
 def test_yedek_cagrisi_onerisi() -> None:
     """Yönetim kurulunda asıl eksik ve çağrılmamış yedek varken öneri sekreter ve program yöneticisinde
-    (md. 13/6), aynı ileti kadro kalemi olarak yinelenmez; başkan görmez. Denetleme Kurulunda öğretmenin
+    (md. 13/6), aynı ileti kadro kalemi olarak yinelenmez; başkan da görür (plan F3 §6.3), müdür görmez. Denetleme Kurulunda öğretmenin
     dört aydan uzun görevlendirmesi yalnız program yöneticisine öneridir (yedeği o çağırır, md. 14/6)."""
     donem = o.donem()
     o.yk_kurulu(donem, asil=4, yedek=1)
-    for rol in (AccountRole.YONETICI, AccountRole.SEKRETER):
+    for rol in (AccountRole.YONETICI, AccountRole.SEKRETER, AccountRole.BASKAN):
         isler = _pano(rol)["isler"]
         (oneri,) = [k for k in isler if k["kod"] == "YEDEK_CAGRISI"]
         assert (oneri["ek"]["organ"], oneri["atif"], oneri["sekme"]) == ("YK", "md. 13/6", "yk")
         assert "4" in oneri["metin"]
         assert all(k["metin"] != oneri["metin"] for k in isler if k["kod"] == "KADRO"), rol
-    assert "YEDEK_CAGRISI" not in _kodlar(_pano(AccountRole.BASKAN))
+    assert "YEDEK_CAGRISI" not in _kodlar(_pano(AccountRole.MUDUR))
 
     uyelikler.update_membership(
         o.dk_ogretmeni(donem, o.ogretmen()),
@@ -630,13 +637,13 @@ def _eksik_satiri(donem: OabTerm, kural_id: str, konu_turu: str, konu_kimligi: s
         ("temsilci_kurali", ("/temsilciler", "")),
         ("temsilci_uyeligi", ("/temsilciler", "")),
         ("kisi", ("/kisiler", "birlik")),
-        ("defter", ("/birlik-donemi/gecis-kurulumu", "")),
+        ("defter", ("/birlik-donemi/defterler", "")),
         ("donem", ("/birlik-donemi", "")),
     ],
 )
 def test_tamamlanacak_satirinin_ekrani(durum: str, beklenen: tuple[str, str]) -> None:
     """Tamamlanacak satırı konusunun ekranına götürür (§7.10 "tek tıkla ilgili ekrana"): temsilci
-    kuralı ve temsilci üyeliği Temsilciler'e, kişi Birlik Kişileri'ne, defter Geçiş Kurulumu'na,
+    kuralı ve temsilci üyeliği Temsilciler'e, kişi Birlik Kişileri'ne, defter Defterler'e,
     öteki (dönem konulu) Birlik Dönemi'ne."""
     donem = o.donem()
     donem_turu = denetim_izi.model_etiketi(OabTerm)
@@ -1579,3 +1586,369 @@ def test_f2_kapanmis_donemde_yapildi_isareti_409() -> None:
     assert (yanit.status_code, yanit.json()["code"]) == (409, "donem_kapali"), yanit.content
     assert ComplianceItem.objects.get(pk=satir.pk).done_on is None
     assert AuditTrail.objects.count() == once
+
+
+# ---------------------------------------------------------------------------
+# F3a: yönetim kurulunun toplantıları, kararları ve defterler (plan F3 §6.3)
+# ---------------------------------------------------------------------------
+YK_IZLEYENLER = GK_SURE_ROLLERI
+
+
+def _yk_toplantisi(
+    donem: OabTerm,
+    gun: date,
+    uyeler: list[OrganMembership],
+    *,
+    katilan: int = 5,
+    gundem: str = "",
+) -> Any:
+    """Yapılmış aylık toplantı; ilk `katilan` üye katıldı, ötekiler özürsüz."""
+    toplanti = kurullar.toplanti_olustur(
+        donem=donem, organ="YK", kind="AYLIK", scheduled_at=o.saat(gun), agenda=gundem
+    )
+    kurullar.katilim_toplu_yaz(
+        toplanti,
+        [kurullar.KatilimSatiri(uyelik=u, present=i < katilan) for i, u in enumerate(uyeler)],
+    )
+    return kurullar.toplanti_yapildi(toplanti, held_at=o.saat(gun))
+
+
+def _kabul_edilen_karar(toplanti: Any) -> Any:
+    karar = kurullar.karar_taslagi_olustur(toplanti, kind="OLAGAN", text="Uydurma karar metni.")
+    return kararlar.karar_sonucu_yaz(karar, status="KABUL_EDILDI", votes_for=4, votes_against=0)
+
+
+def test_f3a_ayin_toplantisi_yok_planlaninca_ve_yapilinca_duser(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """md. 13/3: süren ders ayında toplantı yoksa son gün ayın sonudur; o ay planlanan toplantının kalemi
+    yerini alır (iki kalem birlikte çıkmaz), sonuç yazılınca ikisi de düşer. Yaz ayında kalem yoktur."""
+    donem = o.donem()
+    uyeler = o.yk_kurulu(donem)
+    _gun(monkeypatch, date(2026, 11, 30))
+    (kalem,) = _isler(_pano(AccountRole.SEKRETER), "YK_AYLIK_TOPLANTI")
+    assert (kalem["vade"], kalem["gecikti"]) == ("2026-11-30", False)
+    assert (kalem["rota"], kalem["atif"]) == ("/yk-toplantilari", "md. 13/3")
+    assert kalem["metin"] == yk_toplantilari.AY_TOPLANTISI_BEKLENIYOR
+    assert _goren_roller("YK_AYLIK_TOPLANTI") == YK_IZLEYENLER
+
+    # Başka ayın planlı toplantısı ve günü verilmemiş toplantı bu ayın eksiğini örtmez.
+    kurullar.toplanti_olustur(
+        donem=donem, organ="YK", kind="AYLIK", scheduled_at=o.saat(date(2026, 12, 8))
+    )
+    kurullar.toplanti_olustur(donem=donem, organ="YK", kind="OLAGANUSTU")
+    assert _isler(_pano(), "YK_AYLIK_TOPLANTI")
+    planli = kurullar.toplanti_olustur(
+        donem=donem, organ="YK", kind="AYLIK", scheduled_at=o.saat(date(2026, 11, 30))
+    )
+    assert not _isler(_pano(), "YK_AYLIK_TOPLANTI")
+    kurullar.katilim_toplu_yaz(
+        planli, [kurullar.KatilimSatiri(uyelik=u, present=True) for u in uyeler]
+    )
+    kurullar.toplanti_yapildi(planli, held_at=o.saat(date(2026, 11, 30)))
+    assert not _isler(_pano(), "YK_AYLIK_TOPLANTI")
+
+    _gun(monkeypatch, date(2027, 7, 10))
+    assert not _isler(_pano(), "YK_AYLIK_TOPLANTI")
+
+
+def test_f3a_planlanmis_toplanti_gundemi_ve_sonucu_yazilmamis(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Toplantı günü geçene dek `PLANLI`, ertesi gün `SONUC_BEKLIYOR`; mevzuat süresi olmadığından
+    gecikmiş sayılmaz. Gündemin metni yanıtta yoktur, Denetleme Kurulunun toplantısı kalem olmaz."""
+    donem = o.donem()
+    toplanti = kurullar.toplanti_olustur(
+        donem=donem,
+        organ="YK",
+        kind="AYLIK",
+        scheduled_at=o.saat(date(2026, 11, 3)),
+        agenda="Uydurma gündem maddesi",
+    )
+    kurullar.toplanti_olustur(
+        donem=donem, organ="DK", kind="OLAGANUSTU", scheduled_at=o.saat(date(2026, 11, 3))
+    )
+    _gun(monkeypatch, date(2026, 11, 3))
+    veri = _pano(AccountRole.BASKAN)
+    (kalem,) = _isler(veri, "YK_TOPLANTISI")
+    assert kalem["ek"].pop("yk_toplanti") == toplanti.pk
+    assert (kalem["vade"], kalem["gecikti"], kalem["rota"]) == (
+        "2026-11-03",
+        False,
+        "/yk-toplantilari",
+    )
+    assert kalem["ek"] == {"durum": "PLANLI", "saat": "15:00", "gundemli": 1, "donem_adi": ""}
+    assert "gündem maddesi" not in json.dumps(veri, ensure_ascii=False)
+    assert _goren_roller("YK_TOPLANTISI") == YK_IZLEYENLER
+
+    BoardMeeting.objects.filter(pk=toplanti.pk).update(agenda="")
+    _gun(monkeypatch, date(2026, 11, 4))
+    (kalem,) = _isler(_pano(), "YK_TOPLANTISI")
+    assert (kalem["ek"]["durum"], kalem["ek"]["gundemli"], kalem["gecikti"]) == (
+        "SONUC_BEKLIYOR",
+        0,
+        False,
+    )
+    # Kapanıştaki dönemin sonucu hâlâ yazılabilir: kalem dönemin adıyla sürer.
+    OabTerm.objects.filter(pk=donem.pk).update(
+        status=TermStatus.KAPANISTA, end_date=date(2026, 11, 3)
+    )
+    (kalem,) = _isler(_pano(), "YK_TOPLANTISI")
+    assert kalem["ek"]["donem_adi"] == donem.name
+    kurullar.toplanti_iptal_et(toplanti, cancel_reason="Uydurma.")
+    assert not _isler(_pano(), "YK_TOPLANTISI")
+
+
+def test_f3a_eski_donemin_bitisinden_sonraki_plani_yeni_kurulun_ayini_doldurmaz(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """md. 13/3: kapanıştaki dönemin bitişinden sonraya planlı toplantısı "bu ayın toplantısı" kalemini
+    bastırmaz; bitişinden önceki güne planlı olan bastırır (sonucu yazılınca ay dolar)."""
+    _gun(monkeypatch, date(2026, 11, 12))
+    eski = o.donem()
+    OabTerm.objects.filter(pk=eski.pk).update(
+        status=TermStatus.KAPANISTA, end_date=date(2026, 11, 9)
+    )
+    OabTerm.objects.create(
+        name="uydurma yeni dönem",
+        school_year=eski.school_year,
+        start_date=date(2026, 11, 10),
+        status=TermStatus.ACIK,
+        rule_package=eski.rule_package,
+        program_start_date=date(2026, 11, 10),
+    )
+    toplanti = BoardMeeting.objects.create(
+        term=eski,
+        organ="YK",
+        meeting_no=9,
+        kind="AYLIK",
+        status="PLANLANDI",
+        scheduled_at=o.saat(date(2026, 11, 28)),
+    )
+    assert _isler(_pano(), "YK_AYLIK_TOPLANTI")
+    BoardMeeting.objects.filter(pk=toplanti.pk).update(scheduled_at=o.saat(date(2026, 11, 5)))
+    assert not _isler(_pano(), "YK_AYLIK_TOPLANTI")
+
+
+def test_f3a_deftere_islenecek_karar_yalniz_sekreterde_kapanmis_donemde_de(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Kabul edilmiş kararlar dönem başına sayılır, taslak sayılmaz; kapanmış dönemin kararı da
+    işlenebildiği için kalem sürer; işaret konunca düşer (²)."""
+    _gun(monkeypatch, date(2026, 11, 10))
+    donem = o.donem()
+    toplanti = _yk_toplantisi(donem, date(2026, 11, 3), o.yk_kurulu(donem))
+    kararlar_ = [_kabul_edilen_karar(toplanti) for _ in range(2)]
+    kurullar.karar_taslagi_olustur(toplanti, kind="OLAGAN")
+    assert _goren_roller("DEFTERE_ISLENECEK_KARAR") == {AccountRole.SEKRETER}
+    (kalem,) = _isler(_pano(AccountRole.SEKRETER), "DEFTERE_ISLENECEK_KARAR")
+    assert (kalem["vade"], kalem["rota"]) == (None, "/yk-toplantilari")
+    assert kalem["ek"] == {"sayi": 2, "donem_adi": "", "yk_toplanti": toplanti.pk}
+
+    kurullar.karar_defteri_olustur(
+        certified_by="NOTER", certified_on=date(2024, 9, 2), last_no_before_program=7
+    )
+    with o.rol_olarak(AccountRole.SEKRETER):
+        kararlar.deftere_isle(kararlar_[0], decision_no=8, page_no=4)
+    OabTerm.objects.filter(pk=donem.pk).update(
+        status=TermStatus.KAPANDI, end_date=date(2026, 11, 9)
+    )
+    (kalem,) = _isler(_pano(AccountRole.SEKRETER), "DEFTERE_ISLENECEK_KARAR")
+    assert kalem["ek"] == {"sayi": 1, "donem_adi": donem.name, "yk_toplanti": toplanti.pk}
+    OabTerm.objects.create(
+        name="uydurma sonraki dönem",
+        school_year=donem.school_year,
+        start_date=date(2026, 11, 10),
+        status=TermStatus.ACIK,
+        rule_package=donem.rule_package,
+    )
+    with o.rol_olarak(AccountRole.SEKRETER):
+        kararlar.deftere_isle(kararlar_[1], decision_no=9, page_no=4)
+    assert not _isler(_pano(AccountRole.SEKRETER), "DEFTERE_ISLENECEK_KARAR")
+
+
+def test_f3a_devamsizlik_onerisi_dusunce_yerini_yedek_cagrisi_alir(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """md. 13/6: sınırı bulan toplantıdan sonra öneri çıkar, müdür görmez. Üyelik düşürülünce öneri
+    düşer, yedek çağrısı çıkar; ikisi birlikte çıkmaz."""
+    _gun(monkeypatch, date(2027, 1, 15))
+    o.bugunu_sabitle(monkeypatch, date(2027, 1, 15))
+    donem = o.donem()
+    uyeler = o.yk_kurulu(donem, yedek=1)
+    asillar = uyeler[:5]
+    sinir = int(kural("yonetim_kurulu.devamsizlik_siniri", date(2027, 1, 15), donem))
+    gunler = [date(2026, 11, 3), date(2026, 12, 1), date(2027, 1, 5)]
+    assert len(gunler) == sinir
+    for sira, gun in enumerate(gunler):
+        assert not _isler(_pano(), "YK_DEVAMSIZLIK"), sira
+        _yk_toplantisi(donem, gun, asillar, katilan=4)
+    (kalem,) = _isler(_pano(AccountRole.BASKAN), "YK_DEVAMSIZLIK")
+    assert (kalem["rota"], kalem["atif"], kalem["ek"]) == (
+        "/yk-toplantilari",
+        "md. 13/6",
+        {"sayi": 1},
+    )
+    assert str(sinir) in kalem["metin"] and kalem["vade"] is None
+    assert _goren_roller("YK_DEVAMSIZLIK") == YK_IZLEYENLER
+    assert not _isler(_pano(), "YEDEK_CAGRISI")
+
+    uyelik_gecisleri.uyeligi_dusur(asillar[4], drop_kind="DEVAMSIZLIK", end_date=gunler[-1])
+    kodlar = _kodlar(_pano())
+    assert "YK_DEVAMSIZLIK" not in kodlar and kodlar.count("YEDEK_CAGRISI") == 1
+
+
+def test_f3a_olaganustu_cagri_suresi_ve_kadroyla_cifte_kalem_yok(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """md. 13/8: son gün tetikten bir takvim ayı sonradır, ertesi gün gecikir; başkan, müdür, sekreter
+    ve program yöneticisi görür. Üye sayısını ayrıca kadro kalemi söylemez; genel kurul çağrılınca kalem
+    düşer, kadro kalemleri geri gelir."""
+    donem = o.donem()
+    uyeler = o.yk_kurulu(donem, asil=3)
+    sayi_iletileri = {
+        s["mesaj"]
+        for s in uyelikler.kadro_uyarilari(donem, "YK", tarih=GUN)
+        if s["atif"].startswith("md. 12/1")
+    }
+    assert sayi_iletileri & {k["metin"] for k in _isler(_pano(), "KADRO")}
+    uyelik_gecisleri.uyeligi_dusur(uyeler[0], drop_kind="ISTIFA", end_date=date(2026, 11, 10))
+    ay = int(kural("yonetim_kurulu.olaganustu_cagri_ay", date(2026, 11, 10), donem))
+    son_gun = takvim.ay_ekle(date(2026, 11, 10), ay)
+    for gun, gecikti in ((son_gun, False), (son_gun + timedelta(days=1), True)):
+        _gun(monkeypatch, gun)
+        veri = _pano(AccountRole.MUDUR)
+        (kalem,) = _isler(veri, "YK_OLAGANUSTU_CAGRI")
+        assert (kalem["vade"], kalem["gecikti"]) == (son_gun.isoformat(), gecikti)
+    assert (kalem["rota"], kalem["atif"]) == ("/genel-kurul", "md. 13/8")
+    assert kalem["ek"] == {"tetik": "2026-11-10"}
+    assert _goren_roller("YK_OLAGANUSTU_CAGRI") == YK_IZLEYENLER | {AccountRole.MUDUR}
+
+    def yk_sayi_kalemleri() -> set[str]:
+        return {
+            k["metin"]
+            for k in _isler(_pano(AccountRole.SEKRETER), "KADRO")
+            if k["ek"]["organ"] == "YK" and k["atif"].startswith("md. 12/1")
+        }
+
+    assert yk_sayi_kalemleri() == set()
+    GeneralAssembly.objects.create(
+        term=donem, kind=AssemblyKind.OLAGANUSTU, first_meeting_at=o.saat(date(2026, 12, 28))
+    )
+    assert _isler(_pano(), "YK_OLAGANUSTU_CAGRI")  # planlanan henüz çağrılmamıştır
+    GeneralAssembly.objects.filter(term=donem).update(
+        status="CAGRILDI", called_by="YONETIM_KURULU", call_reason="Uydurma."
+    )
+    assert not _isler(_pano(), "YK_OLAGANUSTU_CAGRI")
+    assert yk_sayi_kalemleri()
+
+
+def _tasdik_satirlari(rol: AccountRole | None = None) -> list[dict[str, Any]]:
+    return [s for s in _pano(rol)["tamamlanacaklar"] if s["kod"] == "DEFTER_TASDIKI"]
+
+
+def test_f3a_tasdiki_girilmemis_defter_tamamlanacaklarda() -> None:
+    """md. 23/2: karar defteri noter, evrak defteri il/ilçe müdürlüğü tasdiki ister; gerekçesi yazılmış
+    olsa da tasdik girilene dek durur. Dolan ve iptal edilen defter çıkmaz."""
+    donem = o.donem()
+    karar_defteri = kurullar.karar_defteri_olustur()
+    kurullar.tasdik_denetimi(karar_defteri, donem=donem, gerekce="Uydurma gerekçe.")
+    evrak_defteri = OfficialBook.objects.create(
+        kind="GELEN_GIDEN_EVRAK_DEFTERI", status="KULLANIMDA"
+    )
+    satirlar = _tasdik_satirlari(AccountRole.MUHASIP)
+    assert [(s["ek"]["defter"], s["rota"], s["atif"]) for s in satirlar] == [
+        ("KARAR_DEFTERI", "/birlik-donemi/defterler", "md. 23/2"),
+        ("GELEN_GIDEN_EVRAK_DEFTERI", "/birlik-donemi/defterler", "md. 23/2"),
+    ]
+    assert "noter" in satirlar[0]["metin"] and "millî eğitim" in satirlar[1]["metin"]
+    assert {rol for rol in ROLLER if _tasdik_satirlari(rol)} == {
+        AccountRole.YONETICI,
+        AccountRole.SEKRETER,
+        AccountRole.MUHASIP,
+    }
+    OfficialBook.objects.filter(pk=evrak_defteri.pk).update(**o.MEM_TASDIKI)
+    OfficialBook.objects.filter(pk=karar_defteri.pk).update(status="DOLDU")
+    assert _tasdik_satirlari() == []
+
+
+def test_f3a_r2ye_bagli_donemde_girilmemis_tasdik_ve_toplantilar_gorunur(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Plan F3 U1: dönemin sürümü F3 kurallarını taşımıyorsa kurallı kalem çıkmaz, uç 503 vermez, program
+    yöneticisi kural sürümü kalemini görür; kuralsız kalemler ve girilmemiş tasdik yine söylenir."""
+
+    def dagit(*revizyonlar: Any) -> None:
+        durum = yk.PaketDurumu(paketler=tuple(yk.Paket.sozlukten(i) for i in revizyonlar))
+        monkeypatch.setattr(yk, "durum", lambda: durum)
+
+    dagit(*paket_ortak.REVIZYONLAR[:2])
+    donem = o.donem()
+    dagit(*paket_ortak.REVIZYONLAR)
+    OfficialBook.objects.create(kind="GELEN_GIDEN_EVRAK_DEFTERI", status="KULLANIMDA")
+    kurullar.toplanti_olustur(
+        donem=donem, organ="YK", kind="AYLIK", scheduled_at=o.saat(date(2026, 12, 8))
+    )
+    _gun(monkeypatch, date(2026, 11, 10))
+    kodlar = _kodlar(_pano())
+    assert {"KURAL_SURUMU", "YK_TOPLANTISI"} <= set(kodlar) and "YK_AYLIK_TOPLANTI" not in kodlar
+    (satir,) = _tasdik_satirlari()
+    assert (satir["metin"], satir["atif"]) == ("", "")
+
+
+def test_f3a_kisisiz_ve_yazmaz(monkeypatch: pytest.MonkeyPatch) -> None:
+    """F3a kaynakları doluyken hiçbir rolün yanıtında kişi adı ya da karar metni geçmez; okuma
+    veritabanına yazmaz, uyum satırı ve iz açmaz."""
+    _gun(monkeypatch, date(2027, 1, 15))
+    o.bugunu_sabitle(monkeypatch, date(2027, 1, 15))
+    donem = o.donem()
+    uyeler = o.yk_kurulu(donem)
+    for gun in (date(2026, 11, 3), date(2026, 12, 1), date(2027, 1, 5)):
+        toplanti = _yk_toplantisi(donem, gun, uyeler, katilan=4)
+    _kabul_edilen_karar(toplanti)
+    kurullar.toplanti_olustur(
+        donem=donem, organ="YK", kind="AYLIK", scheduled_at=o.saat(date(2027, 2, 2))
+    )
+    kurullar.karar_defteri_olustur()
+    assert {"YK_DEVAMSIZLIK", "YK_TOPLANTISI", "DEFTERE_ISLENECEK_KARAR"} <= set(
+        _kodlar(_pano(AccountRole.SEKRETER))
+    )
+    for rol in ROLLER:
+        with o.rol_olarak(rol):
+            once = (AuditTrail.objects.count(), ComplianceItem.objects.count())
+            with CaptureQueriesContext(connection) as sorgular:
+                yanit = APIClient().get(UC)
+            sonra = (AuditTrail.objects.count(), ComplianceItem.objects.count())
+        assert [s["sql"] for s in sorgular.captured_queries if _YAZAN.match(s["sql"])] == [], rol
+        assert sonra == once, rol
+        govde = json.dumps(yanit.json(), ensure_ascii=False)
+        assert not re.search("Uydurnur|Örnekkaya|Uydurma karar", govde), rol
+
+
+_BAGLAMLAR = [
+    *(
+        (f"yonetim_kurulu.{ad}", "/yk-toplantilari", "")
+        for ad in (
+            "toplanti_sonucu",
+            "karar_metni",
+            "karar_sonucu",
+            "karar_iptali",
+            "deftere_isleme",
+            "defter_yeri",
+            "sakat_karar",
+        )
+    ),
+    ("defterler.karar_defteri", "/birlik-donemi/defterler", ""),
+    ("defterler.defter_bilgisi", "/birlik-donemi/defterler", ""),
+    ("organlar.karar_bagi", "/organlar", "yk"),
+    ("genel_kurul.karar_bagi", "/genel-kurul", ""),
+    ("gelen_giden_evrak.cagri_yazisi.yk", "/organlar", "yk"),
+    ("gelen_giden_evrak.cagri_yazisi.dk", "/organlar", "dk"),
+]
+
+
+@pytest.mark.parametrize(("baglam", "rota", "sekme"), _BAGLAMLAR)
+def test_f3a_yarim_metin_kendi_ekranina_goturur(baglam: str, rota: str, sekme: str) -> None:
+    APIClient().put("/api/v1/oab/drafts/", {"metin": "Uydurma.", "baglam": baglam}, format="json")
+    (taslak,) = _isler(_pano(), "YARIM_TASLAK")
+    assert (taslak["rota"], taslak["sekme"], taslak["ek"]) == (rota, sekme, {"baglam": baglam})

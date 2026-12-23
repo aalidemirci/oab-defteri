@@ -1120,7 +1120,7 @@ BEKLEYEN_HUCRELER: Final[Mapping[tuple[Satir, str], str]] = {
     # görev bölümü ve yedek çağrısı uçları F1c'nin 5. ve 6. adımlarında aynı satıra eklendi.
     # Genel kurul (müdürün ¹ yazıları dahil) ve gelen-giden evrak F2'nin 11. adımında uçlarıyla bağlandı
     # (M3: genel kurul uçları, müdürün çağrısı ve dosya ekleri; M10: defter ve kayıt uçları).
-    # YK toplantı ve karar (M4) toplantı uçlarıyla bağlandı (F3a-2; ekranı F3a-4b'de).
+    # YK toplantı ve karar (M4) toplantı uçlarıyla bağlandı (F3a-2).
     # Gelir-gider (mali kayıtları yalnız muhasip girer).
     **_bekleyen(Satir.M5, (AccountRole.MUHASIP.value,), "F3"),
     # Harcama zinciri (müdürün ⁴ talebi dahil), bütçe-ilan-bildirim, müdürün md. 27/3 yazısı,
@@ -1382,6 +1382,8 @@ YETENEKLER: Final[Mapping[str, frozenset[tuple[str, str]]]] = {
     # Gelen-Giden Evrak: defter, kayıt, ek ve E12'nin kaydı (M10; müdür ve Denetleme Kurulu okur).
     "evrak_kaydi": _ciftler(
         ("oab-document-book-list", "POST"),
+        ("oab-document-book-detail", "PATCH"),
+        ("oab-document-book-status", "POST"),
         ("oab-document-record-list", "POST"),
         ("oab-document-record-attachments", "POST"),
         ("oab-document-outgoing-record", "POST"),
@@ -1394,6 +1396,39 @@ YETENEKLER: Final[Mapping[str, frozenset[tuple[str, str]]]] = {
     "aydinlatma_metni_uretme": _ciftler(("oab-document-e04", "POST")),
     # Birlik Dönemi → Kural sürümü güncellemesi (Ayarlar satırı; program yöneticisi; F2 2. adım).
     "kural_surumu_guncelleme": _ciftler(("oab-term-rule-revision", ("GET", "POST"))),
+    # F3a-4b (plan F3 §6.1, §6.2). Yönetim Kurulu Toplantıları: planlama, katılım, sonuç, iptal, karar
+    # taslağı, karar sonucu, düzeltmesi ve iptali (M4; program yöneticisi ve yönetim kurulu rolleri).
+    "yk_toplanti_yazma": _ciftler(
+        ("oab-yk-meeting-list", "POST"),
+        ("oab-yk-meeting-attendance", "PUT"),
+        ("oab-yk-meeting-result", "POST"),
+        ("oab-yk-meeting-cancel", "POST"),
+        ("oab-yk-meeting-decisions", "POST"),
+        ("oab-decision-detail", "PATCH"),
+        ("oab-decision-result", "POST"),
+        ("oab-decision-cancel", "POST"),
+    ),
+    # Kararın "deftere işlendi"si, defterde sakat karar, sayfa fotoğrafı ve karar defterinin kaydı (²;
+    # yalnız sekreter).
+    "karar_defteri_yazma": _ciftler(
+        ("oab-decision-book-entry", ("POST", "PATCH")),
+        ("oab-yk-meeting-defective-decision", "POST"),
+        ("oab-decision-page-photo", "POST"),
+        ("oab-decision-book-list", "POST"),
+        ("oab-decision-book-detail", "PATCH"),
+        ("oab-decision-book-status", "POST"),
+    ),
+    # Kararsız kaydedilmiş çağrıya ve temsilciye kararının sonradan bağlanması (U34; yalnız sekreter).
+    "karar_bagi_yazma": _ciftler(
+        ("oab-membership-call-decision", "POST"),
+        ("oab-membership-representative-decision", "POST"),
+        ("oab-assembly-call-decision", "POST"),
+    ),
+    # Yönetim kurulu evrakının üretimi (tasarım §9.6 "Üreten"): E15 ve E16 sekreter; E23 sekreter ve
+    # program yöneticisi; E65'i servis kurula göre daraltır (YK yedeği sekreter, DK yedeği yönetici).
+    "yk_toplanti_evraki": _ciftler(("oab-document-e15", "POST"), ("oab-document-e16", "POST")),
+    "evrak_dokumu_uretme": _ciftler(("oab-document-e23", "POST")),
+    "yedek_cagri_yazisi": _ciftler(("oab-document-e65", "POST")),
 }
 
 

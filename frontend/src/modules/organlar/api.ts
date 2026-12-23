@@ -1,7 +1,8 @@
 // Organlar ekranının API istemcisi — backend `apps/oab/views.py` (`OrganRosterView`,
 // `MembershipListCreateView`, `MembershipDetailView`, `MembershipEligibilityBasisView`,
 // `YkDutyAssignmentView`, `DkDutyAssignmentView`, `MembershipSubstituteCall*View`, `MembershipDropView`,
-// `MembershipCancelView`, `PurchaseCommitteeCreateView`, `TermMeetingDayView`,
+// `MembershipCancelView`, `MembershipCallDecisionView`, `RepresentativeDecisionView`,
+// `PurchaseCommitteeCreateView`, `TermMeetingDayView`,
 // `TermLinkableDecisionsView`) ile BİREBİR (plan F1c 5-6. adımların uçları, 11. adımın ekranı). Gövde
 // ve yanıt anahtarları sunucununkidir. Kadro okuması kişisizdir; kişi adı üyelik satırında çözülmüş
 // gelir. Görev alma engelinin DAYANAĞI kadroda yoktur: ayrı uçtan okunur, okuması erişim günlüğüne
@@ -189,6 +190,8 @@ export interface BaglanabilirKarar {
   page_no: number | null;
   decision_date: string | null;
   toplanti_gunu: string | null;
+  /** Kararın toplantıdaki sırası (toplantı ekranındaki "Karar 2"). */
+  toplanti_sirasi: number;
 }
 
 const UYELIK = "/oab/memberships/";
@@ -217,6 +220,14 @@ export const organlarApi = {
 
   dkYedekCagir: (id: number, promotedOn: string | null): Promise<Uyelik> =>
     api.post<Uyelik>(`${UYELIK}${id}/substitute-call/dk/`, { promoted_on: promotedOn }),
+
+  /** Kararsız kaydedilmiş yönetim kurulu yedek çağrısına kararı (U34; yalnız sekreter, bir kez). */
+  cagriKarariBagla: (id: number, govde: { karar: number } & Gerekceli): Promise<Uyelik> =>
+    api.post<Uyelik>(`${UYELIK}${id}/call-decision/`, govde),
+
+  /** Temsilciye görevlendirme kararı (U34; yalnız sekreter, bir kez; gerekçe istemez). */
+  temsilciKarariBagla: (id: number, karar: number): Promise<Uyelik> =>
+    api.post<Uyelik>(`${UYELIK}${id}/representative-decision/`, { karar }),
 
   engelYaz: (id: number, govde: EngelGovdesi): Promise<unknown> =>
     api.put<unknown>(`${UYELIK}${id}/eligibility-basis/`, govde),

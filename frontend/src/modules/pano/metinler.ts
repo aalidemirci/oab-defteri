@@ -96,7 +96,7 @@ export function hesapOnerisiCumlesi(ek: PanoKalemi["ek"]): string {
   return `${uyeye} hesap açılmadı (${rol}). Hesap açılması önerilir.`;
 }
 
-/** Denetleme Kurulunun yedek çağrısı: kural paketinin iletisi, birden çok üyede "(<n> üye)" ekiyle. */
+/** Denetleme Kurulunun yedek çağrısı ve devamsızlık önerisi: kural paketinin iletisi, birden çok üyede "(<n> üye)" ekiyle. */
 export function yedekCagrisiCumlesi(kalem: Pick<PanoKalemi, "metin" | "ek">): string {
   const sayi = kalemSayisi(kalem.ek);
   return sayi > 1 ? `${kalem.metin} (${sayi} üye)` : kalem.metin;
@@ -116,11 +116,31 @@ export const TASLAK_KUTUSU: Record<string, string> = {
   "organlar.dk_gorev_bolumu": "Organlar → Denetleme Kurulunun görev bölümü",
   "organlar.ogretmen_uye": "Organlar → öğretmen üye",
   "temsilciler.temsilci": "Temsilciler → temsilci",
+  // F3a-4b ekranları (karar metni aşağıda: kutusu gerekçe kutusu değildir).
+  "yonetim_kurulu.toplanti_sonucu": "Yönetim Kurulu Toplantıları → toplantı sonucu",
+  "yonetim_kurulu.karar_metni": "Yönetim Kurulu Toplantıları → karar metni",
+  "yonetim_kurulu.karar_sonucu": "Yönetim Kurulu Toplantıları → karar sonucu",
+  "yonetim_kurulu.karar_iptali": "Yönetim Kurulu Toplantıları → karar taslağının iptali",
+  "yonetim_kurulu.deftere_isleme": "Yönetim Kurulu Toplantıları → “deftere işlendi” işareti",
+  "yonetim_kurulu.defter_yeri": "Yönetim Kurulu Toplantıları → kararın defterdeki yeri",
+  "yonetim_kurulu.sakat_karar": "Yönetim Kurulu Toplantıları → sakat karar",
+  "defterler.karar_defteri": "Defterler → karar defteri",
+  "defterler.defter_bilgisi": "Defterler → tasdik ve sayfa bilgisi",
+  "organlar.karar_bagi": "Organlar → kararın bağlanması",
+  "genel_kurul.karar_bagi": "Genel Kurul → çağrı kararının bağlanması",
+  "gelen_giden_evrak.cagri_yazisi.yk": "Organlar → çağrı yazısının evrak kaydı",
+  "gelen_giden_evrak.cagri_yazisi.dk": "Organlar → çağrı yazısının evrak kaydı",
 };
+
+/** Gerekçe kutusu olmayan yarım metin: karar taslağının ve metin düzeltmesinin metni. */
+const KARAR_METNI_BAGLAMI = "yonetim_kurulu.karar_metni";
 
 /** "Organlar → yönetim kurulunun görev bölümü: gerekçe kutusunda kaydedilmemiş metin var." */
 export function taslakCumlesi(baglam: string): string {
-  return `${TASLAK_KUTUSU[baglam] ?? baglam}: gerekçe kutusunda kaydedilmemiş metin var.`;
+  const kutu = TASLAK_KUTUSU[baglam] ?? baglam;
+  return baglam === KARAR_METNI_BAGLAMI
+    ? `${kutu}: kaydedilmemiş metin var.`
+    : `${kutu}: gerekçe kutusunda kaydedilmemiş metin var.`;
 }
 
 // ---------------------------------------------------------------------------
@@ -244,6 +264,56 @@ export function donemOnayiCumlesi(ek: PanoKalemi["ek"]): string {
   return `Genel kurulun tutanağı tamamlandı; yeni birlik döneminin açılması onay bekliyor. Dönemin başlangıcı genel kurulun yapıldığı gün: ${gun(ek.baslangic)}.`;
 }
 
+// ---------------------------------------------------------------------------
+// F3a: yönetim kurulunun toplantıları, kararları ve defterler (plan F3 §6.3; backend `pano` "F3a
+// kalemleri"). Süre ve sınır sayıları metinde yazılmaz: aylık toplantının ve devamsızlığın iletisi
+// sunucunundur, md. 13/8'in son günü kalemin son günüdür. Gündem ve karar metni panoya gelmez.
+// ---------------------------------------------------------------------------
+export const YK_AYLIK_TOPLANTI_BASLIGI = "Bu ayın yönetim kurulu toplantısı";
+export const YK_TOPLANTISI_BASLIGI = "Yönetim kurulu toplantısı";
+export const YK_SONUC_BEKLIYOR_BASLIGI = "Sonucu yazılmamış yönetim kurulu toplantısı";
+export const DEFTERE_ISLENECEK_BASLIGI = "Deftere işlenecek karar";
+export const YK_DEVAMSIZLIK_BASLIGI = "Yönetim kurulunda devamsızlık";
+export const YK_OLAGANUSTU_CAGRI_BASLIGI = "Olağanüstü genel kurul çağrısı";
+/** Planlanmış toplantının günü (son gün değildir). */
+export const TOPLANTI_GUNU_ETIKETI = "Toplantı günü";
+
+/** Kapanıştaki ya da kapanmış dönemin adı, cümlenin sonunda: " (2025-2026 birlik dönemi)". */
+function donemEki(ek: PanoKalemi["ek"]): string {
+  return ek.donem_adi ? ` (${String(ek.donem_adi)})` : "";
+}
+
+/** Planlanmış toplantı: gündemi yazıldı mı; günü geçtiyse sonucu yazılmadı. */
+export function ykToplantisiCumlesi(kalem: Pick<PanoKalemi, "vade" | "ek">): string {
+  const { ek } = kalem;
+  if (ek.durum === "SONUC_BEKLIYOR") {
+    return `Toplantının günü geçti; yapılıp yapılmadığı henüz kaydedilmedi${donemEki(ek)}.`;
+  }
+  const bas = !kalem.vade
+    ? `Toplantı planlandı, günü girilmedi${donemEki(ek)}.`
+    : `Toplantı planlandı${ek.saat ? `, saat ${String(ek.saat)}` : ""}${donemEki(ek)}.`;
+  return `${bas} ${Number(ek.gundemli) === 1 ? "Gündemi yazıldı." : "Gündemi henüz yazılmadı."}`;
+}
+
+/** Kabul edilmiş, deftere işlenmemiş kararlar. Program defterin yerine geçmez: karar el ile yazılır. */
+export function deftereIslenecekCumlesi(ek: PanoKalemi["ek"]): string {
+  return `Kabul edilen ${kalemSayisi(ek)} karar için “deftere işlendi” işareti konmadı${donemEki(ek)}. Karar deftere el ile yazılır (md. 13/5).`;
+}
+
+/** Olağanüstü genel kurulun süresi (md. 13/8). */
+export function olaganustuCagriCumlesi(ek: PanoKalemi["ek"]): string {
+  return `Yönetim kurulunun üye sayısı, yedeklerle birlikte, ${gun(ek.tetik)} günü karar yeter sayısının altına düştü. Olağanüstü genel kurul henüz çağrılmadı; çağrıyı öncelikle yönetim kurulu başkanı ya da okul müdürü yapar.`;
+}
+
+/** Tasdiki eksik defterin türü (sözlük: "Karar Defteri", "Gelen-Giden Evrak Defteri"). */
+export const DEFTER_ADI: Record<string, string> = {
+  KARAR_DEFTERI: "Karar Defteri",
+  GELIR_GIDER_DEFTERI: "Gelir-Gider Defteri",
+  GELEN_GIDEN_EVRAK_DEFTERI: "Gelen-Giden Evrak Defteri",
+};
+export const DIGER_DEFTER_ADI = "Defter";
+export const TASDIK_GIRILMEDI = "Defterin tasdik bilgisi girilmedi.";
+
 /** Bilgi bantları. Kural kopyasının bandı Birlik Dönemi ekranınınkiyle aynı sözdür; bandın bağlantısı
  * Organlar ekranıyla ortak metindir (`organlar/metinler.ts` `DUGME_BIRLIK_DONEMINE_GIT`, "Birlik
  * Dönemi ekranını aç"): gidilen ekranı her rol okur, "aç" yazma eylemi diye okunmaz. */
@@ -261,6 +331,8 @@ const EKRAN_ADI: Record<string, string> = {
   "/birlik-donemi/gecis-kurulumu": "Geçiş Kurulumu",
   "/kullanicilar": "Kullanıcılar",
   "/genel-kurul": "Genel Kurul",
+  "/yk-toplantilari": "Yönetim Kurulu Toplantıları",
+  "/birlik-donemi/defterler": "Defterler",
   "/ayarlar": "Ayarlar",
 };
 const SEKME_ADI: Record<string, string> = {
@@ -297,6 +369,12 @@ export function kalemBasligi(kalem: PanoKalemi): string {
     IBRA_BILDIRIMI: IBRA_BILDIRIMI_BASLIGI,
     TEFBIS_GIRISI: TEFBIS_BASLIKLARI[String(kalem.ek.yukumluluk)] ?? TEFBIS_GIRISI_BASLIGI,
     DONEM_ONAYI: DONEM_ONAYI_BASLIGI,
+    YK_AYLIK_TOPLANTI: YK_AYLIK_TOPLANTI_BASLIGI,
+    YK_TOPLANTISI:
+      kalem.ek.durum === "SONUC_BEKLIYOR" ? YK_SONUC_BEKLIYOR_BASLIGI : YK_TOPLANTISI_BASLIGI,
+    DEFTERE_ISLENECEK_KARAR: DEFTERE_ISLENECEK_BASLIGI,
+    YK_DEVAMSIZLIK: YK_DEVAMSIZLIK_BASLIGI,
+    YK_OLAGANUSTU_CAGRI: YK_OLAGANUSTU_CAGRI_BASLIGI,
   };
   return basliklar[kalem.kod as IsKodu] ?? "";
 }
@@ -316,6 +394,13 @@ export function kalemAciklamasi(kalem: PanoKalemi): string {
       return hesapOnerisiCumlesi(kalem.ek);
     case "YARIM_TASLAK":
       return taslakCumlesi(String(kalem.ek.baglam));
+    case "YK_TOPLANTISI":
+      return ykToplantisiCumlesi(kalem);
+    case "DEFTERE_ISLENECEK_KARAR":
+      return deftereIslenecekCumlesi(kalem.ek);
+    case "YK_OLAGANUSTU_CAGRI":
+      return olaganustuCagriCumlesi(kalem.ek);
+    case "YK_DEVAMSIZLIK":
     case "YEDEK_CAGRISI":
       return yedekCagrisiCumlesi(kalem);
     case "GK_OLAGAN":
@@ -337,15 +422,21 @@ export function kalemAciklamasi(kalem: PanoKalemi): string {
   }
 }
 
-/** "Tamamlanacaklar" satırının metni: uyum satırının iletisi ya da okul kartının satırı. */
-export function tamamlanacakMetni(kalem: Pick<PanoKalemi, "kod" | "metin">): string {
+/** "Tamamlanacaklar" satırının metni: uyum satırının iletisi, okul kartının satırı ya da tasdiki eksik
+ * defter (defterin adı önde; dönemin kural sürümü tasdik kuralını taşımıyorsa genel cümle). */
+export function tamamlanacakMetni(kalem: Pick<PanoKalemi, "kod" | "metin" | "ek">): string {
+  if (kalem.kod === "DEFTER_TASDIKI") {
+    const ad = DEFTER_ADI[String(kalem.ek.defter)] ?? DIGER_DEFTER_ADI;
+    return `${ad}: ${kalem.metin || TASDIK_GIRILMEDI}`;
+  }
   return kalem.kod === "VERI_SORUMLUSU" ? VERI_SORUMLUSU_TAMAMLANACAK : kalem.metin;
 }
 
-/** "Son gün 22.10.2026" ya da "Süresi doldu · 17.10.2026". */
-export function vadeCumlesi(kalem: Pick<PanoKalemi, "vade" | "gecikti">): string {
+/** "Son gün 22.10.2026" ya da "Süresi doldu · 17.10.2026"; toplantıda "Toplantı günü 03.11.2026". */
+export function vadeCumlesi(kalem: Pick<PanoKalemi, "kod" | "vade" | "gecikti">): string {
   if (!kalem.vade) return "";
   const gun = formatDate(kalem.vade);
+  if (kalem.kod === "YK_TOPLANTISI") return `${TOPLANTI_GUNU_ETIKETI} ${gun}`;
   return kalem.gecikti ? `${SURESI_DOLDU} · ${gun}` : `${SON_GUN_ETIKETI} ${gun}`;
 }
 

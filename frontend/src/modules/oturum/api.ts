@@ -47,6 +47,7 @@ export const YETENEK_ADLARI = [
   "donem_gecisi_onayi",
   "eokul_aktarimi",
   "erisim_gunlugu",
+  "evrak_dokumu_uretme",
   "evrak_kaydi",
   "genel_kurul_cagri",
   "genel_kurul_dosya_eki",
@@ -61,6 +62,8 @@ export const YETENEK_ADLARI = [
   "iki_depo",
   "ilk_gorev_bolumu_yazma",
   "kapali_gun_yazma",
+  "karar_bagi_yazma",
+  "karar_defteri_yazma",
   "karar_taslagi_uretme",
   "kisi_yazma",
   "kisisel_veri_ciktisi",
@@ -76,7 +79,10 @@ export const YETENEK_ADLARI = [
   "toplanti_gunu_yazma",
   "uyelik_dusurme",
   "veli_listesi",
+  "yedek_cagri_yazisi",
   "yillik_is_takvimi_uretme",
+  "yk_toplanti_evraki",
+  "yk_toplanti_yazma",
   "yol_haritasi",
 ] as const;
 

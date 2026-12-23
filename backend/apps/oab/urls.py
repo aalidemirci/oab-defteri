@@ -148,7 +148,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
         views.MembershipDropView.as_view(),
         name="oab-membership-drop",
     ),
-    # Yönetim kurulu kararı ve karar defteri (F3a-3; ekranları F3a-4b'de).
+    # Yönetim kurulu kararı ve karar defteri (F3a-3).
     path(
         "yk-meetings/<int:pk>/decisions/",
         views.YkMeetingDecisionsView.as_view(),
@@ -238,7 +238,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
         views.E03DocumentView.as_view(),
         name="oab-document-e03",
     ),
-    # Yönetim kurulu evrakı (F3a-4a; düğmeleri F3a-4b'nin ekranlarında).
+    # Yönetim kurulu evrakı (F3a-4a).
     path(
         "yk-meetings/<int:pk>/documents/e15/",
         views.E15DocumentView.as_view(),

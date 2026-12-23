@@ -380,6 +380,7 @@ def _kabul_e63(yakalanan: list[evrak.Belge]) -> None:
     assert [s[0] for s in isler.satirlar] == [
         "Kişiler, Organlar, Temsilciler: birlik kişileri, üyelik ve temsilci kaydı",
         "Genel Kurul: dosya ekleri",
+        "Yönetim Kurulu Toplantıları: toplantı, katılım, karar taslağı ve sonucu",
         "Genel Bakış: son oturumun kontrolü (“Kontrol ettim”)",
         "Gelen-Giden Evrak: defter, gelen ve giden kayıt, ek, programın hazırladığı resmî yazının "
         "kaydı",
@@ -880,8 +881,8 @@ def test_e63_bugunku_isler_yalniz_etkin_satirlardadir() -> None:
     kod ve kullanılmaz kısaltma (YK, DK, M1…) yoktur; her rolün işleri `etkin_hucreler`
     sırasıyladır. Uçları bağlı ama ekranı henüz olmayan satır (`EKRANSIZ_SATIRLAR`) basılmaz, adı
     yazılmaz; liste bayatlamaz (her biri etkin bir satırdır, gerekçesi vardır). F2 11a'da Genel Kurul
-    ve Gelen-Giden Evrak buradaydı, 11b'de ekranlarıyla çıktı; bugün yönetim kurulu
-    toplantıları (M4) oradadır (F3a-2; ekranı F3a-4b)."""
+    ve Gelen-Giden Evrak, F3a-2'de yönetim kurulu toplantıları (M4) buradaydı; ekranlarıyla (F2 11b,
+    F3a-4b) çıktılar, bugün liste boştur."""
     etkin = {satir for rol in ROLLER for satir in etkin_hucreler(rol)}
     ekransiz = set(e63.EKRANSIZ_SATIRLAR)
     assert ekransiz <= etkin
@@ -968,7 +969,10 @@ def test_e63_her_rolun_pusulasi_bugunku_islerdir() -> None:
     çağrısı. F2 12. adım: Genel Bakış'ta takvim işinin "Yapıldı" işareti (program yöneticisi ve
     sekreter). F2 kapısı (kullanıcı kararı S7 (a)): yeni birlik döneminde yönetim kurulunun ilk görev
     bölümü program yöneticisi ve sekreterin, sonraki görev bölümleri ve yedek çağrısı yalnız
-    sekreterin. Sonraki fazların işleri hiçbir pusulada yoktur."""
+    sekreterin. F3a-4b: Yönetim Kurulu Toplantıları (program yöneticisi ve yönetim kurulu rolleri; "deftere
+    işlendi" işareti, karar defterinin kaydı ve belgeler sekreterin), karar bağları (sekreter), yedeğin çağrı
+    yazısı (çağrıyı yapan rol) ve deftere geçirilecek kayıtların dökümü (program yöneticisi ve sekreter).
+    Sonraki fazların işleri hiçbir pusulada yoktur."""
     kendi = "Kendi parolanızı değiştirme, Kilitle, Çık"
     son_oturum = "Genel Bakış: son oturumun kontrolü (“Kontrol ettim”)"
     birlik_kisileri = "Kişiler, Organlar, Temsilciler: birlik kişileri, üyelik ve temsilci kaydı"
@@ -979,6 +983,8 @@ def test_e63_her_rolun_pusulasi_bugunku_islerdir() -> None:
         "Gelen-Giden Evrak: defter, gelen ve giden kayıt, ek, programın hazırladığı resmî yazının "
         "kaydı"
     )
+    dokum = "deftere geçirilecek kayıtların dökümü"
+    yk_toplantilari = "Yönetim Kurulu Toplantıları: toplantı, katılım, karar taslağı ve sonucu"
     beklenen = {
         AccountRole.YONETICI: (
             "Okul bilgileri, ders yılı ve dönemler, kapalı günler, birlik dönemi ve geçiş kurulumu, "
@@ -986,11 +992,12 @@ def test_e63_her_rolun_pusulasi_bugunku_islerdir() -> None:
             "Kişiler, Organlar, Temsilciler: öğretmen ve diğer personel kaydı, e-Okul aktarımı, "
             "ayrılış havuzu, birlik kişileri, veli listesinden birlik kişisi ekleme, üyelik ve "
             "temsilci kaydı, yeni birlik döneminde yönetim kurulunun ilk görev bölümü, Denetleme "
-            "Kurulu yedeğinin çağrısı, üyeliğin düşmesi, görev bölümü evrakı ve temsilci çizelgesi",
+            "Kurulu yedeğinin çağrısı ve çağrı yazısı, üyeliğin düşmesi, görev bölümü evrakı ve temsilci çizelgesi",
             f"Genel Kurul: {sihirbaz}, çağrı, iptal ve üyelerin başvuru yazısının bağı, dosya "
             "ekleri, belgelerin üretimi",
+            yk_toplantilari,
             f"{son_oturum}, yıllık iş takviminin basımı, takvim işinin “Yapıldı” işareti",
-            gelen_giden,
+            f"{gelen_giden}, {dokum}",
             "Kullanıcılar: hesap açma, kapama, askıdan çıkarma, parola sıfırlama, hesap teslim "
             "pusulası",
             "Güvenlik: kurtarma anahtarı, şifreli yedek, yedekten geri yükleme, yedek raporu, "
@@ -1004,6 +1011,7 @@ def test_e63_her_rolun_pusulasi_bugunku_islerdir() -> None:
         AccountRole.BASKAN: (
             birlik_kisileri,
             "Genel Kurul: çağrı, dosya ekleri, belgelerin üretimi",
+            yk_toplantilari,
             son_oturum,
             gelen_giden,
             kendi,
@@ -1011,6 +1019,7 @@ def test_e63_her_rolun_pusulasi_bugunku_islerdir() -> None:
         AccountRole.BASKAN_YARDIMCISI: (
             birlik_kisileri,
             "Genel Kurul: dosya ekleri",
+            yk_toplantilari,
             son_oturum,
             gelen_giden,
             kendi,
@@ -1018,17 +1027,21 @@ def test_e63_her_rolun_pusulasi_bugunku_islerdir() -> None:
         AccountRole.MUHASIP: (
             birlik_kisileri,
             "Genel Kurul: dosya ekleri",
+            yk_toplantilari,
             son_oturum,
             gelen_giden,
             kendi,
         ),
         AccountRole.SEKRETER: (
             "Kişiler, Organlar, Temsilciler: birlik kişileri, üyelik ve temsilci kaydı, yeni birlik "
-            "döneminde yönetim kurulunun ilk görev bölümü, sonraki görev bölümleri ve yedek "
-            "çağrısı, üyeliğin düşmesi, görev bölümü evrakı ve temsilci çizelgesi",
-            f"Genel Kurul: {sihirbaz}, çağrı, dosya ekleri, belgelerin üretimi",
+            "döneminde yönetim kurulunun ilk görev bölümü, sonraki görev bölümleri, yedek "
+            "çağrısı ve çağrı yazısı, yedek çağrısı ve temsilci kararının bağlanması, üyeliğin düşmesi, görev bölümü evrakı ve temsilci çizelgesi",
+            f"Genel Kurul: {sihirbaz}, çağrı, çağrı kararının bağlanması, dosya ekleri, belgelerin "
+            "üretimi",
+            f"{yk_toplantilari}, kararın “deftere işlendi” işareti, karar defterinin kaydı "
+            "(Defterler), belgelerin üretimi",
             f"{son_oturum}, takvim işinin “Yapıldı” işareti",
-            gelen_giden,
+            f"{gelen_giden}, {dokum}",
             kendi,
         ),
         AccountRole.DENETLEME_KURULU: (
@@ -1046,10 +1059,11 @@ def test_e63_her_rolun_pusulasi_bugunku_islerdir() -> None:
     assert set(beklenen) == set(ROLLER)
     # Organlar ve temsilciler F1c 11. adımın ikinci parçasında ekranlarıyla geldi: "organ" ve
     # "temsilci" gelecek işler arasından çıktı. F2 11b: genel kurul, kural sürümü güncellemesi ve
-    # yıllık iş takvimi ekranlarıyla geldi; "genel kurul", "kural sürümü" ve "takvim" çıktı.
+    # yıllık iş takvimi ekranlarıyla geldi; "genel kurul", "kural sürümü" ve "takvim" çıktı. F3a-4b: yönetim kurulu
+    # kararı ekranıyla geldi; "karar" çıktı.
     gelecek = re.compile(
         r"(?i)hesap geçişi|anahtarının yenilenmesi|küçük alım|"
-        r"bağışçı|uyum kaydı|karar|gelir-gider|harcama|bütçe|kantin|servis|"
+        r"bağışçı|uyum kaydı|gelir-gider|harcama|bütçe|kantin|servis|"
         r"denetim planı|müdür yazısı|devir-teslim|öğrenci"
     )
     for rol, isler in beklenen.items():

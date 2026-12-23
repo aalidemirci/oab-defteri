@@ -274,6 +274,7 @@ BUGUNKU_ISLER: Final[Mapping[Satir, BugunkuIs]] = {
                 "oab-assembly-minutes-complete",
             ),
             _parca("çağrı", "oab-assembly-call"),
+            _parca("çağrı kararının bağlanması", "oab-assembly-call-decision"),
             _parca(
                 "iptal ve üyelerin başvuru yazısının bağı",
                 "oab-assembly-cancel",
@@ -330,12 +331,23 @@ BUGUNKU_ISLER: Final[Mapping[Satir, BugunkuIs]] = {
             _parca(
                 "yeni birlik döneminde yönetim kurulunun ilk görev bölümü", "oab-yk-duty-assignment"
             ),
+            # Çağrı yazısı (F3a-4b) çağrıyı yapan rolündür: uç ikisine açıktır, servis kurula göre daraltır.
             _parca(
-                "sonraki görev bölümleri ve yedek çağrısı",
+                "sonraki görev bölümleri, yedek çağrısı ve çağrı yazısı",
                 "oab-yk-duty-assignment",
                 "oab-membership-substitute-call-yk",
+                "oab-document-e65",
             ),
-            _parca("Denetleme Kurulu yedeğinin çağrısı", "oab-membership-substitute-call-dk"),
+            _parca(
+                "Denetleme Kurulu yedeğinin çağrısı ve çağrı yazısı",
+                "oab-membership-substitute-call-dk",
+                "oab-document-e65",
+            ),
+            _parca(
+                "yedek çağrısı ve temsilci kararının bağlanması",
+                "oab-membership-call-decision",
+                "oab-membership-representative-decision",
+            ),
             _parca("üyeliğin düşmesi", "oab-membership-drop"),
             _parca(
                 "görev bölümü evrakı ve temsilci çizelgesi",
@@ -345,6 +357,38 @@ BUGUNKU_ISLER: Final[Mapping[Satir, BugunkuIs]] = {
             ),
         ),
         baslik="Kişiler, Organlar, Temsilciler",
+    ),
+    # Yönetim Kurulu Toplantıları ekranı (F3a-4b). Toplantı ve karar taslağı satırın bütün yazarlarının;
+    # "deftere işlendi", sakat karar, sayfa fotoğrafı, karar defterinin kaydı (Birlik Dönemi → Defterler)
+    # ve evrak yalnız sekreterindir (²; tasarım §7.2).
+    Satir.M4: BugunkuIs(
+        (
+            _parca(
+                "toplantı, katılım, karar taslağı ve sonucu",
+                "oab-yk-meeting-list",
+                "oab-yk-meeting-attendance",
+                "oab-yk-meeting-result",
+                "oab-yk-meeting-cancel",
+                "oab-yk-meeting-decisions",
+                "oab-decision-detail",
+                "oab-decision-result",
+                "oab-decision-cancel",
+            ),
+            _parca(
+                "kararın “deftere işlendi” işareti",
+                "oab-decision-book-entry",
+                "oab-yk-meeting-defective-decision",
+                "oab-decision-page-photo",
+            ),
+            _parca(
+                "karar defterinin kaydı (Defterler)",
+                "oab-decision-book-list",
+                "oab-decision-book-detail",
+                "oab-decision-book-status",
+            ),
+            _parca("belgelerin üretimi", "oab-document-e15", "oab-document-e16"),
+        ),
+        baslik="Yönetim Kurulu Toplantıları",
     ),
     # Satırda iki ekran vardır (Genel Bakış'ın kartı ve Organlar → Denetleme Kurulu): başlık yerine
     # parçalar ekranın adıyla başlar.
@@ -382,10 +426,16 @@ BUGUNKU_ISLER: Final[Mapping[Satir, BugunkuIs]] = {
     # Gelen-Giden Evrak ekranı (F2 11b; M10: program yöneticisi ve yönetim kurulu rolleri).
     Satir.M10: BugunkuIs(
         (
-            _parca("defter", "oab-document-book-list"),
+            _parca(
+                "defter",
+                "oab-document-book-list",
+                "oab-document-book-detail",
+                "oab-document-book-status",
+            ),
             _parca("gelen ve giden kayıt", "oab-document-record-list"),
             _parca("ek", "oab-document-record-attachments"),
             _parca("programın hazırladığı resmî yazının kaydı", "oab-document-outgoing-record"),
+            _parca("deftere geçirilecek kayıtların dökümü", "oab-document-e23"),
         ),
         baslik="Gelen-Giden Evrak",
     ),
@@ -476,34 +526,6 @@ ADSIZ_UCLAR: Final[Mapping[str, str]] = {
         "Kendi parola yenilenme bildiriminin “Gördüm”ü; bildirim kendiliğinden açılır, ayrı iş "
         "değildir."
     ),
-    # F3a-3: uçlar bağlandı, ekranları F3a-4b'dedir; ekran gelince satırlarının parçası olur.
-    "oab-membership-call-decision": (
-        "Yedek çağrısına kararının sonradan bağlanması; ekranı henüz yoktur, bugün "
-        "programda yapılabilen iş diye yazılmaz."
-    ),
-    "oab-membership-representative-decision": (
-        "Temsilciye görevlendirme kararının sonradan bağlanması; ekranı henüz yoktur, bugün "
-        "programda yapılabilen iş diye yazılmaz."
-    ),
-    "oab-assembly-call-decision": (
-        "Genel kurul çağrısına kararının sonradan bağlanması; ekranı henüz yoktur, bugün "
-        "programda yapılabilen iş diye yazılmaz."
-    ),
-    "oab-document-book-detail": (
-        "Gelen-giden evrak defteri bilgisinin düzeltilmesi; ekranı henüz yoktur, bugün "
-        "programda yapılabilen iş diye yazılmaz."
-    ),
-    "oab-document-book-status": (
-        "Gelen-giden evrak defterinin durumunun yazılması; ekranı henüz yoktur, bugün "
-        "programda yapılabilen iş diye yazılmaz."
-    ),
-    "oab-document-e23": (
-        "Gelen-giden evrak defterine geçirilecek kayıtların dökümü; ekranı henüz yoktur, bugün "
-        "programda yapılabilen iş diye yazılmaz."
-    ),
-    "oab-document-e65": (
-        "Yedek üyenin çağrı yazısı; ekranı henüz yoktur, bugün programda yapılabilen iş diye yazılmaz."
-    ),
     # F2 11b: uç var, ekranı yoktur (seçimin biçimi seçim sonucu penceresinde gider; sonradan girilmesi
     # ya da düzeltilmesi için düğme yok). Ekran gelince Genel Kurul satırının parçası olur, buradan çıkar.
     "oab-agenda-item-election-form": (
@@ -516,13 +538,8 @@ ADSIZ_UCLAR: Final[Mapping[str, str]] = {
 #: satırları basmaz, satırın yazma uçları adlanmaz (orkestratör maddesi F-4: yalnız bugün ekranı ya
 #: da düğmesi olan işler yazılır; sözlük "Hesap teslim pusulası (F1b)"). F2 11a'da Genel Kurul ve
 #: Gelen-Giden Evrak buradaydı; 11b'de ekranlarıyla `BUGUNKU_ISLER`'e geçtiler (F1c 11b emsali). Liste
-#: yalnız gerekçeyle büyür.
-EKRANSIZ_SATIRLAR: Final[Mapping[Satir, str]] = {
-    Satir.M4: (
-        "Yönetim kurulu toplantılarının (F3a-2), kararlarının ve karar defterinin (F3a-3), "
-        "evrakının (F3a-4a) uçları bağlandı; ekranı F3a-4b'dedir."
-    ),
-}
+#: yalnız gerekçeyle büyür; F3a-4b'de Yönetim Kurulu Toplantıları da ekranıyla çıktı, bugün boştur.
+EKRANSIZ_SATIRLAR: Final[Mapping[Satir, str]] = {}
 
 
 def isler(rol: str) -> tuple[str, ...]:

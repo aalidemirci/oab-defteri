@@ -676,7 +676,7 @@ class YkDutyAssignmentView(APIView):
 
 
 # ---------------------------------------------------------------------------
-# Yönetim kurulu toplantıları (M4; tasarım §7.2; plan F3a-2). Ekranı F3a-4b'dedir. Denetleme Kurulu
+# Yönetim kurulu toplantıları (M4; tasarım §7.2; plan F3a-2). Ekranı Yönetim Kurulu Toplantıları'dır. Denetleme Kurulu
 # toplantısı bu uçlardan ne okunur ne yazılır (M8).
 # ---------------------------------------------------------------------------
 def _yk_toplantilari() -> Any:
@@ -1254,7 +1254,7 @@ class E03DocumentView(_EvrakUretimView):
 
 
 # ---------------------------------------------------------------------------
-# E15, E16, E23, E65 (F3a-4a; düğmeleri F3a-4b'nin ekranlarında). Üreten rol serviste yeniden daraltılır.
+# E15, E16, E23, E65 (F3a-4a; düğmeleri ilgili ekranlarda). Üreten rol serviste yeniden daraltılır.
 # ---------------------------------------------------------------------------
 def _yk_evraki_uret(kod: str, konu: Any, *, yil: int | None = None) -> Response:
     with _hizmet_hatalari(), _depo_yazma_hatalari():

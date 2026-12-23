@@ -663,6 +663,136 @@ describe("F2 kalemleri", () => {
   });
 });
 
+// ---------------------------------------------------------------------------
+// F3a: yönetim kurulunun toplantıları, kararları ve defterler (plan F3 §6.3)
+// ---------------------------------------------------------------------------
+const AYLIK = kalem({
+  kod: "YK_AYLIK_TOPLANTI",
+  vade: "2026-11-30",
+  rota: "/yk-toplantilari",
+  sekme: "",
+  metin: "Bu ay yönetim kurulu toplantısı kaydı henüz yok.",
+  atif: "md. 13/3",
+});
+const PLANLI = kalem({
+  kod: "YK_TOPLANTISI",
+  vade: "2026-11-12",
+  rota: "/yk-toplantilari",
+  sekme: "",
+  ek: { durum: "PLANLI", saat: "15:00", gundemli: 0, donem_adi: "", yk_toplanti: 12 },
+});
+const SONUCSUZ = kalem({
+  ...PLANLI,
+  vade: "2026-11-03",
+  ek: { ...PLANLI.ek, durum: "SONUC_BEKLIYOR", donem_adi: "uydurma dönem" },
+});
+const KARARLAR = kalem({
+  kod: "DEFTERE_ISLENECEK_KARAR",
+  rota: "/yk-toplantilari",
+  sekme: "",
+  ek: { sayi: 2, donem_adi: "" },
+});
+const DEVAMSIZLIK = kalem({
+  kod: "YK_DEVAMSIZLIK",
+  rota: "/yk-toplantilari",
+  sekme: "",
+  metin: "Uydurma devamsızlık iletisi.",
+  atif: "md. 13/6",
+  ek: { sayi: 2 },
+});
+const OLAGANUSTU = kalem({
+  kod: "YK_OLAGANUSTU_CAGRI",
+  vade: "2026-11-10",
+  gecikti: true,
+  rota: "/genel-kurul",
+  sekme: "",
+  atif: "md. 13/8",
+  ek: { tetik: "2026-10-10" },
+});
+const TASDIK = kalem({
+  kod: "DEFTER_TASDIKI",
+  rota: "/birlik-donemi/defterler",
+  sekme: "",
+  metin: "Uydurma tasdik iletisi.",
+  atif: "md. 23/2",
+  ek: { defter: "KARAR_DEFTERI" },
+});
+
+describe("F3a kalemleri", () => {
+  it("toplantı kalemi son gün değil toplantı günü söyler; günü geçince “Süresi doldu” yazılmaz", async () => {
+    papi.kalemler.mockResolvedValue(
+      yanit({ isler: [SONUCSUZ, OLAGANUSTU, PLANLI, KARARLAR, DEVAMSIZLIK], tamamlanacaklar: [] }),
+    );
+    bas();
+    const bolum = await screen.findByRole("region", { name: HAFTA_BASLIGI });
+    const [sonucsuz, olaganustu, planli, kararlar, devamsizlik] =
+      within(bolum).getAllByRole("link");
+    expect(sonucsuz).toHaveTextContent("Sonucu yazılmamış yönetim kurulu toplantısı");
+    expect(sonucsuz).toHaveTextContent("Toplantı günü 03.11.2026");
+    expect(sonucsuz).toHaveTextContent("henüz kaydedilmedi (uydurma dönem).");
+    expect(sonucsuz).not.toHaveTextContent(/Son gün|Süresi doldu/);
+    expect(olaganustu).toHaveAttribute("href", "/genel-kurul");
+    expect(olaganustu).toHaveTextContent("Süresi doldu · 10.11.2026");
+    expect(olaganustu).toHaveTextContent("10.10.2026 günü karar yeter sayısının altına düştü");
+    expect(olaganustu).toHaveTextContent("Dayanak: md. 13/8");
+    expect(planli).toHaveAttribute("href", "/yk-toplantilari?toplanti=12");
+    expect(planli).toHaveTextContent("Toplantı planlandı, saat 15:00. Gündemi henüz yazılmadı.");
+    expect(planli).toHaveTextContent("Yönetim Kurulu Toplantıları");
+    expect(kararlar).toHaveTextContent(
+      "Kabul edilen 2 karar için “deftere işlendi” işareti konmadı. Karar deftere el ile yazılır (md. 13/5).",
+    );
+    expect(devamsizlik).toHaveTextContent("Uydurma devamsızlık iletisi. (2 üye)");
+  });
+
+  it("ayın toplantısı: haftada ayın son haftasına dek çıkmaz, ayda çıkar", () => {
+    expect(gorunenIsler(yanit({ isler: [AYLIK] }))).toEqual([]);
+    expect(gorunenIsler(yanit({ isler: [AYLIK], gorunum: "ay" }))).toEqual([AYLIK]);
+    expect(kalemAciklamasi(AYLIK)).toBe(AYLIK.metin);
+  });
+
+  it("günü ya da gündemi olan toplantının cümlesi", () => {
+    expect(kalemAciklamasi({ ...PLANLI, vade: null, ek: { ...PLANLI.ek, saat: "" } })).toBe(
+      "Toplantı planlandı, günü girilmedi. Gündemi henüz yazılmadı.",
+    );
+    expect(kalemAciklamasi({ ...PLANLI, ek: { ...PLANLI.ek, gundemli: 1 } })).toBe(
+      "Toplantı planlandı, saat 15:00. Gündemi yazıldı.",
+    );
+  });
+
+  it("tasdiki eksik defter: adı önde, kuralsız satırda genel cümle; Defterler'e götürür", async () => {
+    const evrak = { ...TASDIK, metin: "", atif: "", ek: { defter: "GELEN_GIDEN_EVRAK_DEFTERI" } };
+    papi.kalemler.mockResolvedValue(yanit({ isler: [], tamamlanacaklar: [TASDIK, evrak] }));
+    bas();
+    const bolum = await screen.findByRole("region", { name: TAMAMLANACAKLAR_BASLIGI });
+    const [karar, gelen] = within(bolum).getAllByRole("link");
+    expect(karar).toHaveAttribute("href", "/birlik-donemi/defterler");
+    expect(karar).toHaveTextContent("Karar Defteri: Uydurma tasdik iletisi.");
+    expect(karar).toHaveTextContent("Dayanak: md. 23/2");
+    expect(gelen).toHaveTextContent(
+      "Gelen-Giden Evrak Defteri: Defterin tasdik bilgisi girilmedi.",
+    );
+    expect(gelen).not.toHaveTextContent("Dayanak");
+  });
+
+  it("yarım karar metni gerekçe kutusu diye söylenmez; öteki kutular ekranıyla adlanır", () => {
+    expect(taslakCumlesi("yonetim_kurulu.karar_metni")).toBe(
+      "Yönetim Kurulu Toplantıları → karar metni: kaydedilmemiş metin var.",
+    );
+    expect(taslakCumlesi("defterler.karar_defteri")).toBe(
+      "Defterler → karar defteri: gerekçe kutusunda kaydedilmemiş metin var.",
+    );
+  });
+
+  it("sözlük: kurul adı açık yazılır, belge kodu ve kural kimliği çıkmaz", () => {
+    for (const k of [AYLIK, PLANLI, SONUCSUZ, KARARLAR, DEVAMSIZLIK, OLAGANUSTU]) {
+      expect(kalemBasligi(k)).not.toBe("");
+      expect(`${kalemBasligi(k)} ${kalemAciklamasi(k)}`).not.toMatch(
+        /\b(YK|DK|E\d\d)\b|yonetim_kurulu|undefined/,
+      );
+    }
+  });
+});
+
 describe("takvim kaleminin “Yapıldı” işareti", () => {
   function basYetkili(yetenekler: string[]) {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });

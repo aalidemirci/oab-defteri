@@ -7,8 +7,8 @@
 // yedeğini program yöneticisi çağırır; görev alma engelinin dayanağını yalnız program yöneticisi ve
 // yönetim kurulu rolleri okur; aylık toplantı günü kural değildir; belge kartları). Sert engeller
 // CLAUDE.md altın kural 3'teki listedir. Alıntılar `docs/mevzuat/meb-okul-aile-birligi-yonetmeligi.md`
-// ile birebirdir (md. 12/3, 13/6, 14/5). Yönetim kurulu toplantılarının ekranı yoktur, vaat edilmez;
-// genel kurulun seçimi Genel Kurul ekranındadır (F2). Düğmelerin hangi hesapta göründüğü ekranın
+// ile birebirdir (md. 12/3, 13/6, 14/5). Toplantılar ve kararlar Yönetim Kurulu
+// Toplantıları ekranındadır (F3a), kendi bölümünde anlatılır; genel kurulun seçimi Genel Kurul ekranındadır (F2). Düğmelerin hangi hesapta göründüğü ekranın
 // yeteneklerine bağlıdır; bölüm her adımı anlatır, kimin yaptığını ekranın kendi cümlesiyle söyler.
 // F2: genel kurulun seçimi (`YK_SECIM_NOTU`, `DK_SECIM_NOTU`), görev bölümü süresinin genel kurulun
 // yapıldığı günden sayılması (plan F2 §7 U6), olağanüstü genel kurulun seçimiyle eski yönetim kurulu
@@ -45,11 +45,14 @@ import {
   BOLUM_ASILLAR,
   BOLUM_OTEKI,
   BOLUM_YEDEKLER,
+  CAGRI_YAZISI_ACIKLAMASI,
+  CAGRI_YAZISI_ADI,
   CIP_DEVRALINAN,
   CIP_ENGEL,
   CIP_ERTELENDI,
   DAYANAK_OKUMA_NOTU,
   DUGME_BILGILER,
+  DUGME_CAGRI_KARARI_BAGLA,
   DUGME_DAYANAK,
   DUGME_DK_GOREV_BOLUMU,
   DUGME_DUSUR,
@@ -59,9 +62,12 @@ import {
   DUGME_KOMISYON_UYESI_EKLE,
   DUGME_OGRETMEN_EKLE,
   DUGME_YEDEK_CAGIR,
+  DUGME_YK_TOPLANTILARI,
   DUSME_TURU_TR,
   ERTELE_YARDIMI,
   KADRO_UYARILARI_BASLIGI,
+  KARAR_BAGI_ACIKLAMASI,
+  KARAR_NEREDE,
   ONERILER_BASLIGI,
   ORGANLAR_BASLIGI,
   SEKME_ALIM,
@@ -69,6 +75,7 @@ import {
   SEKME_YK,
   TOPLANTI_GUNU_BASLIGI,
 } from "../../organlar/metinler";
+import { DUGME_EVRAK_KAYDI } from "../../genel-kurul/metinler";
 import { useYetki } from "../../oturum/yetki";
 import {
   DONEM_KILIDI_BASLIGI,
@@ -209,11 +216,32 @@ export default function Organlar(bolum: BolumProps) {
         Yedek üye, penceresindeki “{DUGME_YEDEK_CAGIR}” düğmesiyle çağrılır. Yönetim kurulunda
         yedekler oy sırasıyla çağrılır; sıra dışı çağrı gerekçe ister.{" "}
         <strong>{ALAN_YEDEK_KARARI}</strong> alanında yalnız kabul edilmiş ya da karar defterine
-        işlenmiş yönetim kurulu kararı bağlanabilir; karar bağlanmadan yapılan çağrı gerekçe ister.
-        Yeni bileşimle kurul bir hafta içinde yeniden görev dağılımı yapar. Denetleme Kurulunun
-        yedeği yönetim kurulu kararı gerekmeden çağrılır ve kendi koltuğunun asıl yerine geçer;
-        öğretmen üye başka kurumda dört aydan fazla süreli görevlendirilirse yerine yedeği çağrılır
-        (md. 14/6).
+        işlenmiş yedek çağırma kararı seçilebilir. {KARAR_NEREDE} Karar bağlanmadan yapılan çağrı
+        gerekçe ister. Yeni bileşimle kurul bir hafta içinde yeniden görev dağılımı yapar. Denetleme
+        Kurulunun yedeği yönetim kurulu kararı gerekmeden çağrılır ve kendi koltuğunun asıl yerine
+        geçer; öğretmen üye başka kurumda dört aydan fazla süreli görevlendirilirse yerine yedeği
+        çağrılır (md. 14/6).
+      </p>
+      {yetki.acik("karar_bagi_yazma") ? (
+        <p>
+          Karar çağrıdan sonra programa girildiyse sekreter, çağrılan üyenin penceresindeki “
+          {DUGME_CAGRI_KARARI_BAGLA}” düğmesiyle bağlar. {KARAR_BAGI_ACIKLAMASI} Kararın günü
+          çağrıdan sonraysa program gerekçe ister.
+        </p>
+      ) : (
+        <p>Çağrının kararı programa sonradan girildiyse çağrıya sekreter bağlar.</p>
+      )}
+      <p>
+        Çağrılan üyenin penceresinde <strong>{CAGRI_YAZISI_ADI}</strong> belgesinin kartı durur.{" "}
+        {yetki.acik("yedek_cagri_yazisi") ? (
+          <>
+            {CAGRI_YAZISI_ACIKLAMASI} Sıra şöyledir: “{DUGME_OLUSTUR}” → “{DUGME_EVRAK_KAYDI}” → “
+            {DUGME_YENIDEN_OLUSTUR}” → imza ve gönderme. Yönetim kurulu yedeğinin yazısını sekreter,
+            Denetleme Kurulu yedeğinin yazısını program yöneticisi oluşturur.
+          </>
+        ) : (
+          <>Yazıyı, çağrıyı yapan sekreter ya da program yöneticisi oluşturur.</>
+        )}
       </p>
 
       <AltBaslik>Üyeliğin düşmesi ve kaydın iptali</AltBaslik>
@@ -226,9 +254,11 @@ export default function Organlar(bolum: BolumProps) {
       <p>
         “{DUSME_TURU_TR.OLAGANUSTU_GK_SECIMI}” türü elle seçilmez. Yönetim kurulunun üye sayısı
         yedeklerle birlikte karar yeter sayısının altına düşerse başkan ya da okul müdürü bir ay
-        içinde genel kurulu olağanüstü toplantıya çağırır (md. 13/8). Olağanüstü genel kurulun
-        seçtiği yönetim kurulu Genel Kurul ekranında girilince görevdeki eski yönetim kurulu
-        üyelikleri bu türle kendiliğinden düşer; yeni kurul olağan genel kurula kadar görev yapar.
+        içinde genel kurulu olağanüstü toplantıya çağırır (md. 13/8); bu kuralın md. 7/2&apos;den
+        farkı <Ekran to="/kilavuz#yk-toplantilari">Yönetim Kurulu Toplantıları</Ekran> bölümündedir.
+        Olağanüstü genel kurulun seçtiği yönetim kurulu Genel Kurul ekranında girilince görevdeki
+        eski yönetim kurulu üyelikleri bu türle kendiliğinden düşer; yeni kurul olağan genel kurula
+        kadar görev yapar.
       </p>
       <p>
         Yanlış girilmiş kayıt “{DUGME_KAYDI_IPTAL}” düğmesiyle gerekçe yazılarak iptal edilir; kayıt
@@ -282,7 +312,9 @@ export default function Organlar(bolum: BolumProps) {
         Yönetim kurulu eğitim ve öğretim yılı içinde ayda bir toplanır (md. 13/3); günü kurul
         belirler. Yönetim Kurulu sekmesindeki {TOPLANTI_GUNU_BASLIGI} kartına gün serbest metinle
         yazılır (örneğin “her ayın ilk salısı”). Program bu günü karar taslağına yazar, ona bağlı
-        bir kural koymaz.
+        bir kural koymaz. Toplantının kendisi, katılımı ve kararları ayrı ekrandadır: sekmedeki “
+        {DUGME_YK_TOPLANTILARI}” bağlantısı oraya götürür (
+        <Ekran to="/kilavuz#yk-toplantilari">Yönetim Kurulu Toplantıları</Ekran>).
       </p>
 
       <AltBaslik>Görev bölümü belgeleri</AltBaslik>

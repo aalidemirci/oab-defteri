@@ -78,12 +78,14 @@ export function toplantiKadrosu(
 ): Uyelik[] {
   const gun = zaman.slice(0, 10);
   if (!gun) return [...asillar];
+  // Toplantıdan sonra göreve başlayan asıl o günün kadrosunda değildir (sunucu satırını almaz).
+  const gorevde = asillar.filter((u) => (u.promoted_on ?? u.start_date ?? gun) <= gun);
   const oGun = dusenler.filter((u) => {
     if (u.status !== "DUSTU" || (u.seat_type !== "ASIL" && u.promoted_on === null)) return false;
     const baslangic = u.promoted_on ?? u.start_date;
     return (baslangic === null || baslangic <= gun) && u.end_date !== null && u.end_date > gun;
   });
-  return [...asillar, ...oGun];
+  return [...gorevde, ...oGun];
 }
 
 /** Katılım seçimleri → gövdenin satırları (toplantı gününün kadrosu). */
