@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Any
 
@@ -31,6 +31,7 @@ from apps.oab.models import (
     BookStatus,
     ComplianceItem,
     ComplianceKind,
+    MeetingStatus,
     MembershipRole,
     OfficialBook,
     OrganMembership,
@@ -67,6 +68,10 @@ from apps.oab.serializers import (
     ToplantiGunuSerializer,
     YarimMetinSerializer,
     YkGorevBolumuSerializer,
+    YkToplantiKatilimiSerializer,
+    YkToplantisiPlanlaSerializer,
+    YkToplantisiSerializer,
+    YkToplantiSonucuSerializer,
     YkYedekCagrisiSerializer,
 )
 from apps.oab.services import (
@@ -84,6 +89,7 @@ from apps.oab.services import (
     uyelikler,
     uyum,
     yarim_metin,
+    yk_toplantilari,
 )
 from apps.okul import denetim_izi
 from apps.okul.models import CanteenMode
@@ -606,9 +612,9 @@ _YK_GOREV_ALANLARI: dict[str, str] = {
 }
 
 
-def _katilim(satirlar: list[dict[str, Any]]) -> list[gorev_bolumu.KatilimSatiri]:
+def _katilim(satirlar: list[dict[str, Any]]) -> list[kurullar.KatilimSatiri]:
     return [
-        gorev_bolumu.KatilimSatiri(
+        kurullar.KatilimSatiri(
             uyelik=satir["membership"], present=satir["present"], excused=satir["excused"]
         )
         for satir in satirlar
@@ -651,6 +657,140 @@ class YkDutyAssignmentView(APIView):
                 gerekce=gerekce,
             )
         return Response(_gorev_bolumu_yaniti(sonuc), status=status.HTTP_201_CREATED)
+
+
+# ---------------------------------------------------------------------------
+# Yönetim kurulu toplantıları (M4; tasarım §7.2; plan F3a-2). Ekranı F3a-4b'dedir. Denetleme Kurulu
+# toplantısı bu uçlardan ne okunur ne yazılır (M8).
+# ---------------------------------------------------------------------------
+def _yk_toplantilari() -> Any:
+    return oab_modelleri.BoardMeeting.objects.filter(
+        organ=OrganType.YONETIM_KURULU
+    ).prefetch_related("attendances")
+
+
+def _yk_toplanti_yaniti(pk: int) -> dict[str, Any]:
+    """Toplantı ve görevdeki asılların önerileri (md. 13/6 düşme önerisi sonuç yazılınca görünür)."""
+    toplanti = _yk_toplantilari().select_related("term__rule_package").get(pk=pk)
+    return {
+        "toplanti": YkToplantisiSerializer(toplanti).data,
+        "oneriler": _oneriler(selectors.gorevdeki_asillar(toplanti.term, OrganType.YONETIM_KURULU)),
+    }
+
+
+def _kural_okumasi(oku: Callable[[], Any], bos: Any) -> tuple[Any, bool]:
+    """Kurallı okumanın sonucu ve dönemin kural sürümünün kuralı taşıyıp taşımadığı (plan F3 U1): kural
+    okunamazsa okuma açık kalır."""
+    try:
+        return oku(), True
+    except BilinmeyenKural:
+        return bos, False
+    except (YururlukteDegerYok, KuralPaketiKullanilamaz):
+        return bos, True
+
+
+def _cagri_yaniti(cagri: yk_toplantilari.OlaganustuCagri | None) -> dict[str, Any] | None:
+    if cagri is None:
+        return None
+    gecikti = cagri.sonuc["durum"] == "uyari" and not cagri.cagrildi
+    return {
+        "tetik_gunu": cagri.tetik_gunu,
+        "son_gun": cagri.son_gun,
+        "cagrildi": cagri.cagrildi,
+        "gecikti": gecikti,
+        "metin": atifli_metin(cagri.sonuc) if gecikti else "",
+        "atif": cagri.sonuc["atif"],
+    }
+
+
+class YkMeetingListView(APIView):
+    """Yönetim kurulunun toplantıları, ders aylarının toplantı durumu (md. 13/3) ve md. 13/8 süresi;
+    yeni toplantının planlanması."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def get(self, request: Request, pk: int) -> Response:
+        donem = get_object_or_404(_donemler(), pk=pk)
+        aylar, aylik_kural = _kural_okumasi(lambda: yk_toplantilari.aylik_toplantilar(donem), [])
+        cagri, cagri_kural = _kural_okumasi(lambda: yk_toplantilari.olaganustu_cagri(donem), None)
+        return Response(
+            {
+                "toplantilar": YkToplantisiSerializer(
+                    _yk_toplantilari().filter(term=donem), many=True
+                ).data,
+                "aylar": [
+                    {"ay": a.ay, "durum": a.durum, "metin": a.metin, "son_gun": a.son_gun}
+                    for a in aylar
+                ],
+                "olaganustu_cagri": _cagri_yaniti(cagri),
+                "kural_surumu_guncellenmeli": not (aylik_kural and cagri_kural),
+            }
+        )
+
+    def post(self, request: Request, pk: int) -> Response:
+        donem = get_object_or_404(_donemler(), pk=pk)
+        govde = YkToplantisiPlanlaSerializer(data=request.data)
+        govde.is_valid(raise_exception=True)
+        with _hizmet_hatalari():
+            toplanti = kurullar.toplanti_olustur(
+                donem=donem, organ=OrganType.YONETIM_KURULU, **dict(govde.validated_data)
+            )
+        return Response(_yk_toplanti_yaniti(toplanti.pk), status=status.HTTP_201_CREATED)
+
+
+class YkMeetingAttendanceView(APIView):
+    """Toplantının katılım satırları (toplu; biri geçersizse hiçbiri yazılmaz)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def put(self, request: Request, pk: int) -> Response:
+        toplanti = get_object_or_404(_yk_toplantilari(), pk=pk)
+        govde = YkToplantiKatilimiSerializer(data=request.data)
+        govde.is_valid(raise_exception=True)
+        with _hizmet_hatalari():
+            kurullar.katilim_toplu_yaz(
+                toplanti,
+                _katilim(govde.validated_data["katilim"]),
+                gun=govde.validated_data.get("held_on"),
+            )
+        return Response(_yk_toplanti_yaniti(pk))
+
+
+class YkMeetingResultView(APIView):
+    """Planlanmış toplantının sonucu: yapıldı ya da yeter sayı sağlanamadı (md. 13/3)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def post(self, request: Request, pk: int) -> Response:
+        toplanti = get_object_or_404(_yk_toplantilari(), pk=pk)
+        govde = YkToplantiSonucuSerializer(data=request.data)
+        govde.is_valid(raise_exception=True)
+        veri = dict(govde.validated_data)
+        gerekce = _gerekce(veri)
+        yaz = (
+            kurullar.toplanti_yapildi
+            if veri["status"] == MeetingStatus.YAPILDI
+            else kurullar.toplanti_yeter_sayi_yok
+        )
+        with _hizmet_hatalari():
+            yaz(toplanti, held_at=veri["held_at"], gerekce=gerekce)
+        return Response(_yk_toplanti_yaniti(pk))
+
+
+class YkMeetingCancelView(APIView):
+    """Planlanmış toplantının iptali (gerekçe zorunlu)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def post(self, request: Request, pk: int) -> Response:
+        toplanti = get_object_or_404(_yk_toplantilari(), pk=pk)
+        govde = IptalSerializer(data=request.data)
+        govde.is_valid(raise_exception=True)
+        with _hizmet_hatalari():
+            kurullar.toplanti_iptal_et(
+                toplanti, cancel_reason=govde.validated_data["cancel_reason"]
+            )
+        return Response(_yk_toplanti_yaniti(pk))
 
 
 class DkDutyAssignmentView(APIView):

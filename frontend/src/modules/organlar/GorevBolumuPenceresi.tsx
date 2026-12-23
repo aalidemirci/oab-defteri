@@ -69,7 +69,24 @@ const YK_GOREVLERI = [
 
 type YkGorevi = (typeof YK_GOREVLERI)[number][0];
 
-/** Katılım seçimleri → gövdenin satırları (görevdeki her asıl). */
+/** Toplantı gününün kadrosu: görevdeki asıllar ve o gün görevde olup sonradan düşen asıllar (kayıt
+ *  sonradan girilirse sunucu onların katılım satırını da ister). */
+export function toplantiKadrosu(
+  asillar: readonly Uyelik[],
+  dusenler: readonly Uyelik[],
+  zaman: string,
+): Uyelik[] {
+  const gun = zaman.slice(0, 10);
+  if (!gun) return [...asillar];
+  const oGun = dusenler.filter((u) => {
+    if (u.status !== "DUSTU" || (u.seat_type !== "ASIL" && u.promoted_on === null)) return false;
+    const baslangic = u.promoted_on ?? u.start_date;
+    return (baslangic === null || baslangic <= gun) && u.end_date !== null && u.end_date > gun;
+  });
+  return [...asillar, ...oGun];
+}
+
+/** Katılım seçimleri → gövdenin satırları (toplantı gününün kadrosu). */
 export function katilimSatirlari(
   asillar: readonly Uyelik[],
   secim: Record<number, Katilim>,
@@ -150,11 +167,19 @@ interface Props {
   donem: number;
   /** Görevdeki asıllar (seçilmiş asıl ve yedekten çağrılan). */
   asillar: readonly Uyelik[];
+  /** Kurulun öteki kayıtları: toplantı günü görevde olup sonradan düşenler katılım tablosuna girer. */
+  digerleri?: readonly Uyelik[];
   onKapat: () => void;
   onKaydedildi: () => void;
 }
 
-export function YkGorevBolumuPenceresi({ donem, asillar, onKapat, onKaydedildi }: Props) {
+export function YkGorevBolumuPenceresi({
+  donem,
+  asillar,
+  digerleri = [],
+  onKapat,
+  onKaydedildi,
+}: Props) {
   const snackbar = useSnackbar();
   const [zaman, setZaman] = useState("");
   const [yer, setYer] = useState("");
@@ -173,6 +198,8 @@ export function YkGorevBolumuPenceresi({ donem, asillar, onKapat, onKaydedildi }
     { value: "", label: GOREV_DEGISMESIN },
     ...asillar.map((u) => ({ value: String(u.id), label: u.person_name ?? "—" })),
   ];
+
+  const katilimKadrosu = toplantiKadrosu(asillar, digerleri, zaman);
 
   const vazgec = () => {
     ug.sifirla();
@@ -199,7 +226,7 @@ export function YkGorevBolumuPenceresi({ donem, asillar, onKapat, onKaydedildi }
       await organlarApi.ykGorevBolumu(donem, {
         held_at: zaman,
         place: yer.trim(),
-        katilim: katilimSatirlari(asillar, katilim),
+        katilim: katilimSatirlari(katilimKadrosu, katilim),
         ...atananlar,
         ...ug.ek(),
       });
@@ -265,7 +292,7 @@ export function YkGorevBolumuPenceresi({ donem, asillar, onKapat, onKaydedildi }
               </p>
             )}
             <KatilimTablosu
-              asillar={asillar}
+              asillar={katilimKadrosu}
               secim={katilim}
               onSecim={(id, deger) => setKatilim((k) => ({ ...k, [id]: deger }))}
             />
@@ -276,7 +303,13 @@ export function YkGorevBolumuPenceresi({ donem, asillar, onKapat, onKaydedildi }
   );
 }
 
-export function DkGorevBolumuPenceresi({ donem, asillar, onKapat, onKaydedildi }: Props) {
+export function DkGorevBolumuPenceresi({
+  donem,
+  asillar,
+  digerleri = [],
+  onKapat,
+  onKaydedildi,
+}: Props) {
   const snackbar = useSnackbar();
   const [zaman, setZaman] = useState("");
   const [yer, setYer] = useState("");
@@ -287,6 +320,8 @@ export function DkGorevBolumuPenceresi({ donem, asillar, onKapat, onKaydedildi }
   const [busy, setBusy] = useState(false);
   const [hata, setHata] = useState<SayfaHatasi | null>(null);
   const ug = useUyariGerekce("organlar.dk_gorev_bolumu");
+
+  const katilimKadrosu = toplantiKadrosu(asillar, digerleri, zaman);
 
   const vazgec = () => {
     ug.sifirla();
@@ -307,7 +342,7 @@ export function DkGorevBolumuPenceresi({ donem, asillar, onKapat, onKaydedildi }
         held_at: zaman,
         place: yer.trim(),
         baskan: Number(baskan),
-        katilim: katilimSatirlari(asillar, katilim),
+        katilim: katilimSatirlari(katilimKadrosu, katilim),
         denetim_plani: gunler.length > 0 ? gunler : null,
         ...ug.ek(),
       });
@@ -366,7 +401,7 @@ export function DkGorevBolumuPenceresi({ donem, asillar, onKapat, onKaydedildi }
               error={alanHatalari.baskan}
             />
             <KatilimTablosu
-              asillar={asillar}
+              asillar={katilimKadrosu}
               secim={katilim}
               onSecim={(id, deger) => setKatilim((k) => ({ ...k, [id]: deger }))}
             />

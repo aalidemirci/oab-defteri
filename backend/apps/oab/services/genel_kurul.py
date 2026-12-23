@@ -143,7 +143,6 @@ kurul `IPTAL` olur (altın kural 4).
 
 from __future__ import annotations
 
-import calendar
 import hashlib
 import json
 from collections.abc import Mapping, Sequence
@@ -224,9 +223,11 @@ from apps.oab.services import (
     gelen_giden_evrak,
     iz,
     kural_bagi,
+    takvim,
     uyelik_gecisleri,
     uyelikler,
     uyum,
+    yk_toplantilari,
 )
 from apps.okul import denetim_izi, erisim_gunlugu, excel_veli, normalize, rol_izinleri
 from apps.okul.models import (
@@ -399,6 +400,11 @@ ILERI_TARIHLI_TOPLANTI_AKISI: Final = "akis.genel_kurul_ileri_tarihli_toplanti"
 ILERI_TARIHLI_TOPLANTI: Final = (
     "Toplantının günü ({gun}) henüz gelmedi; sonucu toplantı yapıldıktan sonra girilir. Gün yanlış "
     "girildiyse önce ilandan düzeltin; kayıt gerekçesiyle geçer (program uyarısıdır)."
+)
+CAGRI_SURESI_KURAL_SURUMU: Final = (
+    "Açık birlik dönemi, olağanüstü çağrı süresinin (md. 13/8) kuralını taşımayan bir kural sürümüne "
+    "bağlı. Çağrıdan önce program yöneticisi Birlik Dönemi'nden kural sürümü güncellemesini "
+    "onaylamalıdır."
 )
 #: Olağan genel kurulun yönetim kurulu kararı bağı yokluğunun akış satırı (kullanıcı kararı S1;
 #: Yönetmelik maddesi değildir, atıf basılmaz; F1c'nin yedek çağrısı emsali).
@@ -892,23 +898,6 @@ def _kurallar_denetimi(donem: OabTerm, gun: date) -> None:
         raise KuralSurumuGuncellenmeli
 
 
-def _ay_ekle(gun: date, ay: int) -> date:
-    """Takvim ayı aritmetiği: ayın son günüyle sınırlı (31.08 + 2 ay = 31.10; 31.12 + 2 ay = 28.02)."""
-    toplam = gun.year * _YILIN_AYLARI + gun.month - 1 + ay
-    yil, ay_sirasi = divmod(toplam, _YILIN_AYLARI)
-    son_gun = calendar.monthrange(yil, ay_sirasi + 1)[1]
-    return date(yil, ay_sirasi + 1, min(gun.day, son_gun))
-
-
-def ay_farki(baslangic: date, gun: date) -> int:
-    """`gun`, `baslangic`tan itibaren kaçıncı takvim ayının içinde? (`genel_kurul.yeni_okul_ay`, birim
-    `ay`): 15.09'dan 15.11 iki ay, 16.11 üç aydır. Başlangıçtan önceki gün sıfırdır."""
-    fark = (gun.year - baslangic.year) * _YILIN_AYLARI + gun.month - baslangic.month
-    if gun > _ay_ekle(baslangic, fark):
-        fark += 1
-    return max(fark, 0)
-
-
 def ders_yili_ayi(baslangic: date, gun: date) -> int:
     """`gun`'ün ayı, ders yılının başladığı takvim yılından sayılarak (`genel_kurul.olagan_son_ay`, birim
     `takvim_ayi`): Ekim 10, Kasım 11, ertesi yılın Ocak'ı 13."""
@@ -1039,7 +1028,7 @@ def _toplanti_gunu_denetimi(tur: _Tur) -> None:
     if kurul.term_id is None:
         okul = SchoolConfig.objects.filter(pk=SchoolConfig.SINGLETON_PK).first()
         acilis = None if okul is None else okul.opened_on
-        gozlenen: Any = VERI_YOK if acilis is None else ay_farki(acilis, tur.gun)
+        gozlenen: Any = VERI_YOK if acilis is None else takvim.ay_farki(acilis, tur.gun)
         sonuc = uyum.denetle("genel_kurul.yeni_okul_ay", gozlenen, konu=kurul, **tur.ortak())
         tur.kaydet("genel_kurul.yeni_okul_ay", sonuc)
         return
@@ -1474,6 +1463,27 @@ def _dk_raporu_denetimi(kurul: GeneralAssembly, rapor: AuditReport | None) -> Au
     return guncel
 
 
+def _yeter_sayi_alti_suresi(tur: _Tur) -> None:
+    """md. 13/8: yönetim kurulu yedeklerle birlikte karar yeter sayısının altına düştüyse olağanüstü
+    genel kurul bir ay içinde çağrılır (`yonetim_kurulu.olaganustu_cagri_ay`; plan F3a-2). Süreyi hangi
+    çağıranla olursa olsun çağrı keser; olay günü kurulun düştüğü, çağrı günü kaydın günüdür. Dönemin
+    kopyası kuralı taşımıyorsa çağrı kural sürümü güncellemesini bekler (plan F3 U1)."""
+    gun = timezone.localdate()
+    tetik = yk_toplantilari.yeter_sayi_alti_gunu(tur.donem, gun=gun)
+    if tetik is None:
+        return
+    try:
+        sonuc = uyum.denetle(
+            "yonetim_kurulu.olaganustu_cagri_ay",
+            takvim.ay_farki(tetik, gun),
+            konu=tur.kurul,
+            **{**tur.ortak(), "tarih": tetik},
+        )
+    except BilinmeyenKural as exc:
+        raise KuralSurumuGuncellenmeli(detail=CAGRI_SURESI_KURAL_SURUMU) from exc
+    tur.kaydet("yonetim_kurulu.olaganustu_cagri_ay", sonuc)
+
+
 @transaction.atomic
 def cagir(
     kurul: GeneralAssembly,
@@ -1551,6 +1561,7 @@ def cagir(
                     BASVURU_YAZISI_AKISI, BASVURU_YAZISI_EKSIK, donem=tur.donem, konu=guncel
                 )
                 tur.akis_eksik(BASVURU_YAZISI_AKISI, BASVURU_YAZISI_EKSIK)
+        _yeter_sayi_alti_suresi(tur)
         bilgiler.append(OLAGANUSTU_DONEM_ACMAZ_BILGISI)
     elif cagiran == AssemblyCaller.YONETIM_KURULU and guncel.call_decision_id is None:
         if guncel.term is None:  # tür daraltması: yönetim kurulunun çağrısı kapanacak dönemdedir

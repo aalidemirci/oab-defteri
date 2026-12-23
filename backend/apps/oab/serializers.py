@@ -9,12 +9,16 @@ from rest_framework import serializers
 
 from apps.oab.models import (
     BoardDecision,
+    BoardMeeting,
+    BoardMeetingAttendance,
     BookCertifier,
     DropKind,
     ElectedBy,
     EligibilityBar,
     EligibilityBarBasis,
     GeneralAssembly,
+    MeetingKind,
+    MeetingStatus,
     MembershipRole,
     OabPerson,
     OabTerm,
@@ -394,6 +398,71 @@ class DkGorevBolumuSerializer(_GorevBolumuMixin):
     baskan = _uyelik_alani()
     denetim_plani = serializers.ListField(
         child=serializers.DateField(), required=False, allow_null=True, default=None
+    )
+
+
+class ToplantiKatilimiSerializer(serializers.ModelSerializer[BoardMeetingAttendance]):
+    """Toplantı katılım satırı (okuma)."""
+
+    class Meta:
+        model = BoardMeetingAttendance
+        fields = ["membership", "present", "excused"]
+
+
+class YkToplantisiSerializer(CorruptFieldsMixin, serializers.ModelSerializer[BoardMeeting]):
+    """Yönetim kurulu toplantısı ve katılım satırları (okuma)."""
+
+    katilim = ToplantiKatilimiSerializer(source="attendances", many=True, read_only=True)
+
+    class Meta:
+        model = BoardMeeting
+        fields = [
+            "id",
+            "term",
+            "meeting_no",
+            "kind",
+            "scheduled_at",
+            "held_at",
+            "place",
+            "agenda",
+            "status",
+            "cancel_reason",
+            "katilim",
+        ]
+
+
+#: Elle planlanan toplantı türleri: görev bölümü toplantısını görev bölümü kaydı açar (md. 12/3).
+_PLANLANAN_TOPLANTI_TURLERI = (MeetingKind.AYLIK, MeetingKind.OLAGANUSTU)
+
+
+class YkToplantisiPlanlaSerializer(serializers.Serializer[dict[str, Any]]):
+    """Yönetim kurulu toplantısının planlanması."""
+
+    kind = serializers.ChoiceField(
+        choices=[(t.value, t.label) for t in _PLANLANAN_TOPLANTI_TURLERI],
+        default=MeetingKind.AYLIK.value,
+    )
+    scheduled_at = serializers.DateTimeField()
+    place = serializers.CharField(max_length=_YER_UST, required=False, allow_blank=True, default="")
+    agenda = serializers.CharField(
+        max_length=_KARAR_METNI_UST, required=False, allow_blank=True, default=""
+    )
+
+
+class YkToplantiKatilimiSerializer(serializers.Serializer[dict[str, Any]]):
+    """Toplu katılım: bütün satırlar doğrulanmadan hiçbiri yazılmaz (plan F3 U5). `held_on`, planlanandan
+    başka gün yapılan toplantının günüdür (kadro o günündür)."""
+
+    held_on = _istege_bagli_gun()
+    katilim = KatilimSerializer(many=True, allow_empty=False)
+
+
+class YkToplantiSonucuSerializer(_GerekceMixin):
+    """Planlanmış toplantının sonucu: yapıldı ya da yeter sayı sağlanamadı (md. 13/3)."""
+
+    held_at = serializers.DateTimeField()
+    status = serializers.ChoiceField(
+        choices=[(d.value, d.label) for d in (MeetingStatus.YAPILDI, MeetingStatus.YETER_SAYI_YOK)]
     )
 
 

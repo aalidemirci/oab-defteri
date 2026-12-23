@@ -180,6 +180,10 @@ export const DUSME_METNI =
   "alınır.";
 export const ALAN_DUSME_TURU = "Düşme türü";
 export const ALAN_DUSME_GUNU = "Düşme günü";
+/** Devamsızlık türünde yönetim kurulu üyeliğinin varsayılan düşme günü (sunucu yazar). */
+export const DEVAMSIZLIK_GUNU_YARDIMI =
+  "Boş bırakılırsa üst üste özürsüz devamsızlığın sınırı bulduğu toplantının günüdür (md. 13/6); " +
+  "kayıtlı toplantılarda görünmüyorsa bugündür.";
 export const ALAN_DUSME_ACIKLAMASI = "Açıklama";
 export const DUSME_ACIKLAMASI_YARDIMI = "İsteğe bağlı; şifreli saklanır.";
 export const ALAN_ERTELE = "Olağanüstü genel kurula kadar sürsün";

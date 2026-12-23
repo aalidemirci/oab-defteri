@@ -64,6 +64,12 @@ KISI_YAZAN_UCLAR = frozenset(
         "oab-yk-duty-assignment",
         "oab-dk-duty-assignment",
         "oab-membership-substitute-call-yk",
+        # F3a-2: yönetim kurulu toplantısı (şifreli gündem), katılım satırları, sonuç (şifreli gerekçe)
+        # ve iptal (şifreli gerekçe).
+        "oab-yk-meeting-list",
+        "oab-yk-meeting-attendance",
+        "oab-yk-meeting-result",
+        "oab-yk-meeting-cancel",
         "oab-membership-substitute-call-dk",
         "oab-membership-drop",
         "oab-membership-cancel",
@@ -332,6 +338,7 @@ def test_parolasizken_kisi_yazan_her_uc_yazma_yontemiyle_409_doner(parolasiz: Pa
     # + F1c 11. adım: geçişte devralınan kayıt ve seçilme sayısı beyanı (POST).
     # + F2 11. adım: katılım işareti, aday, seçim ve iptali, divan ve iptali, tutanak bilgisi (PATCH),
     # dönem geçişinin onayı, evrak üretimi, Denetleme Kurulunun E05'i ve veli adlı çıktı (POST).
+    # + F3a-2: toplantı planlama, sonuç, iptal (POST) ve toplu katılım (PUT).
     # Aile iskeletinin kütüphane uçları (üyelik, kart basımı, dolaşım masası,
     # teslim, saklama tetiği) F1a-2'de, öğrenci uçları F1b 5. adımda söküldü.
     assert (
@@ -358,6 +365,7 @@ def test_parolasizken_kisi_yazan_her_uc_yazma_yontemiyle_409_doner(parolasiz: Pa
         + 3
         + 2
         + 11
+        + 4
     )
     assert not Personnel.all_objects.exists()
     assert not ParentRoster.objects.exists()

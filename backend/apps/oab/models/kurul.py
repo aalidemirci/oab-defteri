@@ -3,11 +3,16 @@
 F1c bu modelleri EKRANSIZ kurar (plan "F1c uygulama kararları": F2-F3 modellerine bağımlılık): görev
 bölümü kaydı toplantı ve karar taslağı üretir, yedek çağrısı karar bağı taşır. Alanlar tasarımdaki
 gibi tamdır; F1c'de yazılan karar türleri yalnız `GOREV_BOLUMU` ve `YEDEK_CAGIRMA`'dır, defter yalnız
-karar defteridir. Toplantı ve karar yeter sayısı, deftere işleme ve sakat karar akışı F3'tedir.
+karar defteridir. Toplantı yeter sayısını `kurullar.toplanti_yapildi` arar (F3a-2);
+karar yeter sayısı, deftere işleme ve sakat karar akışı F3a-3'tedir.
 
 Program karar defterinin yerine geçmez (CLAUDE.md "Konum"): karar defterine kararlar el ile yazılır,
 defter noter tasdiklidir (md. 13/5, 23/2). `BoardDecision` defterdeki kararın programdaki karşılığıdır;
 kararın varsayılanı `TASLAK`'tır.
+
+TOPLANTININ DURUM MAKİNESİ (tasarım §7.2; plan F3a-2): toplantı `PLANLANDI` doğar; `YAPILDI`,
+`YETER_SAYI_YOK` ve `IPTAL` son durumdur. İptalde gerekçe zorunludur (serviste; şifreli
+`cancel_reason`). Koruma kararınki gibi `save()`'dedir.
 
 KARARIN DURUM MAKİNESİ (tasarım §7.2; plan F1c 6. adım): karar `TASLAK` doğar (defterde fiilen yazılı
 sakat karar `DEFTERDE_SAKAT` girilir, F3); geçişler `TASLAK` → `KABUL_EDILDI` · `REDDEDILDI` · `IPTAL`,
@@ -59,12 +64,25 @@ KARAR_GECISLERI: Final[dict[str, frozenset[str]]] = {
     DecisionStatus.KABUL_EDILDI: frozenset({DecisionStatus.DEFTERE_ISLENDI}),
 }
 
+#: Toplantının izinli durum geçişleri (tasarım §7.2); listede olmayan durum son durumdur.
+TOPLANTI_GECISLERI: Final[dict[str, frozenset[str]]] = {
+    MeetingStatus.PLANLANDI: frozenset(
+        {MeetingStatus.YAPILDI, MeetingStatus.YETER_SAYI_YOK, MeetingStatus.IPTAL}
+    ),
+}
+
+TOPLANTI_ACILIS_DURUMU_GECERSIZ = "Toplantı yalnız planlanmış olarak açılır."
+TOPLANTI_DURUM_GECISI_GECERSIZ = "Toplantı bu duruma geçirilemez."
 KARAR_ACILIS_DURUMU_GECERSIZ = "Karar yalnız taslak olarak açılır."
 KARAR_DURUM_GECISI_GECERSIZ = "Karar bu duruma geçirilemez."
 
 
 class KararDurumuGecersiz(ValueError):
     """İzinli olmayan karar durumu geçişi (modül başlığı "Kararın durum makinesi")."""
+
+
+class ToplantiDurumuGecersiz(ValueError):
+    """İzinli olmayan toplantı durumu geçişi (modül başlığı "Toplantının durum makinesi")."""
 
 
 class OfficialBook(OabBaseModel):
@@ -173,6 +191,7 @@ class BoardMeeting(OabBaseModel):
         "place",
         "agenda",
         "status",
+        "cancel_reason",
     )
     IZ_DURUM_ALANLARI: ClassVar[tuple[str, ...]] = ("status",)
     IZ_DONEM_ALANI: ClassVar[str] = "term"
@@ -194,6 +213,8 @@ class BoardMeeting(OabBaseModel):
     status = models.CharField(
         "durum", max_length=16, choices=MeetingStatus.choices, default=MeetingStatus.PLANLANDI
     )
+    #: `IPTAL`'de zorunlu (şifreli; kim `updated_by` ve iz satırıdır; `OfficialBook.cancel_reason` gibi).
+    cancel_reason = EncryptedTextField("iptal gerekçesi", blank=True, default="")
 
     class Meta:
         verbose_name = "kurul toplantısı"
@@ -222,6 +243,28 @@ class BoardMeeting(OabBaseModel):
 
     def __str__(self) -> str:
         return f"{self.get_organ_display()} toplantısı {self.meeting_no}"
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        """Durum makinesini veritabanındaki duruma karşı denetler, sonra kaydeder (modül başlığı)."""
+        if self._state.adding:
+            if self.status != MeetingStatus.PLANLANDI:
+                raise ToplantiDurumuGecersiz(TOPLANTI_ACILIS_DURUMU_GECERSIZ)
+        else:
+            update_fields = kwargs.get("update_fields")
+            if update_fields is None or "status" in update_fields:
+                eski = (
+                    type(self)
+                    ._base_manager.filter(pk=self.pk)
+                    .values_list("status", flat=True)
+                    .first()
+                )
+                if (
+                    eski is not None
+                    and eski != self.status
+                    and self.status not in TOPLANTI_GECISLERI.get(str(eski), frozenset())
+                ):
+                    raise ToplantiDurumuGecersiz(TOPLANTI_DURUM_GECISI_GECERSIZ)
+        super().save(*args, **kwargs)
 
 
 class BoardMeetingAttendance(OabBaseModel):

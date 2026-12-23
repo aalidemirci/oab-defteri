@@ -724,6 +724,12 @@ KURALLAR: Final[tuple[RolKurali, ...]] = (
     # Bağlanabilecek yönetim kurulu kararları (temsilci ve yedek çağrısının karar bağı; kişisiz
     # okuma). Karar verisi M4'ündür (YK toplantı, katılım, karar taslağı); her rol okur.
     _oku("oab-term-linkable-decisions", Satir.M4),
+    # Yönetim kurulu toplantıları (F3a-2): satırın bütün yazarları yazar (plan F3 §6.1).
+    _oku("oab-yk-meeting-list", Satir.M4),
+    _yaz("oab-yk-meeting-list", "POST", Satir.M4),
+    _yaz("oab-yk-meeting-attendance", "PUT", Satir.M4),
+    _yaz("oab-yk-meeting-result", "POST", Satir.M4),
+    _yaz("oab-yk-meeting-cancel", "POST", Satir.M4),
     _oku("oab-term-documents", Satir.M2),
     _oku("oab-document-download", Satir.M2),
     # ------------------------------------------------ M3: genel kurul (plan F2 §6.1, 11. adım)
@@ -1030,8 +1036,8 @@ BEKLEYEN_HUCRELER: Final[Mapping[tuple[Satir, str], str]] = {
     # görev bölümü ve yedek çağrısı uçları F1c'nin 5. ve 6. adımlarında aynı satıra eklendi.
     # Genel kurul (müdürün ¹ yazıları dahil) ve gelen-giden evrak F2'nin 11. adımında uçlarıyla bağlandı
     # (M3: genel kurul uçları, müdürün çağrısı ve dosya ekleri; M10: defter ve kayıt uçları).
-    # YK toplantı ve karar; gelir-gider (mali kayıtları yalnız muhasip girer).
-    **_bekleyen(Satir.M4, (YONETICI, *sorted(YK_ROLLERI)), "F3"),
+    # YK toplantı ve karar (M4) toplantı uçlarıyla bağlandı (F3a-2; ekranı F3a-4b'de).
+    # Gelir-gider (mali kayıtları yalnız muhasip girer).
     **_bekleyen(Satir.M5, (AccountRole.MUHASIP.value,), "F3"),
     # Harcama zinciri (müdürün ⁴ talebi dahil), bütçe-ilan-bildirim, müdürün md. 27/3 yazısı,
     # devir-teslim ve dönem kapanışı.

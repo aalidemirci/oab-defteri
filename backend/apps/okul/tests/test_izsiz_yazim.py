@@ -528,6 +528,63 @@ def _rol_oturumu(rol: AccountRole) -> str:
     return str(hesap.id)
 
 
+def _yk_toplantisi(*, katilimli: bool = False) -> tuple[Any, list[Any], str]:
+    """Planlanmış yönetim kurulu toplantısı, asılları ve sekreterin oturumu (F3a-2)."""
+    donem = _f1c6_donemi()
+    uyeler = [_kurul_uyesi(donem, ad) for ad in ("A", "B", "C", "D", "E")]
+    toplanti = kurullar.toplanti_olustur(
+        donem=donem,
+        organ="YK",
+        kind="AYLIK",
+        scheduled_at=uyelik_ortak.saat(date(2026, 11, 3)),
+    )
+    if katilimli:
+        kurullar.katilim_toplu_yaz(
+            toplanti, [kurullar.KatilimSatiri(uyelik=u, present=True) for u in uyeler]
+        )
+    return toplanti, uyeler, _rol_oturumu(AccountRole.SEKRETER)
+
+
+def _yk_toplantisi_planla(_: pytest.MonkeyPatch) -> Istek:
+    toplanti, _uyeler, hesap = _yk_toplantisi()
+    return Istek(
+        f"/api/v1/oab/terms/{toplanti.term_id}/yk-meetings/",
+        {"scheduled_at": "2026-12-01T15:00:00+03:00", "agenda": "Uydurma gündem."},
+        _turler("OLUSTUR"),
+        hesap=hesap,
+    )
+
+
+def _yk_toplanti_katilimi(_: pytest.MonkeyPatch) -> Istek:
+    toplanti, uyeler, hesap = _yk_toplantisi()
+    return Istek(
+        f"/api/v1/oab/yk-meetings/{toplanti.pk}/attendance/",
+        {"katilim": [{"membership": u.pk, "present": True} for u in uyeler]},
+        _turler("OLUSTUR"),
+        hesap=hesap,
+    )
+
+
+def _yk_toplanti_sonucu(_: pytest.MonkeyPatch) -> Istek:
+    toplanti, _uyeler, hesap = _yk_toplantisi(katilimli=True)
+    return Istek(
+        f"/api/v1/oab/yk-meetings/{toplanti.pk}/result/",
+        {"held_at": "2026-11-03T15:00:00+03:00", "status": "YAPILDI"},
+        _turler("DURUM", "GUNCELLE"),
+        hesap=hesap,
+    )
+
+
+def _yk_toplanti_iptali(_: pytest.MonkeyPatch) -> Istek:
+    toplanti, _uyeler, hesap = _yk_toplantisi()
+    return Istek(
+        f"/api/v1/oab/yk-meetings/{toplanti.pk}/cancel/",
+        {"cancel_reason": "Uydurma neden."},
+        _turler("DURUM", "GUNCELLE"),
+        hesap=hesap,
+    )
+
+
 def _yk_gorev_bolumu(_: pytest.MonkeyPatch) -> Istek:
     """Yönetim kurulu görev bölümü (sekreter): toplantı ve katılım (`OLUSTUR`), toplantının
     `YAPILDI` geçişi (`DURUM`), görev (`GUNCELLE`), `TASLAK` karar (`OLUSTUR`)."""
@@ -1414,6 +1471,11 @@ IZLI_UCLAR: dict[tuple[str, str], Senaryo] = {
     # F1c 6. adım: görev bölümü, yedek çağrısı, düşme, iptal, görev alma engeli, temsilci, alım
     # komisyonu. Rol daraltmalı uçların senaryosu o rolün oturumundadır.
     ("oab-yk-duty-assignment", "POST"): Senaryo(_yk_gorev_bolumu),
+    # F3a-2: yönetim kurulu toplantısı, toplu katılım, sonuç ve iptal.
+    ("oab-yk-meeting-list", "POST"): Senaryo(_yk_toplantisi_planla),
+    ("oab-yk-meeting-attendance", "PUT"): Senaryo(_yk_toplanti_katilimi),
+    ("oab-yk-meeting-result", "POST"): Senaryo(_yk_toplanti_sonucu),
+    ("oab-yk-meeting-cancel", "POST"): Senaryo(_yk_toplanti_iptali),
     ("oab-dk-duty-assignment", "POST"): Senaryo(_dk_gorev_bolumu),
     ("oab-membership-substitute-call-yk", "POST"): Senaryo(_yk_yedek_cagrisi),
     ("oab-membership-substitute-call-dk", "POST"): Senaryo(_dk_yedek_cagrisi),

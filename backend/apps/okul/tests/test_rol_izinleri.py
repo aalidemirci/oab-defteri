@@ -462,6 +462,11 @@ ROL_TABLOSU: dict[str, dict[str, str]] = {
     # bağlanabilecek kararların listesi her role açıktır (M4 okuması).
     "oab-term-meeting-day": {"PUT": "Y+SEK"},
     "oab-term-linkable-decisions": {"GET": "H", "HEAD": "H"},
+    # F3a-2: yönetim kurulu toplantıları (M4): her rol okur, program yöneticisi ve kurul rolleri yazar.
+    "oab-yk-meeting-list": {"GET": "H", "HEAD": "H", "POST": "Y+YK"},
+    "oab-yk-meeting-attendance": {"PUT": "Y+YK"},
+    "oab-yk-meeting-result": {"POST": "Y+YK"},
+    "oab-yk-meeting-cancel": {"POST": "Y+YK"},
     # F2 2. adım: kural sürümü güncellemesi (Ayarlar satırının kural sürümü seçimi; okuma da yalnız
     # program yöneticisine daraltıldı, tasarım §6.2-5, plan F2 §6.1).
     "oab-term-rule-revision": {"GET": "Y", "HEAD": "Y", "POST": "Y"},
@@ -560,7 +565,8 @@ def test_rol_tablosu_anlik_goruntusu() -> None:
 BEKLEYEN_HUCRE_GORUNTUSU: dict[str, dict[str, set[str]]] = {
     # "F1c": M2 × YK rolleri birlik kişilerinin uçlarıyla bağlandı (F1c 4. adım). "F2": M3 (müdürün ¹
     # yazıları dahil) ve M10 F2'nin 11. adımında uçlarıyla bağlandı (`test_f2_fazli_bekleyen_kalmadi`).
-    "F3": {"M4": set(Y_YK), "M5": {"muhasip"}},
+    # M4 yönetim kurulu toplantılarının uçlarıyla bağlandı (F3a-2).
+    "F3": {"M5": {"muhasip"}},
     "F4": {
         "M6": {*Y_YK, "mudur"},
         "M7": set(Y_YK),
@@ -612,6 +618,7 @@ def test_etkin_hucreler_bekleyende_olmayan_y_hucreleridir() -> None:
         "M1",
         "M2",
         "M3",
+        "M4",
         "M9",
         "M10",
         "KULLANICILAR",
@@ -624,7 +631,7 @@ def test_etkin_hucreler_bekleyende_olmayan_y_hucreleridir() -> None:
     # YK rollerinin M2 hücresi birlik kişilerinin uçlarıyla bağlandı (F1c 4. adım); M3 ve M10 genel
     # kurul ve gelen-giden evrak uçlarıyla (F2 11. adım).
     for rol in YK_ROLLERI:
-        assert [s.value for s in etkin_hucreler(rol)] == ["M2", "M3", "M9", "M10", "KENDI"]
+        assert [s.value for s in etkin_hucreler(rol)] == ["M2", "M3", "M4", "M9", "M10", "KENDI"]
     # DK'nin M8 hücresi geri yükleme kartının "Gördüm"üyle bağlandı (F1b-2 (c)).
     assert [s.value for s in etkin_hucreler("denetleme_kurulu")] == ["M8", "KENDI"]
     # Müdürün M3 ¹ hücresi kendi yazısının (yeni okul daveti, olağanüstü çağrı) ucuyla (F2 11. adım).

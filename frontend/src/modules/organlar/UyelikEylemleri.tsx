@@ -48,6 +48,7 @@ import {
   BILGI_PENCERESI_BASLIGI,
   DUGME_DUSUR,
   DUGME_YEDEK_CAGIR,
+  DEVAMSIZLIK_GUNU_YARDIMI,
   DUSME_ACIKLAMASI_YARDIMI,
   DUSME_METNI,
   DUSME_PENCERESI_BASLIGI,
@@ -508,7 +509,11 @@ export function DusmePenceresi({
           type="date"
           value={gun}
           onChange={(e) => setGun(e.target.value)}
-          helperText={PROGRAMA_BASLAMA_YARDIMI}
+          helperText={
+            uyelik.organ === "YK" && tur === "DEVAMSIZLIK"
+              ? DEVAMSIZLIK_GUNU_YARDIMI
+              : PROGRAMA_BASLAMA_YARDIMI
+          }
         />
         <TextField
           label={ALAN_DUSME_ACIKLAMASI}

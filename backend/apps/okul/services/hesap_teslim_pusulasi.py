@@ -489,7 +489,9 @@ ADSIZ_UCLAR: Final[Mapping[str, str]] = {
 #: da düğmesi olan işler yazılır; sözlük "Hesap teslim pusulası (F1b)"). F2 11a'da Genel Kurul ve
 #: Gelen-Giden Evrak buradaydı; 11b'de ekranlarıyla `BUGUNKU_ISLER`'e geçtiler (F1c 11b emsali). Liste
 #: yalnız gerekçeyle büyür.
-EKRANSIZ_SATIRLAR: Final[Mapping[Satir, str]] = {}
+EKRANSIZ_SATIRLAR: Final[Mapping[Satir, str]] = {
+    Satir.M4: "Yönetim kurulu toplantılarının uçları F3a-2'de bağlandı; ekranı F3a-4b'dedir.",
+}
 
 
 def isler(rol: str) -> tuple[str, ...]:

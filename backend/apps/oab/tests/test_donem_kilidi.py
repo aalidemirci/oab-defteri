@@ -695,6 +695,9 @@ YAZMA_SERVISLERI = frozenset(
         "genel_kurul.donem_gecisini_onayla",
         # F2 7. adım: üyelerin başvurusunun gelen evrak bağının akış eksiği (U12).
         "uyum.akis_eksigi",
+        # F3a-2: toplantının sonucu (md. 13/3 yeter sayı).
+        "kurullar.toplanti_yapildi",
+        "kurullar.toplanti_yeter_sayi_yok",
     }
 )
 #: `@transaction.atomic` taşıyıp kural okumayan servisler ve gerekçesi.
@@ -703,8 +706,8 @@ _KISI_KURALSIZ = (
     "sayacı organ üyeliğindedir, F1c 5. adım); dönemsiz kayıttır, kilidi kendi durumudur (O2)."
 )
 _KURUL_KURALSIZ = (
-    "Toplantı, katılım ve karar taslağı kural okumaz: toplantı ve karar yeter sayısı F3'tedir (F1c "
-    "5. adım); dönemli kayıt dönem kilidinden geçer."
+    "Planlama, iptal ve karar taslağı kural okumaz; katılımın yazımı yalnız sonucu yazılmış toplantıda "
+    "yeter sayıyı yeniden sayar (F3a-2). Dönemli kayıt dönem kilidinden geçer."
 )
 _GECIS_KURALSIZ = (
     "Geçiş kaydının iptali ve tamamlandı işareti kural okumaz (iptal gerekçesi O1, kilit geçiş "
@@ -721,9 +724,9 @@ KURALSIZ = {
         "Karar defteri dönemsizdir, kural okumaz; tasdik uyarısı geçiş kurulumundadır (8. adım)."
     ),
     "kurullar.toplanti_olustur": _KURUL_KURALSIZ,
-    "kurullar.katilim_yaz": _KURUL_KURALSIZ,
+    "kurullar.katilim_toplu_yaz": _KURUL_KURALSIZ,
+    "kurullar.toplanti_iptal_et": _KURUL_KURALSIZ,
     "kurullar.karar_taslagi_olustur": _KURUL_KURALSIZ,
-    "kurullar.toplanti_yapildi": _KURUL_KURALSIZ,
     "kurullar.karar_durumu_yaz": _KURUL_KURALSIZ,
     "uyelik_gecisleri.uyeligi_iptal_et": (
         "Yanlış kaydın iptali kural okumaz (gerekçe zorunluluğu O1'dir); dönem kilidi yine denetlenir."

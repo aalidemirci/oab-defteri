@@ -863,7 +863,8 @@ def test_e63_bugunku_isler_yalniz_etkin_satirlardadir() -> None:
     kod ve kullanılmaz kısaltma (YK, DK, M1…) yoktur; her rolün işleri `etkin_hucreler`
     sırasıyladır. Uçları bağlı ama ekranı henüz olmayan satır (`EKRANSIZ_SATIRLAR`) basılmaz, adı
     yazılmaz; liste bayatlamaz (her biri etkin bir satırdır, gerekçesi vardır). F2 11a'da Genel Kurul
-    ve Gelen-Giden Evrak buradaydı, 11b'de ekranlarıyla çıktı; bugün liste boştur."""
+    ve Gelen-Giden Evrak buradaydı, 11b'de ekranlarıyla çıktı; bugün yönetim kurulu
+    toplantıları (M4) oradadır (F3a-2; ekranı F3a-4b)."""
     etkin = {satir for rol in ROLLER for satir in etkin_hucreler(rol)}
     ekransiz = set(e63.EKRANSIZ_SATIRLAR)
     assert ekransiz <= etkin

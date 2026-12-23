@@ -104,6 +104,7 @@ from apps.oab.services import (
     uyelikler,
     uyum,
 )
+from apps.oab.services.kurullar import KatilimSatiri
 from apps.okul import denetim_izi, rol_izinleri
 from apps.okul.models import AccountRole
 from apps.okul.oturum import yazar
@@ -124,7 +125,6 @@ GOREV_YOK = "Görev bölümünde en az bir görev verilmelidir."
 GOREV_GECERSIZ = "Bu görev yönetim kurulunun görev bölümünde verilmez."
 AYNI_UYEYE_IKI_GOREV = "Bir üyeye görev bölümünde tek görev verilir."
 UYELIK_KURULDA_DEGIL = "Görev yalnız bu dönemin bu kurulundaki seçilmiş üyeye verilir."
-KATILIM_TEKRAR = "Bir üyenin katılım satırı bir kez girilir."
 GOREV_BOLUMU_SECIMDEN_ONCE = (
     "Görev bölümü, kurulun bugünkü üyelerinin seçildiği ya da yedekten çağrıldığı günden önce "
     "olamaz."
@@ -134,15 +134,6 @@ GOREV_BOLUMU_DONEMDEN_ONCE = (
 )
 PLAN_DONEM_DISI = "Denetim planı tarihleri birlik döneminin başından önce olamaz."
 DK_BASKAN_TEKIL = "Denetleme Kurulunun görevdeki asılları arasında tek başkan olur."
-
-
-@dataclass(frozen=True)
-class KatilimSatiri:
-    """Görev bölümü toplantısında bir üyenin katılımı (özrün nedeni tutulmaz)."""
-
-    uyelik: OrganMembership
-    present: bool
-    excused: bool = False
 
 
 @dataclass(frozen=True)
@@ -277,19 +268,15 @@ def _toplanti_ve_katilim(
     held_at: datetime,
     place: str,
     katilim: Sequence[KatilimSatiri],
+    gerekce: uyum.Gerekce | None,
 ) -> BoardMeeting:
-    """Görev bölümü toplantısı: katılım satırları, sonra `YAPILDI` (her görevdeki asıl girilmeli)."""
-    gorulen: set[int] = set()
-    for satir in katilim:
-        if satir.uyelik.pk in gorulen:
-            raise ValueError(KATILIM_TEKRAR)
-        gorulen.add(satir.uyelik.pk)
+    """Görev bölümü toplantısı: katılım satırları, sonra `YAPILDI` (her görevdeki asıl girilmeli;
+    yönetim kurulunda toplantı yeter sayısı aranır, md. 13/3)."""
     toplanti = kurullar.toplanti_olustur(
         donem=donem, organ=organ, kind=MeetingKind.GOREV_BOLUMU, scheduled_at=held_at, place=place
     )
-    for satir in katilim:
-        kurullar.katilim_yaz(toplanti, satir.uyelik, present=satir.present, excused=satir.excused)
-    return kurullar.toplanti_yapildi(toplanti, held_at=held_at)
+    kurullar.katilim_toplu_yaz(toplanti, katilim)
+    return kurullar.toplanti_yapildi(toplanti, held_at=held_at, gerekce=gerekce)
 
 
 def _gorev_yaz(
@@ -475,7 +462,12 @@ def yk_gorev_bolumu(
     gozlenen = _sure_gozlenen(donem, OrganType.YONETIM_KURULU, gun)
     onceki_baskan = _gorevdeki_baskan(donem)
     toplanti = _toplanti_ve_katilim(
-        donem, OrganType.YONETIM_KURULU, held_at=held_at, place=place, katilim=katilim
+        donem,
+        OrganType.YONETIM_KURULU,
+        held_at=held_at,
+        place=place,
+        katilim=katilim,
+        gerekce=gerekce,
     )
     yazilanlar = _gorevleri_dagit(donem, OrganType.YONETIM_KURULU, atamalar)
     hesap_baglari.onceki_donem_hesaplarini_askiya_al(donem, OrganType.YONETIM_KURULU)
@@ -550,7 +542,12 @@ def dk_gorev_bolumu(
     gun = _gun(held_at)
     gozlenen = _sure_gozlenen(donem, OrganType.DENETLEME_KURULU, gun)
     toplanti = _toplanti_ve_katilim(
-        donem, OrganType.DENETLEME_KURULU, held_at=held_at, place=place, katilim=katilim
+        donem,
+        OrganType.DENETLEME_KURULU,
+        held_at=held_at,
+        place=place,
+        katilim=katilim,
+        gerekce=gerekce,
     )
     yazilanlar = _gorevleri_dagit(donem, OrganType.DENETLEME_KURULU, atamalar)
     hesap_baglari.onceki_donem_hesaplarini_askiya_al(donem, OrganType.DENETLEME_KURULU)

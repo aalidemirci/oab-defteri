@@ -154,7 +154,9 @@ def test_yonetim_kurulunda_secilmis_ve_gorevli_uye_gerekir() -> None:
     _ret(AccountRole.MUHASIP, dk, hesap_baglari.ORGAN_TUTMUYOR)
     _ret(AccountRole.MUHASIP, 999_999, hesap_baglari.UYELIK_YOK)
     _ret(AccountRole.MUHASIP, "abc", hesap_baglari.UYELIK_YOK)
-    # Görev bölümünde görevi alan program kaydı da açar.
+    # Görev bölümünde görevi alan program kaydı da açar (toplantı yeter sayısı dört, md. 13/3).
+    for _ in range(2):
+        o.secilmis(donem)
     with _sekreter_yazar():
         o.yk_gorev_bolumu(donem, {MembershipRole.MUHASIP: gorevsiz}, gun=GOREV_GUNU, rol=None)
     assert _ac(AccountRole.MUHASIP, gorevsiz).membership_id == gorevsiz.pk

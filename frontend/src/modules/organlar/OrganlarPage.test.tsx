@@ -72,7 +72,7 @@ vi.mock("../genel-kurul/api", async (importOriginal) => ({
 const yarimMetinMock = vi.hoisted(() => ({ oku: vi.fn(), kaydet: vi.fn(), temizle: vi.fn() }));
 vi.mock("../uyum/api", () => ({ yarimMetinApi: yarimMetinMock }));
 
-import { katilimSatirlari } from "./GorevBolumuPenceresi";
+import { katilimSatirlari, toplantiKadrosu } from "./GorevBolumuPenceresi";
 import OrganlarPage from "./OrganlarPage";
 import { ogretmenGovdesi } from "./UyeEklePenceresi";
 import { bilgiGovdesi } from "./UyelikEylemleri";
@@ -83,6 +83,7 @@ import {
   DONEM_YOK_ORGAN_ACIKLAMASI,
   DUGME_DAYANAK,
   DUGME_DK_GOREV_BOLUMU,
+  DEVAMSIZLIK_GUNU_YARDIMI,
   DUGME_DUSUR,
   DUGME_ENGEL,
   DUGME_GOREV_BOLUMU,
@@ -591,6 +592,8 @@ describe("Organlar — yönetim kurulu", () => {
       katilim: [
         { membership: 11, present: true, excused: false },
         { membership: 12, present: false, excused: true },
+        // 01.11.2026'da düşen asıl, toplantı günü görevdeydi.
+        { membership: 14, present: true, excused: false },
       ],
       baskan: 11,
       sekreter: 12,
@@ -765,6 +768,19 @@ describe("Organlar — Denetleme Kurulu", () => {
       ],
       denetim_plani: ["2027-01-15"],
     });
+  });
+
+  it("görev bölümünün katılımı toplantı gününün kadrosudur: sonradan düşen asıl da girer", () => {
+    const kadro = (zaman: string, dusen = DUSEN) =>
+      toplantiKadrosu([BASKAN], [dusen, YEDEK], zaman).map((u) => u.id);
+    expect(kadro("")).toEqual([11]);
+    expect(kadro("2026-10-31T10:00")).toEqual([11, 14]);
+    expect(kadro("2026-11-01T10:00")).toEqual([11]); // düştüğü gün aranmaz
+    expect(kadro("2026-10-31T10:00", { ...DUSEN, seat_type: "YEDEK" })).toEqual([11]);
+    expect(
+      kadro("2026-10-31T10:00", { ...DUSEN, seat_type: "YEDEK", promoted_on: "2026-10-30" }),
+    ).toEqual([11, 14]);
+    expect(kadro("2026-10-31T10:00", { ...DUSEN, start_date: "2026-11-01" })).toEqual([11]);
   });
 
   it("program yöneticisi öğretmen üye ekler (onay sayısıyla)", async () => {
@@ -963,6 +979,17 @@ describe("Organlar — rol dalları, tazeleme ve erişilebilirlik", () => {
     await user.click(within(pencere).getByRole("button", { name: DUGME_YEDEK_CAGIR }));
     expect(organlarApiMock.dkYedekCagir).toHaveBeenCalledWith(23, null);
     expect(organlarApiMock.ykYedekCagir).not.toHaveBeenCalled();
+  });
+
+  it("düşme günü yardımı: yönetim kurulunda devamsızlıkta sınırı bulan toplantının günü", async () => {
+    const user = userEvent.setup();
+    bas();
+    await user.click(await screen.findByRole("button", { name: /Uydurgül Denemeoğlu/ }));
+    await user.click(screen.getByRole("button", { name: DUGME_DUSUR }));
+    const pencere = screen.getByRole("dialog", { name: DUSME_PENCERESI_BASLIGI });
+    expect(within(pencere).queryByText(DEVAMSIZLIK_GUNU_YARDIMI)).toBeNull();
+    await user.selectOptions(within(pencere).getByLabelText(/Düşme türü/), "DEVAMSIZLIK");
+    expect(within(pencere).getByText(DEVAMSIZLIK_GUNU_YARDIMI)).toBeInTheDocument();
   });
 
   it("Denetleme Kurulu üyesinin düşmesinde md. 7/2 ertelemesi sorulmaz", async () => {

@@ -62,6 +62,7 @@ from apps.oab.models.kurul import (
     BoardMeetingAttendance,
     KararDurumuGecersiz,
     OfficialBook,
+    ToplantiDurumuGecersiz,
 )
 from apps.oab.models.uyelik import OrganMembership, UyelikDurumuGecersiz
 from apps.oab.models.uyum import ComplianceItem, ComplianceJustification, DraftText
@@ -113,6 +114,7 @@ __all__ = [
     "GeneralAssembly",
     "GeneratedDocument",
     "KararDurumuGecersiz",
+    "ToplantiDurumuGecersiz",
     "MeetingKind",
     "MeetingStatus",
     "MembershipRole",

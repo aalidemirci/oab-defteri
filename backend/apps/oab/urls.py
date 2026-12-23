@@ -38,6 +38,25 @@ urlpatterns: list[URLPattern | URLResolver] = [
         views.TermLinkableDecisionsView.as_view(),
         name="oab-term-linkable-decisions",
     ),
+    # Yönetim kurulu toplantıları: liste, planlama, toplu katılım, sonuç, iptal (F3a-2; M4).
+    path(
+        "terms/<int:pk>/yk-meetings/", views.YkMeetingListView.as_view(), name="oab-yk-meeting-list"
+    ),
+    path(
+        "yk-meetings/<int:pk>/attendance/",
+        views.YkMeetingAttendanceView.as_view(),
+        name="oab-yk-meeting-attendance",
+    ),
+    path(
+        "yk-meetings/<int:pk>/result/",
+        views.YkMeetingResultView.as_view(),
+        name="oab-yk-meeting-result",
+    ),
+    path(
+        "yk-meetings/<int:pk>/cancel/",
+        views.YkMeetingCancelView.as_view(),
+        name="oab-yk-meeting-cancel",
+    ),
     # Geçiş kurulumu (F1c 8. adımın servisleri; uçları ve ekranı 11. adımın birinci parçasında).
     path("transition/", views.TransitionView.as_view(), name="oab-transition"),
     path(

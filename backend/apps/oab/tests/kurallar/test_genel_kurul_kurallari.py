@@ -40,7 +40,7 @@ from apps.oab.models import (
     PersonKind,
     TermStatus,
 )
-from apps.oab.services import denetim, donemler, gelen_giden_evrak, uyum
+from apps.oab.services import denetim, donemler, gelen_giden_evrak, takvim, uyum
 from apps.oab.services import genel_kurul as genel_kurul_servisi
 from apps.oab.tests import genel_kurul_ortak as gko
 from apps.oab.tests import uyelik_ortak as o
@@ -227,8 +227,8 @@ def test_yeni_okul_gk_acilistan_2_ay() -> None:
     (satir,) = _sapmalar("genel_kurul.yeni_okul_ay")
     assert satir.term_id == sonuc.kurul.opens_term_id
     # Takvim ayı ayın son günüyle sınırlıdır: 31.12'den iki ay 28.02'dir (artık olmayan yıl).
-    assert genel_kurul_servisi.ay_farki(date(2026, 12, 31), date(2027, 2, 28)) == 2
-    assert genel_kurul_servisi.ay_farki(date(2026, 12, 31), date(2027, 3, 1)) == 3
+    assert takvim.ay_farki(date(2026, 12, 31), date(2027, 2, 28)) == 2
+    assert takvim.ay_farki(date(2026, 12, 31), date(2027, 3, 1)) == 3
 
 
 @pytest.mark.django_db
@@ -464,7 +464,7 @@ def test_olaganustu_cagiran_listede() -> None:
 def test_baskanin_13_8_cagrisi_listede() -> None:
     """md. 13/8: yönetim kurulu yedeklerle karar yeter sayısının altına düşünce başkan olağanüstü genel
     kurulu çağırır; çağıran listededir, uyarı yoktur. Kayıt başkanın hesabından (tasarım §7.1 "Kim");
-    sekreter bu çağrıyı kaydedemez. Bir aylık süre F3'tedir (U11)."""
+    sekreter bu çağrıyı kaydedemez. Bir aylık sürenin testi `test_genel_kurul_akisi`'ndedir."""
     gko.acik_donem()
     kurul = gko.planla(kind=AssemblyKind.OLAGANUSTU)
     with o.rol_olarak(AccountRole.SEKRETER), pytest.raises(RolYetkisiz):

@@ -572,6 +572,7 @@ function KurulSekmesi({
           <YkGorevBolumuPenceresi
             donem={donem.id}
             asillar={kadro.gorevdeki_asillar}
+            digerleri={oteki}
             onKapat={() => setPencere(null)}
             onKaydedildi={kaydedildi}
           />
@@ -579,6 +580,7 @@ function KurulSekmesi({
           <DkGorevBolumuPenceresi
             donem={donem.id}
             asillar={kadro.gorevdeki_asillar}
+            digerleri={oteki}
             onKapat={() => setPencere(null)}
             onKaydedildi={kaydedildi}
           />

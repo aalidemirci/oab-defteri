@@ -21,7 +21,11 @@ gerekçe isteğe bağlı ve şifrelidir. Öğrencisi ayrılan velinin (ya da eğ
 yönetim kurulu üyeliği, kurulun görevdeki asıl sayısı toplantı yeter sayısının altına düşecekse
 olağanüstü genel kurula kadar sürer (md. 7/2; `uyelik.ayrilan_veli_devam`): düşürme önerilmez, ertelenir
 (`ertele=True` → `retained_until_assembly`); ertelemeden düşürmek uyarı + gerekçedir. Devamsızlıkla
-düşmenin önerisi F3'tedir. Düşen üyeliğe bağlı hesap aynı işlemde askıya alınır (`UYELIK_DUSTU`;
+düşme (md. 13/6; plan F3a-2) yönetim kurulunda önerilir (`yk_toplantilari.devamsizlik`), kendiliğinden
+yazılmaz, onayla düşer; günü sınırı bulan toplantının günüdür. Kayıtlı toplantılar sınırı göstermiyorsa
+(ör. programdan önceki toplantılar), gün farklıysa ya da üyelik Denetleme Kurulundaysa `DEVAMSIZLIK`
+türü kural kimliği olmayan akış satırıyla gerekçe ister (ileti md. 13/6'yı anar). Düşen üyeliğe bağlı hesap aynı işlemde askıya alınır
+(`UYELIK_DUSTU`;
 `hesap_baglari.hesaplari_esitle`, tasarım §4.4.5; F1c 7. adım); ertelenen üyelik seçilmiş kalır,
 hesabı askıya alınmaz. İptal edilen (yanlış kayıt) seçilmiş üyeliğin hesabı da aynı nedenle askıya
 alınır: bağ artık geçerli bir koltuğa dayanmaz.
@@ -94,6 +98,7 @@ from apps.oab.services import (
     temsilciler,
     uyelikler,
     uyum,
+    yk_toplantilari,
 )
 from apps.okul import denetim_izi, rol_izinleri
 from apps.okul.models import AuditLabel
@@ -139,6 +144,24 @@ ENGEL_YOKSA_DAYANAK_YOK = "Engel yoksa dayanak ve tespit günü girilmez."
 ENGEL_DEGISMEZ = "Düşmüş ya da iptal edilmiş üyeliğin görev alma engeli değiştirilemez."
 
 #: Öneri ve hatırlatma metinleri (kişisiz; engelin dayanağını ele vermez, tasarım §4.4.2 ¹¹).
+#: Devamsızlıkla düşürmenin kayıtlı toplantılarda karşılığı yoksa yazılan akış satırı.
+DEVAMSIZLIK_AKISI = "akis.devamsizlik_dusmesi"
+DEVAMSIZLIK_GORUNMUYOR = (
+    "Programda kayıtlı toplantılarda bu üyenin görevini sona erdiren özürsüz devamsızlık görünmüyor "
+    "(md. 13/6); üyelik gerekçesiyle düşürülür."
+)
+DEVAMSIZLIK_GUNU_FARKLI = (
+    "Üyenin görevi, üst üste özürsüz devamsızlığının sınırı bulduğu toplantının günüyle ({gun}) sona "
+    "erer (md. 13/6); başka günle gerekçesiyle düşürülür."
+)
+DEVAMSIZLIK_YALNIZ_YK = (
+    "Devamsızlıkla görevin sona ermesi yalnız yönetim kurulu üyeleri için öngörülmüştür (md. 13/6); "
+    "bu kurulun üyeliği gerekçesiyle düşürülür."
+)
+DEVAMSIZLIK_EKSIK_KATILIM = (
+    "Üyenin katılım satırı girilmemiş toplantı var; üst üste özürsüz devamsızlık (md. 13/6) "
+    "hesaplanamıyor."
+)
 ENGEL_DUSURME_ONERISI = (
     "Görev alma engeli işaretli: üyeliğin engelin tespit günüyle ({gun}) ve “Diğer” düşme türüyle "
     "düşürülmesi önerilir."
@@ -304,6 +327,31 @@ def _uyelik_surer_mi(guncel: OrganMembership, gun: date) -> bool:
     return len(kalan) < esik
 
 
+def _devamsizlik_dusmesi_denetimi(
+    guncel: OrganMembership,
+    durum: yk_toplantilari.Devamsizlik | None,
+    gun: date,
+    gerekce: uyum.Gerekce | None,
+) -> None:
+    """Devamsızlıkla düşürmenin dayanağı kayıtlı toplantılarda yoksa ya da düşme günü sınırı bulan
+    toplantının günü değilse akış sapması (modül başlığı)."""
+    if durum is None:
+        metin = DEVAMSIZLIK_YALNIZ_YK
+    elif durum.gun is None:
+        metin = DEVAMSIZLIK_GORUNMUYOR
+    elif durum.gun != gun:
+        metin = DEVAMSIZLIK_GUNU_FARKLI.format(gun=durum.gun.strftime("%d.%m.%Y"))
+    else:
+        return
+    uyum.akis_sapmasi(
+        DEVAMSIZLIK_AKISI,
+        metin,
+        donem=guncel.term,
+        konu=guncel,
+        gerekce=gerekce,
+    )
+
+
 def _yk_baskani_mi(guncel: OrganMembership) -> bool:
     """Yönetim kurulu başkanlık kaydı mı? Başkanlık düşer ya da iptal olursa başkanın kendiliğinden
     üye olduğu üç komisyonun satırları aynı işlemde kapanır (tasarım §6.4.4, E03)."""
@@ -327,7 +375,10 @@ def uyeligi_dusur(
     guncel = _baslangic(uyelik)
     if guncel.status != MembershipStatus.SECILDI:
         raise UyelikDurumuGecersiz(YALNIZ_SECILMIS_DUSER)
-    gun = end_date or timezone.localdate()
+    devamsizlikla = drop_kind == DropKind.DEVAMSIZLIK and not ertele
+    devamsizlik = yk_toplantilari.devamsizlik(guncel) if devamsizlikla else None
+    varsayilan_gun = devamsizlik.gun if devamsizlik is not None else None
+    gun = end_date or varsayilan_gun or timezone.localdate()
     if guncel.start_date is not None and gun < guncel.start_date:
         raise ValueError(DUSME_SECIMDEN_ONCE)
     kapsamda = _md72_kapsaminda(guncel, drop_kind)
@@ -344,6 +395,8 @@ def uyeligi_dusur(
             tarih=gun,
             gerekce=gerekce,
         ).sonuc
+    if devamsizlikla:
+        _devamsizlik_dusmesi_denetimi(guncel, devamsizlik, gun, gerekce)
     onceki = denetim_izi.anlik(guncel)
     if ertele:
         guncel.retained_until_assembly = True
@@ -522,10 +575,29 @@ def _gorevlendirme_onerisi(uyelik: OrganMembership) -> Oneri | None:
     )
 
 
+def _devamsizlik_onerisi(uyelik: OrganMembership) -> Oneri | None:
+    """md. 13/6: sınırı bulan devamsızlıkta düşürme önerisi (gün, sınırı bulan toplantının günü);
+    katılım satırı eksikse hatırlatma."""
+    durum = yk_toplantilari.devamsizlik(uyelik)
+    if durum is None:
+        return None
+    if durum.sonuc["durum"] == "eksik":
+        return Oneri(tur="HATIRLATMA", metin=DEVAMSIZLIK_EKSIK_KATILIM)
+    if durum.sonuc["durum"] != "uyari":
+        return None
+    return Oneri(
+        tur="DUSURME",
+        metin=atifli_metin(durum.sonuc),
+        gun=durum.gun,
+        drop_kind=DropKind.DEVAMSIZLIK,
+    )
+
+
 def oneriler(uyelik: OrganMembership) -> list[Oneri]:
     """Görevdeki (seçilmiş) üyeliğin önerileri ve okul uygulaması hatırlatmaları (yazmaz).
 
-    Engel: düşürme önerisi, tespit günüyle (`DIGER`). Dört ay: yedek çağrısı önerisi. Beyan günü
+    Engel: düşürme önerisi, tespit günüyle (`DIGER`). Devamsızlık: düşürme önerisi (`DEVAMSIZLIK`; md.
+    13/6). Dört ay: yedek çağrısı önerisi. Beyan günü
     girilmemişse okul uygulaması hatırlatması (mevzuat uyarısı değildir, gerekçe istemez).
     """
     if uyelik.status != MembershipStatus.SECILDI:
@@ -542,6 +614,12 @@ def oneriler(uyelik: OrganMembership) -> list[Oneri]:
             )
         )
     if uyelik.term_id is not None and selectors.gorevdeki_asil_mi(uyelik):
+        try:
+            devamsizlik = _devamsizlik_onerisi(uyelik)
+        except YururlukteDegerYok:
+            devamsizlik = None
+        if devamsizlik is not None:
+            sonuc.append(devamsizlik)
         try:
             gorevlendirme = _gorevlendirme_onerisi(uyelik)
         except YururlukteDegerYok:
