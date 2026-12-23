@@ -476,6 +476,27 @@ ADSIZ_UCLAR: Final[Mapping[str, str]] = {
         "Kendi parola yenilenme bildiriminin “Gördüm”ü; bildirim kendiliğinden açılır, ayrı iş "
         "değildir."
     ),
+    # F3a-3: uçlar bağlandı, ekranları F3a-4b'dedir; ekran gelince satırlarının parçası olur.
+    "oab-membership-call-decision": (
+        "Yedek çağrısına kararının sonradan bağlanması; ekranı henüz yoktur, bugün "
+        "programda yapılabilen iş diye yazılmaz."
+    ),
+    "oab-membership-representative-decision": (
+        "Temsilciye görevlendirme kararının sonradan bağlanması; ekranı henüz yoktur, bugün "
+        "programda yapılabilen iş diye yazılmaz."
+    ),
+    "oab-assembly-call-decision": (
+        "Genel kurul çağrısına kararının sonradan bağlanması; ekranı henüz yoktur, bugün "
+        "programda yapılabilen iş diye yazılmaz."
+    ),
+    "oab-document-book-detail": (
+        "Gelen-giden evrak defteri bilgisinin düzeltilmesi; ekranı henüz yoktur, bugün "
+        "programda yapılabilen iş diye yazılmaz."
+    ),
+    "oab-document-book-status": (
+        "Gelen-giden evrak defterinin durumunun yazılması; ekranı henüz yoktur, bugün "
+        "programda yapılabilen iş diye yazılmaz."
+    ),
     # F2 11b: uç var, ekranı yoktur (seçimin biçimi seçim sonucu penceresinde gider; sonradan girilmesi
     # ya da düzeltilmesi için düğme yok). Ekran gelince Genel Kurul satırının parçası olur, buradan çıkar.
     "oab-agenda-item-election-form": (
@@ -490,7 +511,10 @@ ADSIZ_UCLAR: Final[Mapping[str, str]] = {
 #: Gelen-Giden Evrak buradaydı; 11b'de ekranlarıyla `BUGUNKU_ISLER`'e geçtiler (F1c 11b emsali). Liste
 #: yalnız gerekçeyle büyür.
 EKRANSIZ_SATIRLAR: Final[Mapping[Satir, str]] = {
-    Satir.M4: "Yönetim kurulu toplantılarının uçları F3a-2'de bağlandı; ekranı F3a-4b'dedir.",
+    Satir.M4: (
+        "Yönetim kurulu toplantılarının (F3a-2), kararlarının ve karar defterinin (F3a-3) uçları "
+        "bağlandı; ekranı F3a-4b'dedir."
+    ),
 }
 
 

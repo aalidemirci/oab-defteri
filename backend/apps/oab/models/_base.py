@@ -245,7 +245,7 @@ class EligibilityBarBasis(models.TextChoices):
 
 
 class BookKind(models.TextChoices):
-    """Resmî defterin türü (tasarım §5.2.8; F1c'de yalnız karar defteri kullanılır)."""
+    """Resmî defterin türü (tasarım §5.2.8; gelir-gider defteri F3b'dedir)."""
 
     KARAR_DEFTERI = "KARAR_DEFTERI", "Karar defteri"
     GELIR_GIDER_DEFTERI = "GELIR_GIDER_DEFTERI", "Gelir-gider defteri"
@@ -262,7 +262,8 @@ class BookCertifier(models.TextChoices):
 
 class BookStatus(models.TextChoices):
     """Defterin durumu. `IPTAL`: yanlış girilmiş geçiş kaydı; yalnız `KULLANIMDA` → `IPTAL`, geçiş
-    kurulumu tamamlanmadan (plan F1c 8. adımın kararı). Öteki geçişler F3'ün defter ekranındadır."""
+    kurulumu tamamlanmadan (plan F1c 8. adımın kararı) ya da kayıt taşımayan yanlış defter (F3a-3;
+    `defterler.defter_durumu_yaz`)."""
 
     KULLANIMDA = "KULLANIMDA", "Kullanımda"
     DOLDU = "DOLDU", "Doldu"

@@ -61,10 +61,11 @@ from apps.oab.models import (
     SeatType,
     TermStatus,
 )
-from apps.oab.services import genel_kurul as gk_servisi
 from apps.oab.services import (
+    gelen_giden_evrak,
     gorev_bolumu,
     hesap_baglari,
+    kararlar,
     kisiler,
     kurullar,
     temsilciler,
@@ -73,6 +74,7 @@ from apps.oab.services import (
     uyum,
     yk_toplantilari,
 )
+from apps.oab.services import genel_kurul as gk_servisi
 from apps.oab.tests import genel_kurul_ortak as gko
 from apps.oab.tests import uyelik_ortak as o
 from apps.oab.tests.kurallar import paket_ortak
@@ -609,7 +611,7 @@ def test_gorev_bolumu_8_gun_uyari() -> None:
 
 
 def _yedegi_cagrilmis_kurul(donem: Any) -> list[OrganMembership]:
-    """Bir asıl 01.11.2026'da istifa eder, birinci yedek 02.11.2026'da çağrılır (karar bağı F3'e dek
+    """Bir asıl 01.11.2026'da istifa eder, birinci yedek 02.11.2026'da çağrılır (karar bağı
     yok: gerekçeyle)."""
     uyeler = o.yk_kurulu(donem, yedek=1)
     uyelik_gecisleri.uyeligi_dusur(uyeler[0], drop_kind="ISTIFA", end_date=date(2026, 11, 1))
@@ -922,7 +924,7 @@ def test_gorev_suresi_bitiminde_uyari() -> None:
 
 
 def _yedek_karari(donem: Any, *, durum: str = DecisionStatus.KABUL_EDILDI) -> Any:
-    """Yedek çağırma kararı. Kabul F3'ün karar defteri akışındadır; burada ORM'le yazılır."""
+    """Yedek çağırma kararı. Kabulün akışı `test_kararlar`dadır; burada durum ORM'le yazılır."""
     toplanti = kurullar.toplanti_olustur(donem=donem, organ="YK", kind=MeetingKind.OLAGANUSTU)
     karar = kurullar.karar_taslagi_olustur(toplanti, kind=DecisionKind.YEDEK_CAGIRMA)
     if durum == DecisionStatus.IPTAL:
@@ -981,7 +983,7 @@ def test_sira_disi_cagri_gerekce_ister() -> None:
 
 @pytest.mark.kural_davranis(f"{YK}.yedek_cagirma")
 def test_karar_bagi_yoksa_uyari_ve_bag_dogrulanir() -> None:
-    """Karar bağı F3'e dek yoksa uyarı + gerekçedir (plan F1c kararları; Yönetmelik hükmü değildir):
+    """Karar bağı yoksa uyarı + gerekçedir (plan F3 U34; Yönetmelik hükmü değildir):
     ileti md. 13/6 atfı taşımaz, sıra doğruyken md. 13/6 satırı yazılmaz, gerekçe atıfsız akış
     satırındadır. Bağlanan karar yedek çağırma kararı, toplantısı yönetim kurulu toplantısı, dönemi
     yedeğin dönemi olmalı ve kabul edilmiş olmalıdır (sert, hesap bütünlüğü)."""
@@ -1004,7 +1006,7 @@ def test_karar_bagi_yoksa_uyari_ve_bag_dogrulanir() -> None:
     with pytest.raises(ValueError, match="birlik döneminin kararı"):
         uyelik_gecisleri.yedek_cagir(uyeler[4], organ="YK", karar=baska_donem_karari)
     cagrilan = uyelik_gecisleri.yedek_cagir(
-        uyeler[4], organ="YK", gerekce=uyum.Gerekce(metin="Karar defteri ekranı henüz yok.")
+        uyeler[4], organ="YK", gerekce=uyum.Gerekce(metin="Uydurma: karar henüz alınmadı.")
     )
     assert _satirlar(cagrilan, f"{YK}.yedek_cagirma") == []
     (satir,) = _satirlar(cagrilan, uyelik_gecisleri.KARARSIZ_CAGRI_AKISI)
@@ -1336,7 +1338,7 @@ def test_noter_tasdiki_yoksa_gerekcesiz_reddedilir(makam: str, gun: date | None)
 @pytest.mark.kural_davranis(TASDIK)
 def test_noter_tasdiki_sapmasi_gerekceyle_kaydedilir_defter_basina_bir_gerekce() -> None:
     """Gerekçeyle kaydedilir; satır kural kimliği, paket ve revizyonla izde durur. Konu defterdir,
-    gerekçe defter başına birdir (O3): aynı defter yeniden denetlenince (F3'ün "deftere işlendi"
+    gerekçe defter başına birdir (O3): aynı defter yeniden denetlenince ("deftere işlendi"
     işareti) gerekçe yeniden sorulmaz; başka defter kendi gerekçesini ister."""
     donem = o.donem()
     defter = _defter(BookCertifier.IL_ILCE_MEM, TASDIK_GUNU)
@@ -1776,6 +1778,101 @@ def test_3_katilimla_karar_girilemez() -> None:
     assert taslak.status == DecisionStatus.IPTAL
     with pytest.raises(ValueError, match="karar taslağı yazılmaz"):
         kurullar.karar_taslagi_olustur(toplanti, kind=DecisionKind.YEDEK_CAGIRMA)
+
+
+@pytest.mark.kural_davranis(f"{YK}.karar_yeter_sayi")
+def test_2_kabul_oyuyla_karar_alinmadi() -> None:
+    """İki kabul oyuyla kabul yazılmaz (sert, md. 13/3); ileti sakat karar yolunu gösterir (U6), karar
+    taslak kalır; ret yazılır."""
+    donem = o.donem()
+    toplanti = _toplanti(donem, date(2026, 11, 3), o.yk_kurulu(donem), "++++o")
+    karar = kurullar.karar_taslagi_olustur(toplanti, kind=DecisionKind.OLAGAN)
+    with pytest.raises(KuralSert) as hata:
+        kararlar.karar_sonucu_yaz(
+            karar, status=DecisionStatus.KABUL_EDILDI, votes_for=2, votes_against=1
+        )
+    assert "md. 13/3" in str(hata.value.detail)
+    assert "defterde sakat karar olarak girilir" in str(hata.value.detail)
+    karar.refresh_from_db()
+    assert (karar.status, karar.votes_for) == (DecisionStatus.TASLAK, None)
+    sonuc = kararlar.karar_sonucu_yaz(
+        karar, status=DecisionStatus.REDDEDILDI, votes_for=2, votes_against=1
+    )
+    assert sonuc.status == DecisionStatus.REDDEDILDI
+
+
+@pytest.mark.kural_davranis(f"{YK}.karar_yeter_sayi")
+def test_3_kabul_oyuyla_karar_alindi() -> None:
+    """Üç kabul oyu yeter (md. 13/3); uyum satırı yazılmaz."""
+    donem = o.donem()
+    toplanti = _toplanti(donem, date(2026, 11, 3), o.yk_kurulu(donem), "++++o")
+    karar = kurullar.karar_taslagi_olustur(toplanti, kind=DecisionKind.OLAGAN)
+    sonuc = kararlar.karar_sonucu_yaz(
+        karar, status=DecisionStatus.KABUL_EDILDI, votes_for=3, votes_against=1
+    )
+    assert (sonuc.status, sonuc.decision_date) == (
+        DecisionStatus.KABUL_EDILDI,
+        date(2026, 11, 3),
+    )
+    assert not ComplianceItem.objects.filter(rule_id=f"{YK}.karar_yeter_sayi").exists()
+
+
+@pytest.mark.kural_davranis(TASDIK)
+def test_deftere_islemede_tasdik_yeniden_denetlenir() -> None:
+    """Deftere işleme defterin noter tasdikini yeniden denetler (md. 23/2): tasdiksiz defterde gerekçesiz
+    geçmez; gerekçe defter başına birdir, ikinci kararda yeniden sorulmaz."""
+    donem = o.donem()
+    toplanti = _toplanti(donem, date(2026, 11, 3), o.yk_kurulu(donem), "+++++")
+    ilk, ikinci = (
+        kararlar.karar_sonucu_yaz(
+            kurullar.karar_taslagi_olustur(
+                toplanti, kind=DecisionKind.OLAGAN, text="Uydurma karar metni."
+            ),
+            status=DecisionStatus.KABUL_EDILDI,
+            votes_for=5,
+            votes_against=0,
+        )
+        for _ in range(2)
+    )
+    defter = _defter()
+    with o.rol_olarak(AccountRole.SEKRETER):
+        with pytest.raises(GerekceGerekli, match="md. 23/2"):
+            kararlar.deftere_isle(ilk, decision_no=8, page_no=3)
+        ilk.refresh_from_db()
+        assert ilk.status == DecisionStatus.KABUL_EDILDI and _tasdik_satirlari(defter) == []
+        kararlar.deftere_isle(
+            ilk, decision_no=8, page_no=3, gerekce=uyum.Gerekce(metin="Uydurma gerekçe.")
+        )
+        kararlar.deftere_isle(ikinci, decision_no=9, page_no=4)
+    (satir,) = _tasdik_satirlari(defter)
+    assert satir.kind == ComplianceKind.SAPMA and satir.term_id == donem.pk
+
+
+MEM_TASDIKI = "defter.mem_tasdiki"
+
+
+@pytest.mark.kural_davranis(MEM_TASDIKI)
+def test_mem_tasdiki_olmayan_defter_uyari() -> None:
+    """Karar defteri dışındaki defterin il/ilçe millî eğitim müdürlüğü tasdiki yoksa (noter tasdiki de
+    yetmez) kayıt gerekçe ister (md. 23/2; S6 (a)); evrak kaydında yeniden sorulmaz. Tasdikli defter
+    uyarısızdır."""
+    donem = o.donem()
+    with o.rol_olarak(AccountRole.SEKRETER):
+        for makam, gun in (("", None), (BookCertifier.NOTER, TASDIK_GUNU)):
+            with pytest.raises(GerekceGerekli, match="md. 23/2"):
+                gelen_giden_evrak.evrak_defteri_olustur(certified_by=makam, certified_on=gun)
+        assert not OfficialBook.objects.exists()
+        defter = gelen_giden_evrak.evrak_defteri_olustur(
+            gerekce=uyum.Gerekce(metin="Uydurma gerekçe.")
+        )
+        gelen_giden_evrak.evrak_kaydet(direction="GELEN", tarih=date(2026, 11, 3), defter=defter)
+        (satir,) = ComplianceItem.objects.filter(rule_id=MEM_TASDIKI)
+        assert (satir.kind, satir.term_id) == (ComplianceKind.SAPMA, donem.pk)
+        assert satir.subject_id == str(defter.pk)
+        gelen_giden_evrak.evrak_defteri_olustur(
+            certified_by=BookCertifier.IL_ILCE_MEM, certified_on=TASDIK_GUNU
+        )
+    assert ComplianceItem.objects.filter(rule_id=MEM_TASDIKI).count() == 1
 
 
 @pytest.mark.kural_davranis(f"{YK}.toplanti_yeter_sayi")

@@ -73,8 +73,9 @@ maddeleriyle tazelenir. "Saygı duruşu ve İstiklal Marşı" teamüldür: `DIGE
 denetimine girmez. Olağanüstü genel kurulda tohum yoktur; gündem çağrı nedeninden çağrıda girilir
 (md. 9/6, U30).
 
-ÇAĞRI. Olağanda çağıran yönetim kuruludur (yeni okulda okul müdürü); yönetim kurulu kararının bağı F3'e
-dek atıfsız akış satırıdır, uyarı + gerekçe (kullanıcı kararı S1; `KARARSIZ_CAGRI_AKISI`). Olağanüstüde
+ÇAĞRI. Olağanda çağıran yönetim kuruludur (yeni okulda okul müdürü); yönetim kurulu kararı
+(`GK_CAGRISI`, kabul edilmiş) çağrıda ya da sonra (`cagri_kararini_bagla`; plan F3 U34) bağlanır, bağın
+yokluğu atıfsız akış satırıdır, uyarı + gerekçe (kullanıcı kararı S1; `KARARSIZ_CAGRI_AKISI`). Olağanüstüde
 çağıran ve çağrı nedeni zorunludur, çağıran `genel_kurul.olaganustu_cagiranlar` ile denetlenir; üyelerin
 yazılı başvurusunda oran başvuran sayısı / elle girilen üye sayısıdır (U12;
 `genel_kurul.olaganustu_basvuru_oran`), biri girilmemişse eksiktir. Başvuru yazısı gelen evrak olarak
@@ -187,10 +188,12 @@ from apps.oab.models import (
     AttendanceCorrection,
     AttendanceKind,
     AuditReport,
+    BoardDecision,
     BoardMeeting,
     ComplianceItem,
     ComplianceKind,
     ComplianceObligation,
+    DecisionKind,
     Discharge,
     DocumentDirection,
     DocumentRecord,
@@ -223,7 +226,9 @@ from apps.oab.services import (
     gelen_giden_evrak,
     iz,
     kural_bagi,
+    kurullar,
     takvim,
+    temsilciler,
     uyelik_gecisleri,
     uyelikler,
     uyum,
@@ -307,6 +312,12 @@ CAGRI_YAZISI_GELEN_OLMALI = "Üyelerin yazılı başvurusu gelen evrak kaydıdı
 CAGRI_YAZISI_DONEMI = "Çağrı yazısının evrak kaydı genel kurulun birlik dönemine ait olmalıdır."
 CAGRI_YAZISI_BASKA_KURULDA = "Bu evrak kaydı başka bir genel kurulun çağrı yazısı."
 CAGRI_YAZISI_BAGLI = "Bu genel kurulun çağrı yazısı bağlı."
+CAGRI_KARARI_YALNIZ_YK = "Çağrı kararı yalnız yönetim kurulunun çağırdığı genel kurula bağlanır."
+CAGRI_KARARI_TURU = (
+    "Bağlanan karar, genel kurulun birlik dönemindeki yönetim kurulu toplantısının genel kurul çağrısı "
+    "kararı olmalıdır."
+)
+CAGRI_KARARI_BAGLI = "Bu genel kurulun çağrı kararı bağlı."
 IKINCI_TOPLANTI_TARIHI_YOK = (
     "İkinci toplantının tarihi ilan edilmedi; önce ikinci toplantının ilanını kaydedin."
 )
@@ -413,6 +424,13 @@ KARARSIZ_CAGRI: Final = (
     "Genel kurul çağrısı bir yönetim kurulu kararına bağlanmadı; karar defterindeki kararın bilgisi "
     "sonra eklenir (program uyarısıdır, Yönetmelik hükmü değildir)."
 )
+#: Bağlanan çağrı kararının günü ya da başka genel kurula bağı (akış satırı; Yönetmelik maddesi değildir).
+CAGRI_KARARI_UYUMSUZ_AKISI: Final = "akis.genel_kurul_cagri_karari_uyumsuz"
+CAGRI_KARARI_SONRAKI_GUN: Final = (
+    "Çağrı kararının günü ({karar}) genel kurulun {olay} gününden ({gun}) sonra."
+)
+CAGRI_KARARI_BASKA_KURULDA: Final = "Bu karar başka bir genel kurulun da çağrı kararı."
+CAGRI_KARARI_PROGRAM_UYARISI: Final = "(Program uyarısıdır, Yönetmelik hükmü değildir.)"
 #: Olağanüstü genel kurulda ikinci toplantı kurallarının iletisine eklenen atıf (U10).
 A1_ATFI: Final = (
     "Olağanüstü genel kurulda da uygulanır: kullanıcı kararı A-1 (md. 9/2'nin olağanüstüde "
@@ -1441,6 +1459,53 @@ def _cagri_yazisi_denetimi(
     return guncel
 
 
+def _cagri_karari_denetimi(kurul: GeneralAssembly, karar: BoardDecision) -> BoardDecision:
+    """Çağrı kararı: genel kurulun döneminde, yönetim kurulu toplantısının kabul edilmiş genel kurul
+    çağrısı kararı (sert, hesap bütünlüğü; tasarım §7.2 "Notlar", plan F3 U34)."""
+    guncel = BoardDecision.objects.select_related("meeting").get(pk=karar.pk)
+    if (
+        guncel.kind != DecisionKind.GK_CAGRISI
+        or guncel.meeting.organ != OrganType.YONETIM_KURULU
+        or guncel.meeting.term_id != kurul.term_id
+    ):
+        raise ValueError(CAGRI_KARARI_TURU)
+    if guncel.status not in temsilciler.BAGLANABILIR_KARAR_DURUMLARI:
+        raise ValueError(temsilciler.KARAR_KABUL_EDILMEMIS)
+    return guncel
+
+
+def _cagri_karari_uyumu(tur: _Tur, karar: BoardDecision, gerekce: uyum.Gerekce | None) -> None:
+    """Bağlanan kararın günü ilandan (ilan yoksa birinci toplantıdan) sonraysa ya da karar iptal edilmemiş
+    başka genel kurula bağlıysa uyarı + gerekçe (`CAGRI_KARARI_UYUMSUZ_AKISI`)."""
+    kurul = tur.kurul
+    ilan = kurul.announced_on
+    olay, gun = ("ilan", ilan) if ilan is not None else ("toplantı", birinci_toplanti_gunu(kurul))
+    karar_gunu = kurullar.karar_gunu(karar)
+    iletiler: list[str] = []
+    if karar_gunu is not None and karar_gunu > gun:
+        iletiler.append(
+            CAGRI_KARARI_SONRAKI_GUN.format(
+                karar=f"{karar_gunu:%d.%m.%Y}", olay=olay, gun=f"{gun:%d.%m.%Y}"
+            )
+        )
+    if (
+        GeneralAssembly.objects.filter(call_decision=karar)
+        .exclude(pk=kurul.pk)
+        .exclude(status=AssemblyStatus.IPTAL)
+        .exists()
+    ):
+        iletiler.append(CAGRI_KARARI_BASKA_KURULDA)
+    if not iletiler:
+        if uyum.acik_satiri_kapat(CAGRI_KARARI_UYUMSUZ_AKISI, donem=tur.donem, konu=kurul):
+            tur.ozet_satirlari[CAGRI_KARARI_UYUMSUZ_AKISI] = None
+        return
+    mesaj = " ".join([*iletiler, CAGRI_KARARI_PROGRAM_UYARISI])
+    uyum.akis_sapmasi(
+        CAGRI_KARARI_UYUMSUZ_AKISI, mesaj, donem=tur.donem, konu=kurul, gerekce=gerekce
+    )
+    tur.akis(CAGRI_KARARI_UYUMSUZ_AKISI, mesaj)
+
+
 def _dk_raporu_denetimi(kurul: GeneralAssembly, rapor: AuditReport | None) -> AuditReport:
     """md. 14/5 çağrısının raporu: md. 6 aykırılık işaretli, genel kurulun döneminde, iptal edilmemiş
     başka genel kurulu çağırmamış (kullanıcı kararı S6 (ii), sert; `models.genel_kurul` "md. 14/5
@@ -1495,6 +1560,7 @@ def cagir(
     member_count_declared: int | None = None,
     call_document: DocumentRecord | None = None,
     call_audit_report: AuditReport | None = None,
+    call_decision: BoardDecision | None = None,
     gerekce: uyum.Gerekce | None = None,
 ) -> GenelKurulSonucu:
     """Genel kurulu çağırır (`PLANLANDI → CAGRILDI`; modül başlığı "Çağrı", "Müdür ve Denetleme
@@ -1531,6 +1597,10 @@ def cagir(
         raise ValueError(CAGRI_YAZISI_YALNIZ_BASVURUDA)
     if call_audit_report is not None and cagiran != AssemblyCaller.DENETLEME_KURULU:
         raise ValueError(DENETIM_RAPORU_YALNIZ_DK)
+    if call_decision is not None:
+        if cagiran != AssemblyCaller.YONETIM_KURULU:
+            raise ValueError(CAGRI_KARARI_YALNIZ_YK)
+        guncel.call_decision = _cagri_karari_denetimi(guncel, call_decision)
     rapor = (
         _dk_raporu_denetimi(guncel, call_audit_report)
         if cagiran == AssemblyCaller.DENETLEME_KURULU
@@ -1570,6 +1640,8 @@ def cagir(
             KARARSIZ_CAGRI_AKISI, KARARSIZ_CAGRI, donem=guncel.term, konu=guncel, gerekce=gerekce
         )
         tur.akis(KARARSIZ_CAGRI_AKISI, KARARSIZ_CAGRI)
+    if guncel.call_decision is not None:
+        _cagri_karari_uyumu(tur, guncel.call_decision, gerekce)
     if maddeler:
         _gundem_yaz(guncel, maddeler)
     yazi = bagli_yazi
@@ -1604,6 +1676,7 @@ def cagir(
             "member_count_declared",
             "call_document",
             "call_audit_report",
+            "call_decision",
             "status",
         ),
     )
@@ -1636,6 +1709,30 @@ def cagri_yazisini_bagla(kurul: GeneralAssembly, *, kayit: DocumentRecord) -> Ge
         tur.ozet_satirlari[BASVURU_YAZISI_AKISI] = None
     guncel.call_document = yazi
     _ozeti_yaz(guncel, tur, ("call_document",))
+    return _sonuc(tur)
+
+
+@transaction.atomic
+def cagri_kararini_bagla(
+    kurul: GeneralAssembly, *, karar: BoardDecision, gerekce: uyum.Gerekce | None = None
+) -> GenelKurulSonucu:
+    """Kararsız çağrılmış genel kurula yönetim kurulunun çağrı kararını sonradan bağlar (sekreter; plan F3
+    U34): bağın yokluğunun açık akış satırı kapanır, uyarı özetten düşer. Bağ tutanak tamamlandıktan sonra da
+    (birlik dönemi kapanana dek) girilir; bir kez girilir."""
+    _baslangic(CAGIRAN_ROLLERI[AssemblyCaller.YONETIM_KURULU])
+    guncel = _guncel(kurul)
+    if guncel.called_by != AssemblyCaller.YONETIM_KURULU:
+        raise ValueError(CAGRI_KARARI_YALNIZ_YK)
+    _durum(guncel, AssemblyStatus.CAGRILDI, *_KANIT_YAZILABILIR, AssemblyStatus.TUTANAK_TAMAM)
+    if guncel.call_decision_id is not None:
+        raise ValueError(CAGRI_KARARI_BAGLI)
+    bagli = _cagri_karari_denetimi(guncel, karar)
+    tur = _Tur(guncel, None)
+    uyum.acik_satiri_kapat(KARARSIZ_CAGRI_AKISI, donem=tur.donem, konu=guncel)
+    tur.ozet_satirlari[KARARSIZ_CAGRI_AKISI] = None
+    _cagri_karari_uyumu(tur, bagli, gerekce)
+    guncel.call_decision = bagli
+    _ozeti_yaz(guncel, tur, ("call_decision",))
     return _sonuc(tur)
 
 
@@ -1762,6 +1859,8 @@ def ilan_et(
     duyuru = _duyuru_yaz(guncel, kanal)
     _ilan_denetimi(tur, duyuru, kanal, tur.gun)
     guncel.announced_on = kanal.en_gec()
+    if guncel.call_decision is not None:
+        _cagri_karari_uyumu(tur, guncel.call_decision, gerekce)
     guncel.status = AssemblyStatus.ILAN_EDILDI
     _ozeti_yaz(guncel, tur, alanlar)
     bilgiler = (GUNDEME_BAGLILIK_BILGISI,) if guncel.kind == AssemblyKind.OLAGANUSTU else ()
@@ -1841,6 +1940,8 @@ def ilan_kanitlarini_yaz(
     _ilan_denetimi(tur, guncel_duyuru, kanallar, toplanti_gunu)
     if birinci:
         guncel.announced_on = kanallar.en_gec()
+        if guncel.call_decision is not None:
+            _cagri_karari_uyumu(tur, guncel.call_decision, gerekce)
         _ozeti_yaz(guncel, tur, ("announced_on",))
     else:
         guncel.second_announced_on = kanallar.en_gec()

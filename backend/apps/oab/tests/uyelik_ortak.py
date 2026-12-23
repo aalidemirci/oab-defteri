@@ -42,6 +42,8 @@ from conftest import oturumu_ac_test
 #: Dönemin açıldığı gün ve organ seçilmelerinin günü.
 GUN = date(2026, 10, 10)
 SECIM_GUNU = date(2026, 10, 15)
+#: Gelen-giden evrak defterinin uydurma tasdiki (md. 23/2): tasdik uyarısı sınanan akışın önüne geçmez.
+MEM_TASDIKI: dict[str, Any] = {"certified_by": "IL_ILCE_MEM", "certified_on": date(2025, 9, 1)}
 
 _SIRA = itertools.count(1)
 _AD_HARFLERI = "ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ"

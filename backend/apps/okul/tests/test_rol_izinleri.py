@@ -467,6 +467,23 @@ ROL_TABLOSU: dict[str, dict[str, str]] = {
     "oab-yk-meeting-attendance": {"PUT": "Y+YK"},
     "oab-yk-meeting-result": {"POST": "Y+YK"},
     "oab-yk-meeting-cancel": {"POST": "Y+YK"},
+    # F3a-3: karar taslağı, sonucu ve düzeltilmesi (M4 yazarları); "deftere işlendi", sakat karar, sayfa
+    # fotoğrafı, karar defteri ve karar bağının sonradan kurulması yalnız sekreter (², U34).
+    "oab-yk-meeting-decisions": {"POST": "Y+YK"},
+    "oab-decision-detail": {"PATCH": "Y+YK"},
+    "oab-decision-result": {"POST": "Y+YK"},
+    "oab-decision-cancel": {"POST": "Y+YK"},
+    "oab-yk-meeting-defective-decision": {"POST": "SEK"},
+    "oab-decision-book-entry": {"POST": "SEK", "PATCH": "SEK"},
+    "oab-decision-page-photo": {"POST": "SEK"},
+    "oab-decision-book-list": {"GET": "H", "HEAD": "H", "POST": "SEK"},
+    "oab-decision-book-detail": {"PATCH": "SEK"},
+    "oab-decision-book-status": {"POST": "SEK"},
+    "oab-membership-call-decision": {"POST": "SEK"},
+    "oab-membership-representative-decision": {"POST": "SEK"},
+    "oab-assembly-call-decision": {"POST": "SEK"},
+    "oab-document-book-detail": {"PATCH": "Y+YK"},
+    "oab-document-book-status": {"POST": "Y+YK"},
     # F2 2. adım: kural sürümü güncellemesi (Ayarlar satırının kural sürümü seçimi; okuma da yalnız
     # program yöneticisine daraltıldı, tasarım §6.2-5, plan F2 §6.1).
     "oab-term-rule-revision": {"GET": "Y", "HEAD": "Y", "POST": "Y"},
@@ -645,9 +662,9 @@ def test_etkin_hucreler_bekleyende_olmayan_y_hucreleridir() -> None:
 def test_bekleyen_dipnotlar_anlik_goruntusu() -> None:
     """Gerçek servisi olmayan dipnotlar, fazlarıyla (yalnız küçülebilir). Her dipnot (1-10) ya
     bağlı bir eylemle gerçek serviste sınanır ya da burada bekler; ikisi birden olamaz."""
+    # ² F3a-3'te bağlandı: kararın "deftere işlendi" işareti ve sakat karar.
     # ⁷ F2 7. adımda bağlandı: gelen-giden evrak (`EVRAK_KAYDI`) ve müdür yazısının programca kaydı.
     assert dict(BEKLEYEN_DIPNOTLAR) == {
-        2: "F3",
         3: "F4",
         4: "F4",
         6: "F4",
@@ -864,6 +881,9 @@ def test_eylem_baglama_anlik_goruntusu() -> None:
         Eylem.OLAGANUSTU_GENEL_KURUL_CAGRISI_MUDUR,
         Eylem.DK_GENEL_KURUL_YAZMA,
         Eylem.EVRAK_KAYDI,
+        # F3a-3: kararın "deftere işlendi" işareti ve sakat karar (², `kararlar` servisi).
+        Eylem.ISARET_KARAR_DEFTERE_ISLENDI,
+        Eylem.KARAR_DEFTERDE_SAKAT,
     }
 
 

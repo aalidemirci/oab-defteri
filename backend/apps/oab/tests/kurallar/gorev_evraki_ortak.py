@@ -211,7 +211,7 @@ def tam_kurulum(*, uzun: bool = False, okul: bool = True) -> Kurulum:
             place=TOPLANTI_YERI,
         )
     # Temsilci kararı: kabul edilmiş yönetim kurulu kararı. F1c'de yazılan karar türleri görev bölümü
-    # ve yedek çağırmadır, kabul F3'ün akışındadır: `tm::test_temsilci_kaydi_ve_karar_bagi` gibi ORM'le.
+    # ve yedek çağırmadır, kabul `kararlar` servisindedir; burada ORM'le kurulur: `tm::test_temsilci_kaydi_ve_karar_bagi` gibi ORM'le.
     toplanti = kurullar.toplanti_olustur(donem=donem, organ="YK", kind=MeetingKind.GOREV_BOLUMU)
     sosyal_karari = kurullar.karar_taslagi_olustur(toplanti, kind=DecisionKind.GOREV_BOLUMU)
     BoardDecision.objects.filter(pk=sosyal_karari.pk).update(

@@ -4,16 +4,19 @@ Ekransız yapı taşlarıdır (plan "F1c uygulama kararları"): yönetim kurulu 
 çağrısı (6. adım) toplantı, katılım ve karar taslağını bunlarla yazar; karar defterinin geçiş kaydı
 (son sıra no ve sayfa) 8. adımın sihirbazındadır. Rol kapıları o adımların uçlarındadır.
 
-Toplantının sonucu dışında kural kullanmazlar (`yazma_kapisi()` çağrılmaz): karar yeter sayısı
-(`yonetim_kurulu.karar_yeter_sayi`), deftere işleme ve sakat karar F3a-3'tedir. Dönemli kayıt dönem
-kilidinden geçer (O2); her yazım veriyle aynı işlemde iz satırı yazar.
+Toplantının sonucu dışında kural kullanmazlar (`yazma_kapisi()` çağrılmaz): kararın kabulü ve reddi,
+deftere işleme ve sakat karar `kararlar`, defterlerin kaydı ve durumu `defterler` servisindedir (F3a-3).
+Dönemli kayıt dönem kilidinden geçer (O2); her yazım veriyle aynı işlemde iz satırı yazar.
 
 Öteki kurallı servis karar defterinin noter tasdikidir (`tasdik_denetimi`, `yonetim_kurulu.karar_defteri_noter_
 tasdiki`, md. 23/2; plan F1c 8. adım notları): kayıt yazmaz, defterin uyum satırını `uyum.denetle` ile
 yazar (o da `yazma_kapisi()`'ndan geçer). Konu defterdir, gerekçe defter başına birdir (O3): geçiş
-kurulumu (8. adım) ve F3'ün "deftere işlendi" işareti aynı kimlik ve kök nedenle denetler.
+kurulumu (8. adım) ve "deftere işlendi" işareti (`kararlar.deftere_isle`) aynı kimlik ve kök nedenle denetler.
 
-F1c'de yalnız karar defteri açılır ve yalnız iki karar türü yazılır: görev bölümü ve yedek çağırma.
+KARAR TASLAĞI. Yönetim kurulu toplantısına her türde karar taslağı yazılır (F3a-3; bağlı akışları kendi
+fazlarındadır). Görev bölümü kararını görev bölümü kaydı açar (`gorev_bolumu`): başka toplantıya yalnız
+defterde yazılı görev bölümü kararını düzelten karar olarak yazılır. Denetleme Kurulu toplantısına yalnız
+görev bölümü kararı yazılır. Düzeltme kararı (`amends`) yalnız defterde yazılı kararı düzeltir.
 Yedek çağırma kararı yalnız yönetim kurulu toplantısına yazılır: Denetleme Kurulunun yedeği karar
 olmadan, program yöneticisinin üyelik kaydıyla çağrılır (md. 14/6; tasarım E65). Katılım yalnız
 görevdeki asıla yazılır (seçilmiş asıl ya da yedekten çağrılan; `selectors.gorevdeki_asil_mi`):
@@ -35,9 +38,8 @@ sert, hesap bütünlüğü; çağrılmış yedek asıl sayılır), altı `YETER_
 bu yeter sayı aranmaz. `IPTAL` gerekçelidir. Yapılmamış toplantının karar taslakları iptal olur ve
 ona taslak yazılmaz. Görev bölümü toplantısı da bu geçişten geçer (`gorev_bolumu`).
 
-KARARIN DURUM SERVİSİ (6. adım): durum makinesi modeldedir (`BoardDecision.save`). F1c'de yalnız
-taslağın iptali yazılır (`TASLAK → IPTAL`); kabul ve ret toplantı ve karar yeter sayısıyla (md. 13/3),
-"deftere işlendi" işareti (`Eylem.ISARET_KARAR_DEFTERE_ISLENDI`) ve sakat karar F3'tedir.
+TASLAĞIN İPTALİ (6. adım): durum makinesi modeldedir (`BoardDecision.save`); `karar_durumu_yaz` yalnız
+taslağı iptal eder (`TASLAK → IPTAL`), öteki geçişler `kararlar` servisindedir.
 """
 
 from __future__ import annotations
@@ -70,12 +72,9 @@ from apps.oab.models import (
     OrganMembership,
     OrganType,
 )
-from apps.oab.models.kurul import KURUL_ORGANLARI
+from apps.oab.models.kurul import DEFTERDEKI_KARAR_DURUMLARI, KURUL_ORGANLARI
 from apps.oab.services import donem_kilidi, iz, uyum
 from apps.okul import denetim_izi
-
-#: F1c'de yazılan karar türleri (plan F1c kararları); öteki türler kendi fazlarının akışıyla gelir.
-F1C_KARAR_TURLERI: Final = frozenset({DecisionKind.GOREV_BOLUMU, DecisionKind.YEDEK_CAGIRMA})
 
 TOPLANTI_ORGANI_GECERSIZ = "Toplantı yalnız yönetim kurulu ve Denetleme Kurulu için kaydedilir."
 TOPLANTI_TURU_GECERSIZ = "Toplantı türü geçersiz."
@@ -86,7 +85,31 @@ KATILIM_GOREVDEKI_ASIL_DEGIL = (
     "Katılım yalnız görevdeki asıl üyeye yazılır; çağrılmamış yedeğe yazılmaz."
 )
 OZURLU_KATILIM = "Katılan üye özürlü sayılmaz."
-KARAR_TURU_GECERSIZ = "Bu karar türü bu sürümde yazılmaz."
+KARAR_TURU_GECERSIZ = "Kararın türü geçersiz."
+DK_KARARI_YALNIZ_GOREV_BOLUMU = "Denetleme Kurulu toplantısına yalnız görev bölümü kararı yazılır."
+GOREV_BOLUMU_KARARI_KAYITTAN = (
+    "Görev bölümü kararının taslağı görev bölümü kaydıyla açılır; başka toplantıya yalnız defterdeki "
+    "görev bölümü kararını düzelten karar yazılır."
+)
+DUZELTILEN_KARAR_DEFTERDE_DEGIL = (
+    "Düzeltme kararı yalnız defterde yazılı kararı düzeltir; deftere işlenmemiş kararın kendisi "
+    "düzeltilir ya da taslağı iptal edilir."
+)
+DUZELTILEN_KARAR_BASKA_KURULUN = "Düzeltilen karar aynı kurulun kararı olmalıdır."
+#: Yürürlükteki ya da sonucu beklenen kararın durumları (reddedilen, iptal edilen ve sakat karar dışında).
+GECERLI_KARAR_DURUMLARI: Final = (
+    DecisionStatus.DEFTERE_ISLENDI,
+    DecisionStatus.KABUL_EDILDI,
+    DecisionStatus.TASLAK,
+)
+#: Yeter sayısı bulunmayan kararın yolu (plan F3 U6): ret iletilerine eklenir.
+SAKAT_YOLU: Final = "Karar, karar defterinde fiilen yazılıysa defterde sakat karar olarak girilir."
+#: Görev bölümü kaydının kararı reddedilince ya da iptal edilince görevler dayanaksız kalır (akış satırı).
+GOREV_DAYANAKSIZ_AKISI: Final = "akis.gorev_bolumu_dayanaksiz"
+GOREV_DAYANAKSIZ: Final = (
+    "Bu karar yönetim kurulunun kayıtlı görev bölümünün dayanağıdır; karar düşünce görevler kayıtta "
+    "yürürlükte kalır. Görev bölümünü yeniden kaydedin (program uyarısıdır, Yönetmelik hükmü değildir)."
+)
 YEDEK_CAGIRMA_YALNIZ_YK = "Yedek çağırma kararı yalnız yönetim kurulu toplantısına yazılır."
 TASDIK_MAKAMI_GECERSIZ = "Tasdik eden makam geçersiz."
 KATILIM_O_GUN_GOREVDE_DEGIL = "Katılım yalnız toplantı günü görevde olan asıl üyeye yazılır."
@@ -102,12 +125,17 @@ YETER_SAYI_YALNIZ_YK = (
 )
 YETER_SAYI_VAR = "Toplantı yeter sayısı sağlanmış; toplantı yapıldı olarak kaydedilir."
 YETER_SAYISIZ_TASLAK = (
-    "Yeter sayısı sağlanamayan toplantıda karar alınamaz; toplantıya karar taslağı yazılmaz."
+    "Yeter sayısı sağlanamayan toplantıda karar alınamaz; toplantıya karar taslağı yazılmaz (md. 13/3). "
+    f"{SAKAT_YOLU}"
 )
 TOPLANTI_IPTAL_GEREKCESI = "Toplantının iptal gerekçesi yazılmalıdır."
 DUZELTME_SONUCU_DEGISTIRIR = (
     "Bu düzeltme toplantının yeter sayı sonucunu değiştirir; kaydedilmiş sonuçla çelişen katılım "
     "yazılmaz."
+)
+DUZELTME_OYLARLA_CELISIR = (
+    "Bu düzeltme toplantıya katılanların sayısını, kararlarda yazılı oyların altına düşürür; oylarla "
+    "çelişen katılım yazılmaz (hesap bütünlüğü)."
 )
 ILERI_TARIHLI_TOPLANTI_AKISI: Final = "akis.kurul_ileri_tarihli_toplanti"
 ILERI_TARIHLI_TOPLANTI: Final = (
@@ -119,13 +147,10 @@ DONEM_DISI_TOPLANTI: Final = (
     "Toplantının günü ({gun}) bu birlik döneminin tarihleri dışında; dönemi ve günü denetleyin. Kayıt "
     "gerekçesiyle geçer (program uyarısıdır)."
 )
-KARAR_GECISI_F3 = (
-    "Kararın kabulü, reddi ve deftere işlenmesi karar defteri ekranıyla yapılır; bu sürümde yalnız "
-    "taslak iptal edilir."
+KARAR_GECISI_YALNIZ_IPTAL = (
+    "Bu işlem yalnız taslağı iptal eder; kararın sonucu oylarıyla, deftere işlenmesi defter bilgisiyle "
+    "yazılır."
 )
-
-#: F1c'de durum servisinin yazdığı geçişler (modül başlığı "Kararın durum servisi").
-F1C_KARAR_GECISLERI: Final = frozenset({DecisionStatus.IPTAL})
 
 
 @dataclass(frozen=True, slots=True)
@@ -243,6 +268,15 @@ def toplanti_gunu(toplanti: BoardMeeting) -> date:
     return timezone.localdate() if an is None else timezone.localtime(an).date()
 
 
+def karar_gunu(karar: BoardDecision) -> date | None:
+    """Kararın günü: yazılmışsa karar günü, değilse toplantının yapıldığı gün; toplantı yapılmadıysa
+    `None`."""
+    if karar.decision_date is not None:
+        return karar.decision_date
+    an = karar.meeting.held_at
+    return None if an is None else timezone.localtime(an).date()
+
+
 def _yazilabilir_toplanti(toplanti: BoardMeeting) -> BoardMeeting:
     guncel = BoardMeeting.objects.select_related("term__rule_package").get(pk=toplanti.pk)
     donem_kilidi.yazma_denetimi(guncel.term)
@@ -307,6 +341,20 @@ def _katilan_sayisi(toplanti: BoardMeeting, gun: date) -> int:
     return max(
         len({u.person_id for u in kadro if u.pk in katilan})
         for kadro in _gunun_kadrolari(toplanti, gun)
+    )
+
+
+def katilan_sayisi(toplanti: BoardMeeting) -> int:
+    """Sonucu yazılmış toplantıya katılan üye sayısı (kararın oylarının üst sınırı)."""
+    return _katilan_sayisi(toplanti, toplanti_gunu(toplanti))
+
+
+def _oylar_sigiyor_mu(toplanti: BoardMeeting, gun: date) -> bool:
+    """Toplantının oyları yazılmış her kararında kabul ve ret toplamı katılanı aşmıyor mu?"""
+    katilan = _katilan_sayisi(toplanti, gun)
+    return all(
+        (kabul or 0) + (ret or 0) <= katilan
+        for kabul, ret in toplanti.decisions.values_list("votes_for", "votes_against")
     )
 
 
@@ -469,7 +517,8 @@ def katilim_toplu_yaz(
 ) -> list[BoardMeetingAttendance]:
     """Toplantının katılım satırlarını yazar ya da günceller: önce bütün satırlar doğrulanır, biri
     geçersizse hiçbiri yazılmaz (plan F3 U5). Sonucu yazılmış toplantıda düzeltme yapılabilir; yönetim
-    kurulu toplantısının yeter sayı sonucunu değiştiren düzeltme yazılmaz (hesap bütünlüğü).
+    kurulu toplantısının yeter sayı sonucunu değiştiren ya da katılanı kararlarda yazılı oyların altına
+    düşüren düzeltme yazılmaz (hesap bütünlüğü).
 
     `gun` planlanmış toplantının yapıldığı gündür (planlanandan başka günse); sonucu yazılmış toplantıda
     gün kayıttakidir."""
@@ -489,12 +538,15 @@ def katilim_toplu_yaz(
         and not planli
         and _yeter_sayi_var_mi(guncel, gun) == yapildi
     )
+    oylar_denetlenir = not planli and _oylar_sigiyor_mu(guncel, gun)
     yazilan = [
         _katilim_satirini_yaz(guncel, uye, present=satir.present, excused=satir.excused)
         for uye, satir in zip(uyeler, satirlar, strict=True)
     ]
     if denetlenir and _yeter_sayi_var_mi(guncel, gun) != yapildi:
         raise ValueError(DUZELTME_SONUCU_DEGISTIRIR)
+    if oylar_denetlenir and not _oylar_sigiyor_mu(guncel, gun):
+        raise ValueError(DUZELTME_OYLARLA_CELISIR)
     return yazilan
 
 
@@ -508,6 +560,17 @@ def katilim_yaz(
     return satir
 
 
+def _duzeltilen_karar(toplanti: BoardMeeting, karar: BoardDecision) -> BoardDecision:
+    """Düzeltme kararının düzelttiği karar: aynı kurulun, defterde yazılı kararı (tasarım §7.2). Dönemi
+    aranmaz: önceki dönemin defterdeki kararı yeni dönemde de düzeltilir."""
+    guncel = BoardDecision.objects.select_related("meeting").get(pk=karar.pk)
+    if guncel.meeting.organ != toplanti.organ:
+        raise ValueError(DUZELTILEN_KARAR_BASKA_KURULUN)
+    if guncel.status not in DEFTERDEKI_KARAR_DURUMLARI:
+        raise ValueError(DUZELTILEN_KARAR_DEFTERDE_DEGIL)
+    return guncel
+
+
 @transaction.atomic
 def karar_taslagi_olustur(
     toplanti: BoardMeeting,
@@ -515,41 +578,106 @@ def karar_taslagi_olustur(
     kind: str,
     text: str = "",
     decision_date: date | None = None,
+    amends: BoardDecision | None = None,
 ) -> BoardDecision:
-    """Karar taslağı (`TASLAK`, `OLUSTUR`); F1c'de yalnız görev bölümü ve yedek çağırma."""
-    if kind not in F1C_KARAR_TURLERI:
+    """Karar taslağı (`TASLAK`, `OLUSTUR`; modül başlığı "Karar taslağı")."""
+    if kind not in DecisionKind.values:
         raise ValueError(KARAR_TURU_GECERSIZ)
     guncel = _yazilabilir_toplanti(toplanti)
     if guncel.status == MeetingStatus.YETER_SAYI_YOK:
         raise ValueError(YETER_SAYISIZ_TASLAK)
-    if kind == DecisionKind.YEDEK_CAGIRMA and guncel.organ != OrganType.YONETIM_KURULU:
-        raise ValueError(YEDEK_CAGIRMA_YALNIZ_YK)
+    if guncel.organ != OrganType.YONETIM_KURULU and kind != DecisionKind.GOREV_BOLUMU:
+        raise ValueError(
+            YEDEK_CAGIRMA_YALNIZ_YK
+            if kind == DecisionKind.YEDEK_CAGIRMA
+            else DK_KARARI_YALNIZ_GOREV_BOLUMU
+        )
+    duzeltilen = None if amends is None else _duzeltilen_karar(guncel, amends)
+    if (
+        kind == DecisionKind.GOREV_BOLUMU
+        and guncel.kind != MeetingKind.GOREV_BOLUMU
+        and (duzeltilen is None or duzeltilen.kind != DecisionKind.GOREV_BOLUMU)
+    ):
+        raise ValueError(GOREV_BOLUMU_KARARI_KAYITTAN)
     hesap = iz.yazar_hesabi()
     karar = BoardDecision.objects.create(
         meeting=guncel,
         kind=kind,
         text=text,
         decision_date=decision_date,
+        amends=duzeltilen,
         created_by_id=hesap,
         updated_by_id=hesap,
     )
     denetim_izi.degisiklik(karar, onceki=None)
+    if kind == DecisionKind.GOREV_BOLUMU and guncel.organ == OrganType.YONETIM_KURULU:
+        _gorev_dayanagi_yazildi(guncel)
     return karar
 
 
-@transaction.atomic
-def karar_durumu_yaz(karar: BoardDecision, hedef: str) -> BoardDecision:
-    """Kararın durum geçişi (`DURUM`; modül başlığı "Kararın durum servisi").
+def _son_gorev_bolumu_mu(toplanti: BoardMeeting) -> bool:
+    """Dönemin yürürlükteki yönetim kurulu görev bölümü bu toplantının mı (sonradan yenisi yapılmadı mı)?"""
+    son = (
+        BoardMeeting.objects.filter(
+            term=toplanti.term_id,
+            organ=toplanti.organ,
+            kind=MeetingKind.GOREV_BOLUMU,
+            status=MeetingStatus.YAPILDI,
+        )
+        .order_by("-held_at", "-pk")
+        .first()
+    )
+    return son is not None and son.pk == toplanti.pk
 
-    Geçiş modelin durum makinesine uymalıdır (`KararDurumuGecersiz`); F1c'de yalnız taslağın iptali
-    yazılır, öteki geçişler F3'ün karar defteri akışındadır.
-    """
+
+def _gorev_dayanagi_yazildi(toplanti: BoardMeeting) -> None:
+    """Yeni görev bölümü kararı dayanaksız kalmış görev bölümünün açık uyarılarını kapatır."""
+    for onceki in BoardMeeting.objects.filter(
+        term=toplanti.term_id, organ=toplanti.organ, kind=MeetingKind.GOREV_BOLUMU
+    ):
+        uyum.acik_satiri_kapat(GOREV_DAYANAKSIZ_AKISI, donem=toplanti.term, konu=onceki)
+
+
+def gorev_dayanagini_denetle(karar: BoardDecision, *, gerekce: uyum.Gerekce | None) -> None:
+    """Reddedilen ya da iptal edilen karar yönetim kurulunun kayıtlı görev bölümünün tek dayanağıysa uyarı
+    + gerekçe (`GOREV_DAYANAKSIZ_AKISI`; konusu toplantıdır)."""
+    toplanti = karar.meeting
+    if (
+        karar.kind != DecisionKind.GOREV_BOLUMU
+        or toplanti.organ != OrganType.YONETIM_KURULU
+        or toplanti.kind != MeetingKind.GOREV_BOLUMU
+        or toplanti.status != MeetingStatus.YAPILDI
+        or not _son_gorev_bolumu_mu(toplanti)
+        or toplanti.decisions.filter(
+            kind=DecisionKind.GOREV_BOLUMU, status__in=GECERLI_KARAR_DURUMLARI
+        )
+        .exclude(pk=karar.pk)
+        .exists()
+    ):
+        return
+    uyum.akis_sapmasi(
+        GOREV_DAYANAKSIZ_AKISI,
+        GOREV_DAYANAKSIZ,
+        donem=toplanti.term,
+        konu=toplanti,
+        gerekce=gerekce,
+    )
+
+
+@transaction.atomic
+def karar_durumu_yaz(
+    karar: BoardDecision, hedef: str, *, gerekce: uyum.Gerekce | None = None
+) -> BoardDecision:
+    """Taslağın iptali (`DURUM`; modül başlığı "Taslağın iptali"); geçiş modelin durum makinesine
+    uymalıdır (`KararDurumuGecersiz`)."""
     guncel = BoardDecision.objects.select_related("meeting__term__rule_package").get(pk=karar.pk)
-    if hedef not in F1C_KARAR_GECISLERI:
-        raise KararDurumuGecersiz(KARAR_GECISI_F3)
+    if hedef != DecisionStatus.IPTAL:
+        raise KararDurumuGecersiz(KARAR_GECISI_YALNIZ_IPTAL)
     donem_kilidi.yazma_denetimi(guncel.meeting.term)
     if guncel.status == hedef:
         return guncel
+    if guncel.status == DecisionStatus.TASLAK:
+        gorev_dayanagini_denetle(guncel, gerekce=gerekce)
     onceki = denetim_izi.anlik(guncel)
     guncel.status = hedef
     guncel.updated_by_id = iz.yazar_hesabi()

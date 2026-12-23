@@ -21,6 +21,7 @@ from apps.oab.models import (
     AssemblyMeeting,
     AuditReport,
     AuditReportKind,
+    BoardDecision,
     BookCertifier,
     Discharge,
     DocumentDirection,
@@ -138,6 +139,9 @@ class CagriSerializer(_OlaganustuCagriMixin):
     member_count_declared = _secimli_sayi()
     call_document = serializers.PrimaryKeyRelatedField(
         queryset=DocumentRecord.objects.all(), required=False, allow_null=True, default=None
+    )
+    call_decision = serializers.PrimaryKeyRelatedField(
+        queryset=BoardDecision.objects.all(), required=False, allow_null=True, default=None
     )
 
 
@@ -432,7 +436,7 @@ class DosyaSerializer(serializers.Serializer[dict[str, Any]]):
     )
 
 
-class EvrakDefteriSerializer(serializers.Serializer[dict[str, Any]]):
+class EvrakDefteriSerializer(GerekceMixin):
     """Gelen-giden evrak defterinin kaydı (`gelen_giden_evrak.evrak_defteri_olustur`)."""
 
     certified_by = serializers.ChoiceField(

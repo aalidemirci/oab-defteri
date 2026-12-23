@@ -108,7 +108,7 @@ function DefterPenceresi({
         setHatalar(h);
         return Object.keys(h).length === 0;
       }}
-      onGonder={async () => {
+      onGonder={async (ek) => {
         const sayi = (m: string) => {
           const s = sayiOku(m);
           return typeof s === "number" && s > 0 ? s : null;
@@ -120,6 +120,7 @@ function DefterPenceresi({
           page_count: sayi(sayfa),
           last_no_before_program: sayi(sonNo),
           opened_on: acilis || null,
+          ...ek,
         });
         snackbar.success(DEFTER_KAYDEDILDI);
         onKaydedildi(yeni);

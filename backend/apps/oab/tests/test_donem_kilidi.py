@@ -698,6 +698,15 @@ YAZMA_SERVISLERI = frozenset(
         # F3a-2: toplantının sonucu (md. 13/3 yeter sayı).
         "kurullar.toplanti_yapildi",
         "kurullar.toplanti_yeter_sayi_yok",
+        # F3a-3: karar yeter sayısı (md. 13/3), defter tasdikleri (md. 23/2), sakat karar.
+        "kararlar.karar_sonucu_yaz",
+        "kararlar.defter_yerini_duzelt",
+        "kararlar.karar_bilgisini_duzelt",
+        "kararlar.deftere_isle",
+        "kararlar.sakat_karar_gir",
+        "defterler.karar_defteri_ac",
+        "defterler.defter_bilgisini_duzelt",
+        "gelen_giden_evrak.evrak_defteri_olustur",
     }
 )
 #: `@transaction.atomic` taşıyıp kural okumayan servisler ve gerekçesi.
@@ -708,6 +717,10 @@ _KISI_KURALSIZ = (
 _KURUL_KURALSIZ = (
     "Planlama, iptal ve karar taslağı kural okumaz; katılımın yazımı yalnız sonucu yazılmış toplantıda "
     "yeter sayıyı yeniden sayar (F3a-2). Dönemli kayıt dönem kilidinden geçer."
+)
+_KARAR_BAGI_KURALSIZ = (
+    "Kararın sonradan bağlanması kural okumaz: açık akış satırını kapatır (plan F3 U34); dönem kilidi "
+    "yine denetlenir."
 )
 _GECIS_KURALSIZ = (
     "Geçiş kaydının iptali ve tamamlandı işareti kural okumaz (iptal gerekçesi O1, kilit geçiş "
@@ -778,13 +791,19 @@ KURALSIZ = {
         "bir' der; F1c 11. adım); dönem kilidi yine denetlenir."
     ),
     # F2 7. adım: gelen-giden evrak, asgari denetim raporu ve çağrı yazısının bağı kural okumaz.
-    "gelen_giden_evrak.evrak_defteri_olustur": (
-        "Gelen-giden evrak defteri dönemsizdir, kural okumaz (tasdikine ilişkin kural paketinde kural "
-        "yoktur; md. 23/2)."
+    # F3a-3: karar bağının sonradan kurulması, defterin durumu ve sayfa fotoğrafı kural okumaz.
+    "uyelik_gecisleri.cagri_kararini_bagla": _KARAR_BAGI_KURALSIZ,
+    "temsilciler.karari_bagla": _KARAR_BAGI_KURALSIZ,
+    "genel_kurul.cagri_kararini_bagla": _KARAR_BAGI_KURALSIZ,
+    "defterler.defter_durumu_yaz": (
+        "Defterin durum geçişi kural okumaz; defter dönemsizdir, kilidi kendi durumudur (O2)."
+    ),
+    "kararlar.sayfa_fotografi_ekle": (
+        "Sayfa fotoğrafı kural okumaz; dönem kilidi yine denetlenir (beyaz liste)."
     ),
     "gelen_giden_evrak.evrak_kaydet": (
-        "Evrak kaydı kural okumaz: numara tekilliği hesap bütünlüğüdür, sıra atlama akış satırıdır "
-        "(`uyum.akis_sapmasi` kendi yazma kapısından geçer); dönem kilidi yine denetlenir."
+        "Evrak kaydı kendisi kural okumaz: numara tekilliği hesap bütünlüğüdür, sıra atlama akış satırı "
+        "ve defterin tasdiki `uyum`un yazma kapısından geçer; dönem kilidi yine denetlenir."
     ),
     "denetim.denetim_raporu_yaz": (
         "Asgari denetim raporu kural okumaz (plan F2 §7 U13; md. 14/4'ün yılda iki incelemesi F4'te); "

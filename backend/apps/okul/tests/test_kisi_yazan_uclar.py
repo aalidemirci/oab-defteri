@@ -70,6 +70,20 @@ KISI_YAZAN_UCLAR = frozenset(
         "oab-yk-meeting-attendance",
         "oab-yk-meeting-result",
         "oab-yk-meeting-cancel",
+        # F3a-3: karar (şifreli metin, şerh ve açıklama), deftere işleme ve defterler (şifreli gerekçe),
+        # sayfa fotoğrafı, karar bağının üyeliğe yazılması.
+        "oab-yk-meeting-decisions",
+        "oab-yk-meeting-defective-decision",
+        "oab-decision-detail",
+        "oab-decision-result",
+        "oab-decision-cancel",
+        "oab-decision-book-entry",
+        "oab-decision-page-photo",
+        "oab-decision-book-list",
+        "oab-decision-book-detail",
+        "oab-decision-book-status",
+        "oab-membership-call-decision",
+        "oab-membership-representative-decision",
         "oab-membership-substitute-call-dk",
         "oab-membership-drop",
         "oab-membership-cancel",
@@ -208,6 +222,7 @@ DIGER_UCLAR = frozenset(
         "oab-assembly-call",
         "oab-assembly-principal-call",
         "oab-assembly-audit-board-call",
+        "oab-assembly-call-decision",
         "oab-assembly-call-document",
         "oab-assembly-cancel",
         "oab-assembly-announcement",
@@ -231,7 +246,9 @@ DIGER_UCLAR = frozenset(
         "oab-document-e14",
         "oab-compliance-item-done",
         "oab-document-e04",
+        "oab-document-book-detail",
         "oab-document-book-list",
+        "oab-document-book-status",
         "oab-document-record-list",
         "oab-document-record-attachments",
         "oab-document-outgoing-record",
@@ -339,6 +356,8 @@ def test_parolasizken_kisi_yazan_her_uc_yazma_yontemiyle_409_doner(parolasiz: Pa
     # + F2 11. adım: katılım işareti, aday, seçim ve iptali, divan ve iptali, tutanak bilgisi (PATCH),
     # dönem geçişinin onayı, evrak üretimi, Denetleme Kurulunun E05'i ve veli adlı çıktı (POST).
     # + F3a-2: toplantı planlama, sonuç, iptal (POST) ve toplu katılım (PUT).
+    # + F3a-3: karar taslağı, sakat karar, sonuç, iptal, deftere işleme, fotoğraf (POST), düzeltme
+    # ve defterdeki yer (PATCH); karar defteri kaydı, durumu (POST), bilgisi (PATCH); iki karar bağı (POST).
     # Aile iskeletinin kütüphane uçları (üyelik, kart basımı, dolaşım masası,
     # teslim, saklama tetiği) F1a-2'de, öğrenci uçları F1b 5. adımda söküldü.
     assert (
@@ -366,6 +385,7 @@ def test_parolasizken_kisi_yazan_her_uc_yazma_yontemiyle_409_doner(parolasiz: Pa
         + 2
         + 11
         + 4
+        + 13
     )
     assert not Personnel.all_objects.exists()
     assert not ParentRoster.objects.exists()

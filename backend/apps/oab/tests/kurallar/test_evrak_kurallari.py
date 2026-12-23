@@ -1374,8 +1374,8 @@ def test_gecerli_fazin_evraklari_f2_kapisidir() -> None:
 def test_karar_taslagi_varsayilan() -> None:
     """AYNEN (tasarım §12.A, §10.5): karar "taslak" doğar (görev bölümü kaydının ürettiği karar da;
     program karar defterinin yerine geçmez, md. 13/5); "deftere işlendi" işareti yalnız kabul
-    edilmiş karardan ve defter, sıra no ve sayfayla konur. Durum servisi F1c'de yalnız taslağı
-    iptal eder; kabul, ret ve deftere işleme F3'ün karar defteri akışındadır."""
+    edilmiş karardan ve defter, sıra no ve sayfayla konur. `karar_durumu_yaz` yalnız taslağı
+    iptal eder; kabul, ret ve deftere işleme `kararlar` servisindedir (F3a-3)."""
     donem = o.donem()
     uyeler = o.yk_kurulu(donem)
     karar = o.yk_gorev_bolumu(donem, {"SEKRETER": uyeler[0]}, gun=date(2026, 10, 20)).karar
@@ -1395,7 +1395,7 @@ def test_karar_taslagi_varsayilan() -> None:
     assert BoardDecision.objects.get(pk=karar.pk).status == DecisionStatus.DEFTERE_ISLENDI
     toplanti = kurullar.toplanti_olustur(donem=donem, organ="YK", kind=MeetingKind.AYLIK)
     yeni = kurullar.karar_taslagi_olustur(toplanti, kind=DecisionKind.YEDEK_CAGIRMA)
-    with pytest.raises(KararDurumuGecersiz, match="karar defteri ekranıyla"):
+    with pytest.raises(KararDurumuGecersiz, match="yalnız taslağı iptal eder"):
         kurullar.karar_durumu_yaz(yeni, DecisionStatus.KABUL_EDILDI)
     iptal = kurullar.karar_durumu_yaz(yeni, DecisionStatus.IPTAL)
     assert iptal.status == DecisionStatus.IPTAL

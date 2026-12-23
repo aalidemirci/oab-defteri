@@ -99,7 +99,7 @@ from apps.oab.models import (
     SeatType,
 )
 from apps.oab.services import evrak as evrak_servisi
-from apps.oab.services import gorev_bolumu, temsilciler, uyelikler
+from apps.oab.services import gorev_bolumu, kurullar, temsilciler, uyelikler
 from apps.okul import denetim_izi, name_match, rol_izinleri
 from apps.okul.models import AccountRole, SchoolConfig
 from apps.okul.oturum import yazar
@@ -371,14 +371,19 @@ def _gorev_bolumu_toplantisi(donem: OabTerm, organ: str) -> BoardMeeting | None:
 
 
 def _gorev_bolumu_karari(toplanti: BoardMeeting | None) -> BoardDecision | None:
+    """Toplantının görev bölümü kararı: deftere işlenmiş olan kabul edilmişten, o da taslaktan öncedir;
+    aynı durumda en yenisi. Reddedilen, iptal edilen ve sakat karar görev bölümünün kararı değildir."""
     if toplanti is None:
         return None
-    return (
-        toplanti.decisions.filter(kind=DecisionKind.GOREV_BOLUMU)
-        .exclude(status=DecisionStatus.IPTAL)
-        .order_by("-pk")
-        .first()
-    )
+    for durum in kurullar.GECERLI_KARAR_DURUMLARI:
+        karar: BoardDecision | None = (
+            toplanti.decisions.filter(kind=DecisionKind.GOREV_BOLUMU, status=durum)
+            .order_by("-pk")
+            .first()
+        )
+        if karar is not None:
+            return karar
+    return None
 
 
 def _karar_defteri(karar: BoardDecision | None) -> str:

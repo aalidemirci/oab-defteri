@@ -16,8 +16,9 @@ müdürün hesabıdır (F0-F1 planı F1b-2 "müdür yazısının evrak kaydını
 DEFTER. Defter `OfficialBook(GELEN_GIDEN_EVRAK_DEFTERI)`'dir, dönemsizdir; kayıt kullanımdaki (`KULLANIMDA`)
 defterin en yenisine yazılır. Tasdik bilgisi boş bırakılabilir. Tasarım §5.2.8 tasdik kaydı yokken ya
 da yanlış makamla (md. 23/2: karar defteri dışındaki defterler il/ilçe millî eğitim müdürlüğünce) kullanımı
-uyarı sayar; kuralı `defter.mem_tasdiki` `r3`'le pakete girdi (plan F3 §9 S6), denetimi defter ekranıyla
-F3'te bağlanır ve program bugün denetlemez (kullanıcı kararı 12.12.2026, AS-48). Geçiş kaydındaki
+uyarı sayar: `defter.mem_tasdiki` (plan F3 §9 S6; F3a-3) defter kaydedilirken ve elle evrak kaydında
+denetlenir, gerekçe defter başına birdir (`defterler.tasdiki_denetle`). Müdürün yazısının programca
+kaydında denetlenmez: o yazımda gerekçe girilecek yer yoktur. Geçiş kaydındaki
 "programdan önceki son sıra no" (`last_no_before_program`) defterin programa kaydedildiği takvim
 yılının numarasıdır (yerel gün); o yılın ilk program kaydının beklenen numarası onun bir fazlasıdır.
 
@@ -41,16 +42,19 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, datetime
+from functools import partial
 from typing import Any, Final
 
 from django.db import transaction
 from django.db.models import Max
 from django.utils import timezone
 
+from apps.oab.kurallar import yazma_kapisi
 from apps.oab.models import (
     BookCertifier,
     BookKind,
     BookStatus,
+    ComplianceItem,
     DocumentDirection,
     DocumentRecord,
     DocumentStatus,
@@ -59,7 +63,7 @@ from apps.oab.models import (
     OfficialBook,
     TermStatus,
 )
-from apps.oab.services import donem_kilidi, iz, uyum
+from apps.oab.services import defterler, donem_kilidi, iz, uyum
 from apps.okul import denetim_izi, rol_izinleri
 from apps.okul.models import AccountRole, Attachment, AttachmentSensitivity
 from apps.okul.oturum import yazar
@@ -257,9 +261,12 @@ def evrak_defteri_olustur(
     page_count: int | None = None,
     last_no_before_program: int | None = None,
     opened_on: date | None = None,
+    gerekce: uyum.Gerekce | None = None,
 ) -> OfficialBook:
-    """Gelen-giden evrak defterini kaydeder (`OLUSTUR`; dönemsiz). Tasdik bilgisi boş bırakılabilir;
-    geçişte defterdeki son sıra no girilir (modül başlığı "Defter")."""
+    """Gelen-giden evrak defterini kaydeder (`OLUSTUR`; dönemsiz). Tasdik bilgisi eksikse ya da makam
+    başkaysa uyarı + gerekçe (md. 23/2); geçişte defterdeki son sıra no girilir (modül başlığı
+    "Defter")."""
+    yazma_kapisi()
     _kapi()
     if certified_by and certified_by not in BookCertifier.values:
         raise ValueError(TASDIK_MAKAMI_GECERSIZ)
@@ -276,6 +283,7 @@ def evrak_defteri_olustur(
         updated_by_id=hesap,
     )
     denetim_izi.degisiklik(defter, onceki=None)
+    defterler.tasdiki_denetle(defter, gerekce=gerekce)
     return defter
 
 
@@ -348,11 +356,10 @@ def evrak_kaydet(
         generated_document=uretilen,
     )
     uyarilar: list[dict[str, Any]] = []
+    akislar: list[tuple[str, str]] = []
     if onceki_kayit is not None:
         mesaj = URETILEN_EVRAK_KAYITLI.format(yil=onceki_kayit.year, no=onceki_kayit.record_no)
-        uyum.akis_sapmasi(
-            URETILEN_EVRAK_IKINCI_KAYIT_AKISI, mesaj, donem=donem, konu=kayit, gerekce=gerekce
-        )
+        akislar.append((URETILEN_EVRAK_IKINCI_KAYIT_AKISI, mesaj))
         uyarilar.append(
             {
                 "kural": URETILEN_EVRAK_IKINCI_KAYIT_AKISI,
@@ -365,7 +372,7 @@ def evrak_kaydet(
         )
     if numara > beklenen:
         mesaj = SIRA_ATLAMA.format(beklenen=beklenen)
-        uyum.akis_sapmasi(SIRA_ATLAMA_AKISI, mesaj, donem=donem, konu=kayit, gerekce=gerekce)
+        akislar.append((SIRA_ATLAMA_AKISI, mesaj))
         uyarilar.append(
             {
                 "kural": SIRA_ATLAMA_AKISI,
@@ -376,6 +383,31 @@ def evrak_kaydet(
                 "rev": None,
             }
         )
+
+    def tasdik() -> None:
+        # Gerekçesi bu istekle yeni alınan tasdik sapması da yanıtta görünür; eskisi yinelenmez.
+        son = ComplianceItem.objects.order_by("-pk").values_list("pk", flat=True).first() or 0
+        sonuc = defterler.tasdiki_denetle(guncel_defter, gerekce=gerekce, kullanim=True)
+        if sonuc is None or sonuc.satir is None or sonuc.satir.pk <= son:
+            return
+        uyarilar.append(
+            {
+                "kural": defterler.MEM_TASDIK_KURALI,
+                "atif": sonuc.sonuc["atif"],
+                "mesaj": sonuc.sonuc["mesaj"],
+                "durum": sonuc.sonuc["durum"],
+                "paket": sonuc.sonuc["paket"],
+                "rev": sonuc.sonuc["rev"],
+            }
+        )
+
+    uyum.uyarilari_topla(
+        tasdik,
+        *(
+            partial(uyum.akis_sapmasi, akis, mesaj, donem=donem, konu=kayit, gerekce=gerekce)
+            for akis, mesaj in akislar
+        ),
+    )
     return EvrakKaydiSonucu(kayit=kayit, uyarilar=tuple(uyarilar))
 
 

@@ -341,6 +341,10 @@ _YALNIZ_YONETICI: Final = frozenset({YONETICI})
 _YONETICI_VE_DK: Final = frozenset({YONETICI, DENETLEME_KURULU})
 _YONETICI_VE_YK: Final = YK_ROLLERI | {YONETICI}
 _YALNIZ_SEKRETER: Final = frozenset({AccountRole.SEKRETER.value})
+_DAYANAK_KARAR_DEFTERI: Final = (
+    "tasarım §4.4.2 dipnot ²; §7.2: karar defterini ve kararın deftere işlenmesini sekreter yazar"
+)
+_DAYANAK_KARAR_BAGI: Final = "plan F3 §7 U34: karar bağını sonradan sekreter kurar"
 _YONETICI_VE_SEKRETER: Final = frozenset({YONETICI, AccountRole.SEKRETER.value})
 
 _DAYANAK_PERSONEL = (
@@ -690,6 +694,21 @@ KURALLAR: Final[tuple[RolKurali, ...]] = (
         dayanak=_DAYANAK_DUSME,
     ),
     _yaz("oab-membership-cancel", "POST", Satir.M2),
+    # Karar bağının sonradan kurulması (plan F3 U34).
+    _yaz(
+        "oab-membership-call-decision",
+        "POST",
+        Satir.M2,
+        yalniz=_YALNIZ_SEKRETER,
+        dayanak=_DAYANAK_KARAR_BAGI,
+    ),
+    _yaz(
+        "oab-membership-representative-decision",
+        "POST",
+        Satir.M2,
+        yalniz=_YALNIZ_SEKRETER,
+        dayanak=_DAYANAK_KARAR_BAGI,
+    ),
     # Görev alma engelinin yazımı: dayanağı okuyabilen roller yazar (satırın Y hücreleri).
     _yaz("oab-membership-eligibility-basis", "PUT", Satir.M2),
     _oku("oab-representative-list", Satir.M2),
@@ -730,6 +749,31 @@ KURALLAR: Final[tuple[RolKurali, ...]] = (
     _yaz("oab-yk-meeting-attendance", "PUT", Satir.M4),
     _yaz("oab-yk-meeting-result", "POST", Satir.M4),
     _yaz("oab-yk-meeting-cancel", "POST", Satir.M4),
+    # Karar taslağı, sonucu ve düzeltilmesi satırın bütün yazarlarınındır; "deftere işlendi", sakat
+    # karar, sayfa fotoğrafı ve karar defteri yalnız sekreterindir (²; tasarım §7.2; plan F3 §6.1; F3a-3).
+    _yaz("oab-yk-meeting-decisions", "POST", Satir.M4),
+    _yaz("oab-decision-detail", "PATCH", Satir.M4),
+    _yaz("oab-decision-result", "POST", Satir.M4),
+    _yaz("oab-decision-cancel", "POST", Satir.M4),
+    *(
+        _yaz(
+            ad,
+            yontem,
+            Satir.M4,
+            yalniz=_YALNIZ_SEKRETER,
+            dayanak=_DAYANAK_KARAR_DEFTERI,
+        )
+        for ad, yontem in (
+            ("oab-yk-meeting-defective-decision", "POST"),
+            ("oab-decision-book-entry", "POST"),
+            ("oab-decision-book-entry", "PATCH"),
+            ("oab-decision-page-photo", "POST"),
+            ("oab-decision-book-list", "POST"),
+            ("oab-decision-book-detail", "PATCH"),
+            ("oab-decision-book-status", "POST"),
+        )
+    ),
+    _oku("oab-decision-book-list", Satir.M4),
     _oku("oab-term-documents", Satir.M2),
     _oku("oab-document-download", Satir.M2),
     # ------------------------------------------------ M3: genel kurul (plan F2 §6.1, 11. adım)
@@ -770,6 +814,13 @@ KURALLAR: Final[tuple[RolKurali, ...]] = (
         dipnot=1,
         yalniz=_YALNIZ_MUDUR,
         dayanak=_DAYANAK_GK_MUDUR,
+    ),
+    _yaz(
+        "oab-assembly-call-decision",
+        "POST",
+        Satir.M3,
+        yalniz=_YALNIZ_SEKRETER,
+        dayanak=_DAYANAK_KARAR_BAGI,
     ),
     _yaz(
         "oab-assembly-call-document",
@@ -877,6 +928,8 @@ KURALLAR: Final[tuple[RolKurali, ...]] = (
     # onaylayınca kaydedilir (plan F2 §7 U20).
     _oku("oab-document-book-list", Satir.M10),
     _yaz("oab-document-book-list", "POST", Satir.M10),
+    _yaz("oab-document-book-detail", "PATCH", Satir.M10),
+    _yaz("oab-document-book-status", "POST", Satir.M10),
     _oku("oab-document-record-list", Satir.M10),
     _yaz("oab-document-record-list", "POST", Satir.M10),
     _yaz("oab-document-record-attachments", "POST", Satir.M10),
@@ -1064,7 +1117,9 @@ BEKLEYEN_HUCRELER: Final[Mapping[tuple[Satir, str], str]] = {
 BEKLEYEN_DIPNOTLAR: Final[Mapping[int, str]] = {
     # 1: bağlı — genel kurul yazma kapısı (`Eylem.GENEL_KURUL_YAZMA`, `genel_kurul` servisi; F2 4.
     # adım) ve müdür kolu (yeni okul daveti, olağanüstü çağrı; sahiplik; F2 7. adım).
-    2: "F3",
+    # 2: bağlı — kararın "deftere işlendi" işareti ve sakat karar (`Eylem.ISARET_KARAR_DEFTERE_ISLENDI`,
+    # `Eylem.KARAR_DEFTERDE_SAKAT`; `kararlar` servisi, F3a-3). Mali kolu (deftere geçirme, TEFBİS
+    # girişi) `BAGLANMAMIS_EYLEMLER`'dedir (F3b, F3c).
     3: "F4",
     4: "F4",
     # 5: bağlı — DK'nin "Gördüm"ü (`Eylem.GERI_YUKLEME_GORDUM`, `hesaplar.acknowledge_restore`).
@@ -1524,13 +1579,12 @@ EYLEM_KURALLARI: Final[Mapping[Eylem, EylemKurali]] = {
 #: genel kurulun veli adlı katılım işaretleri, plan F2 §7 U33), müdürün yeni okul daveti ve
 #: olağanüstü çağrısı (¹; sahiplikli ilk eylemler), Denetleme Kurulunun md. 14/5 çağrısı ve asgari
 #: denetim raporu (⁵) ve gelen-giden evrak (⁷) (F2 7. adım: `genel_kurul`, `denetim`,
-#: `gelen_giden_evrak` servisleri).
+#: `gelen_giden_evrak` servisleri), kararın "deftere işlendi" işareti ve sakat karar (²; F3a-3,
+#: `kararlar` servisi).
 BAGLANMAMIS_EYLEMLER: Final[Mapping[Eylem, str]] = {
     Eylem.MALI_KAYIT: "F3",
     Eylem.ISARET_DEFTERE_GECIRME: "F3",
     Eylem.ISARET_TEFBIS_GIRISI: "F3",
-    Eylem.ISARET_KARAR_DEFTERE_ISLENDI: "F3",
-    Eylem.KARAR_DEFTERDE_SAKAT: "F3",
     Eylem.HARCAMA_MALI_HALKA: "F4",
     Eylem.HARCAMA_KARAR_KOMISYON_BELGE: "F4",
     Eylem.HARCAMA_TALEP: "F4",

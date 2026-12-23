@@ -2,7 +2,8 @@
 // (`DocumentBookListView`, `DocumentRecordListView`, `DocumentRecordAttachmentsView`,
 // `DocumentOutgoingRecordView`) ile BİREBİR (plan F2 §6.1 M10; tasarım §5.2.8). Gövde ve yanıt
 // anahtarları sunucununkidir. Karşı taraf ve konu şifreli saklanır; çözülemezse `null` gelir.
-// Numara tekilliği serttir (hesap bütünlüğü), sıra atlama uyarı + gerekçedir (400 `gerekce_gerekli`).
+// Numara tekilliği serttir (hesap bütünlüğü); sıra atlama ve defterin eksik tasdiki (md. 23/2)
+// uyarı + gerekçedir (400 `gerekce_gerekli`).
 
 import { api } from "../../lib/api";
 import type { Ek, GerekceEki } from "../genel-kurul/api";
@@ -19,6 +20,8 @@ export interface EvrakDefteri {
   certification_no: string;
   page_count: number | null;
   opened_on: string | null;
+  /** Dolan defterin kapanış günü. */
+  closed_on: string | null;
   last_no_before_program: number | null;
   /** Bu yılın sıradaki numarası. */
   siradaki_no: number;
@@ -30,7 +33,7 @@ export interface DefterListesi {
   varsayilan: number | null;
 }
 
-export interface DefterGovdesi {
+export interface DefterGovdesi extends GerekceEki {
   certified_by?: TasdikMakami | "";
   certified_on?: string | null;
   certification_no?: string;

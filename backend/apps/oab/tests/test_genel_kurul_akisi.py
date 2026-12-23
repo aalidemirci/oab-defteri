@@ -375,7 +375,7 @@ def test_tarih_degisikliginde_toplanti_gunu_yeniden_denetlenir() -> None:
 
 # ============================================================ çağrı
 def test_olagan_cagrida_karar_bagi_akis_uyarisi() -> None:
-    """Kullanıcı kararı S1: olağan çağrının yönetim kurulu kararı bağı F3'e dek uyarı + gerekçedir
+    """Kullanıcı kararı S1: olağan çağrının yönetim kurulu kararı bağının yokluğu uyarı + gerekçedir
     (genel kurul başına bir). Atıfsız akış satırıdır; kurulun uyarı özetine girer."""
     gko.acik_donem()
     kurul = gko.planla()

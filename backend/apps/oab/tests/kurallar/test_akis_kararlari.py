@@ -18,6 +18,7 @@ from typing import Any
 
 import pytest
 from django.db import IntegrityError, transaction
+from rest_framework.test import APIClient
 
 from apps.oab.hatalar import GecisKapali, GerekceGerekli, KuralSert
 from apps.oab.models import (
@@ -26,9 +27,11 @@ from apps.oab.models import (
     AssemblyMeeting,
     AssemblyStatus,
     AttendanceCorrection,
+    BookCertifier,
     ComplianceItem,
     ComplianceJustification,
     ComplianceKind,
+    DecisionKind,
     Discharge,
     DocumentFormat,
     DocumentVariant,
@@ -36,6 +39,7 @@ from apps.oab.models import (
     ElectedBy,
     GeneralAssembly,
     GeneratedDocument,
+    MeetingKind,
     MembershipRole,
     MembershipSource,
     MembershipStatus,
@@ -52,8 +56,13 @@ from apps.oab.services import (
     genel_kurul_evraki,
     gorev_bolumu,
     gorev_evraki,
+    kararlar,
     kisiler,
+    kurullar,
+    temsilciler,
+    uyelik_gecisleri,
     uyelikler,
+    uyum,
 )
 from apps.oab.services import evrak as evrak_servisi
 from apps.oab.tests import genel_kurul_evraki_ortak as ge_ortak
@@ -1090,3 +1099,63 @@ def test_f2_pilot_akisi_ikinci_toplantida_secim() -> None:
     }
     assert [k.doc_type for k in genel_kurul_evraki.evrak_listesi(yeni)] == ["E14"]
     assert [k.doc_type for k in gorev_evraki.evrak_listesi(yeni)] == ["E01", "E02", "E03"]
+
+
+@pytest.mark.parametrize("kol", ["yedek", "cagri", "temsilci"])
+def test_defterde_sakat_karar_hicbir_akisa_baglanamaz(kol: str) -> None:
+    """Defterde sakat karar hiçbir akışı beslemez (tasarım §5.2.4, §15 B-17): yedek çağrısına, genel kurul
+    çağrısına ve temsilciye ne kayıtta ne sonradan bağlanır (sert). Mali kollar F3b'dedir."""
+    donem = gko.acik_donem()
+    uyeler = o.yk_kurulu(donem, asil=4, yedek=1)
+    gun = date(2026, 10, 16)
+    toplanti = kurullar.toplanti_olustur(
+        donem=donem, organ="YK", kind=MeetingKind.AYLIK, scheduled_at=o.saat(gun)
+    )
+    kurullar.katilim_toplu_yaz(
+        toplanti,
+        [kurullar.KatilimSatiri(uyelik=u, present=i < 3) for i, u in enumerate(uyeler[:4])],
+    )
+    kurullar.toplanti_yeter_sayi_yok(
+        toplanti, held_at=o.saat(gun), gerekce=uyum.Gerekce(metin="Uydurma gerekçe.")
+    )
+    kurullar.karar_defteri_olustur(certified_by=BookCertifier.NOTER, certified_on=date(2024, 9, 2))
+    kurul = gko.planla() if kol == "cagri" else None
+    gerekce = uyum.Gerekce(metin="Uydurma gerekçe.")
+    with o.rol_olarak(AccountRole.SEKRETER):
+        sakat = kararlar.sakat_karar_gir(
+            toplanti,
+            kind={"yedek": DecisionKind.YEDEK_CAGIRMA, "cagri": DecisionKind.GK_CAGRISI}.get(
+                kol, DecisionKind.OLAGAN
+            ),
+            decision_no=1,
+            page_no=1,
+            votes_for=3,
+            votes_against=0,
+            aciklama="Uydurma açıklama.",
+        )
+        assert APIClient().get(f"/api/v1/oab/terms/{donem.pk}/linkable-decisions/").json() == []
+        if kol == "yedek":
+            with pytest.raises(ValueError, match="kabul edilmiş olmalı"):
+                uyelik_gecisleri.yedek_cagir(uyeler[4], organ="YK", karar=sakat)
+            cagrilan = uyelik_gecisleri.yedek_cagir(uyeler[4], organ="YK", gerekce=gerekce)
+            with pytest.raises(ValueError, match="kabul edilmiş olmalı"):
+                uyelik_gecisleri.cagri_kararini_bagla(cagrilan, karar=sakat)
+        elif kol == "cagri":
+            assert kurul is not None
+            with pytest.raises(ValueError, match="kabul edilmiş olmalı"):
+                genel_kurul.cagir(kurul, call_decision=sakat)
+            kurul = genel_kurul.cagir(kurul, gerekce=gerekce).kurul
+            with pytest.raises(ValueError, match="kabul edilmiş olmalı"):
+                genel_kurul.cagri_kararini_bagla(kurul, karar=sakat)
+        else:
+            veri: dict[str, Any] = {
+                "term": donem,
+                "person": o.kisi(),
+                "representation": "SOSYAL_ETKINLIKLER_KURULU",
+                "gerekce": gerekce,
+            }
+            with pytest.raises(ValueError, match="kabul edilmiş olmalı"):
+                temsilciler.temsilci_ekle(**veri, representative_decision=sakat)
+            temsilci = temsilciler.temsilci_ekle(**veri)
+            with pytest.raises(ValueError, match="kabul edilmiş olmalı"):
+                temsilciler.karari_bagla(temsilci, karar=sakat)

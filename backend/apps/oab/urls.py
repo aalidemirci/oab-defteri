@@ -148,6 +148,60 @@ urlpatterns: list[URLPattern | URLResolver] = [
         views.MembershipDropView.as_view(),
         name="oab-membership-drop",
     ),
+    # Yönetim kurulu kararı ve karar defteri (F3a-3; ekranları F3a-4b'de).
+    path(
+        "yk-meetings/<int:pk>/decisions/",
+        views.YkMeetingDecisionsView.as_view(),
+        name="oab-yk-meeting-decisions",
+    ),
+    path(
+        "yk-meetings/<int:pk>/defective-decisions/",
+        views.YkMeetingDefectiveDecisionView.as_view(),
+        name="oab-yk-meeting-defective-decision",
+    ),
+    path("decisions/<int:pk>/", views.DecisionDetailView.as_view(), name="oab-decision-detail"),
+    path(
+        "decisions/<int:pk>/result/",
+        views.DecisionResultView.as_view(),
+        name="oab-decision-result",
+    ),
+    path(
+        "decisions/<int:pk>/cancel/",
+        views.DecisionCancelView.as_view(),
+        name="oab-decision-cancel",
+    ),
+    path(
+        "decisions/<int:pk>/book-entry/",
+        views.DecisionBookEntryView.as_view(),
+        name="oab-decision-book-entry",
+    ),
+    path(
+        "decisions/<int:pk>/page-photo/",
+        gk.DecisionPagePhotoView.as_view(),
+        name="oab-decision-page-photo",
+    ),
+    path("decision-books/", views.DecisionBookListView.as_view(), name="oab-decision-book-list"),
+    path(
+        "decision-books/<int:pk>/",
+        views.DecisionBookDetailView.as_view(),
+        name="oab-decision-book-detail",
+    ),
+    path(
+        "decision-books/<int:pk>/status/",
+        views.DecisionBookStatusView.as_view(),
+        name="oab-decision-book-status",
+    ),
+    # Karar bağının sonradan kurulması (plan F3 U34).
+    path(
+        "memberships/<int:pk>/call-decision/",
+        views.MembershipCallDecisionView.as_view(),
+        name="oab-membership-call-decision",
+    ),
+    path(
+        "memberships/<int:pk>/representative-decision/",
+        views.RepresentativeDecisionView.as_view(),
+        name="oab-membership-representative-decision",
+    ),
     path(
         "memberships/<int:pk>/cancel/",
         views.MembershipCancelView.as_view(),
@@ -225,6 +279,11 @@ urlpatterns: list[URLPattern | URLResolver] = [
         "assemblies/<int:pk>/audit-board-call/",
         gk.AssemblyAuditBoardCallView.as_view(),
         name="oab-assembly-audit-board-call",
+    ),
+    path(
+        "assemblies/<int:pk>/call-decision/",
+        gk.AssemblyCallDecisionView.as_view(),
+        name="oab-assembly-call-decision",
     ),
     path(
         "assemblies/<int:pk>/call-document/",
@@ -380,6 +439,16 @@ urlpatterns: list[URLPattern | URLResolver] = [
     ),
     # ------------------------------------------------------------------ gelen-giden evrak (M10)
     path("document-books/", gk.DocumentBookListView.as_view(), name="oab-document-book-list"),
+    path(
+        "document-books/<int:pk>/",
+        gk.DocumentBookDetailView.as_view(),
+        name="oab-document-book-detail",
+    ),
+    path(
+        "document-books/<int:pk>/status/",
+        gk.DocumentBookStatusView.as_view(),
+        name="oab-document-book-status",
+    ),
     path("document-records/", gk.DocumentRecordListView.as_view(), name="oab-document-record-list"),
     path(
         "document-records/<int:pk>/attachments/",

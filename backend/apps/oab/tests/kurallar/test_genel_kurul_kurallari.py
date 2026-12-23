@@ -499,7 +499,7 @@ def test_mudurun_13_8_cagrisi_mudur_hesabindan_listede() -> None:
     evrak defterine giden evrak olarak işlenir (⁷). Yazanın rolü kayıttadır (`called_by_role`): çağrı
     müdürün yazısıdır, sahibi müdürdür."""
     gko.acik_donem()
-    gelen_giden_evrak.evrak_defteri_olustur()
+    gelen_giden_evrak.evrak_defteri_olustur(**o.MEM_TASDIKI)
     kurul = gko.planla(kind=AssemblyKind.OLAGANUSTU)
     with o.rol_olarak(AccountRole.MUDUR):
         sonuc = genel_kurul_servisi.cagir(
@@ -531,7 +531,7 @@ def test_yeni_okul_cagrisi_mudur_hesabindan() -> None:
     gko.ders_yillari()
     gko.mevcut()
     SchoolConfig.objects.filter(pk=SchoolConfig.SINGLETON_PK).update(opened_on=date(2026, 9, 15))
-    gelen_giden_evrak.evrak_defteri_olustur()
+    gelen_giden_evrak.evrak_defteri_olustur(**o.MEM_TASDIKI)
     kurul = gko.planla(birinci=gko.an(date(2026, 11, 10)))
     once = AuditTrail.objects.exclude(action=AuditAction.HESAP).count()
     for rol in (
@@ -708,7 +708,7 @@ def _uye_basvurusu(
 def _basvuru_yazisi(yon: str = DocumentDirection.GELEN) -> DocumentRecord:
     """Üyelerin yazılı başvurusunun gelen evrak kaydı (program yöneticisi; karşı taraf ve konu uydurma)."""
     if gelen_giden_evrak.evrak_defteri() is None:
-        gelen_giden_evrak.evrak_defteri_olustur()
+        gelen_giden_evrak.evrak_defteri_olustur(**o.MEM_TASDIKI)
     return gelen_giden_evrak.evrak_kaydet(
         direction=yon,
         tarih=date(2026, 9, 25),
@@ -826,7 +826,7 @@ def test_iptal_edilen_14_5_cagrisinin_raporu_yeni_cagriya_baglanir() -> None:
 def _dk_yazisi(yon: str = DocumentDirection.GIDEN) -> DocumentRecord:
     """Denetleme Kurulunun çağrı yazısının evrak kaydı (program yöneticisi; metinler uydurma)."""
     if gelen_giden_evrak.evrak_defteri() is None:
-        gelen_giden_evrak.evrak_defteri_olustur()
+        gelen_giden_evrak.evrak_defteri_olustur(**o.MEM_TASDIKI)
     return gelen_giden_evrak.evrak_kaydet(
         direction=yon,
         tarih=date(2026, 9, 30),

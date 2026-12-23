@@ -137,7 +137,7 @@ def test_baglanabilir_kararlar_yalniz_kabul_ya_da_defter() -> None:
     dk_sonuc = o.dk_gorev_bolumu(donem, dk[0], gun=date(2026, 10, 16))
     uc = f"/api/v1/oab/terms/{donem.pk}/linkable-decisions/"
     assert APIClient().get(uc).json() == []
-    # Kabul F3'ün akışıdır: test durumu doğrudan yazar. Denetleme Kurulunun kabul edilmiş kararı
+    # Kabulün akışı `test_kararlar`dadır: test durumu doğrudan yazar. Denetleme Kurulunun kabul edilmiş kararı
     # yönetim kurulu kararı değildir (organ süzgeci).
     BoardDecision.objects.filter(pk__in=[sonuc.karar.pk, dk_sonuc.karar.pk]).update(
         status=DecisionStatus.KABUL_EDILDI

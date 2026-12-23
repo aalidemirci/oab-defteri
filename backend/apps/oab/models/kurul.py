@@ -2,9 +2,9 @@
 
 F1c bu modelleri EKRANSIZ kurar (plan "F1c uygulama kararları": F2-F3 modellerine bağımlılık): görev
 bölümü kaydı toplantı ve karar taslağı üretir, yedek çağrısı karar bağı taşır. Alanlar tasarımdaki
-gibi tamdır; F1c'de yazılan karar türleri yalnız `GOREV_BOLUMU` ve `YEDEK_CAGIRMA`'dır, defter yalnız
-karar defteridir. Toplantı yeter sayısını `kurullar.toplanti_yapildi` arar (F3a-2);
-karar yeter sayısı, deftere işleme ve sakat karar akışı F3a-3'tedir.
+gibi tamdır. Toplantı yeter sayısını `kurullar.toplanti_yapildi` arar (F3a-2); karar yeter sayısı,
+deftere işleme, sakat karar ve düzeltme kararı `kararlar`, defterin kaydı ve durumu `defterler`
+servisindedir (F3a-3).
 
 Program karar defterinin yerine geçmez (CLAUDE.md "Konum"): karar defterine kararlar el ile yazılır,
 defter noter tasdiklidir (md. 13/5, 23/2). `BoardDecision` defterdeki kararın programdaki karşılığıdır;
@@ -15,10 +15,16 @@ TOPLANTININ DURUM MAKİNESİ (tasarım §7.2; plan F3a-2): toplantı `PLANLANDI`
 `cancel_reason`). Koruma kararınki gibi `save()`'dedir.
 
 KARARIN DURUM MAKİNESİ (tasarım §7.2; plan F1c 6. adım): karar `TASLAK` doğar (defterde fiilen yazılı
-sakat karar `DEFTERDE_SAKAT` girilir, F3); geçişler `TASLAK` → `KABUL_EDILDI` · `REDDEDILDI` · `IPTAL`,
+sakat karar `DEFTERDE_SAKAT` girilir); geçişler `TASLAK` → `KABUL_EDILDI` · `REDDEDILDI` · `IPTAL`,
 `KABUL_EDILDI` → `DEFTERE_ISLENDI`'dir; öteki durumlar son durumdur. Koruma `save()`'dedir (üyelikteki
 gibi): hangi servis yazarsa yazsın geçiş veritabanındaki durumla denetlenir. Deftere işlenen kararın
-defter, sıra no ve sayfası veritabanı kısıtıdır.
+defter, sıra no ve sayfası veritabanı kısıtıdır. Defterde yazılı kararın (`DEFTERE_ISLENDI`,
+`DEFTERDE_SAKAT`) metni ve oyları değişmez (sert, tasarım §7.2; altın kural 4): düzeltme yeni kararladır
+(`amends`). Programa yanlış yazılmış defter, sıra no ve sayfa gerekçeyle düzeltilir
+(`kararlar.defter_yerini_duzelt`); sayfa fotoğrafı sonradan eklenir.
+
+DEFTERİN DURUM MAKİNESİ (tasarım §5.2.8; plan F3 §5.2): defter `KULLANIMDA` açılır; `KULLANIMDA` →
+`DOLDU` · `IPTAL`, `DOLDU` → `ARSIVDE`. Koruma öteki iki makine gibi `save()`'dedir.
 
 Şifreli alanlar serbest metindir (tasarım §5.3): toplantı gündemi, karar metni ve muhalefet şerhi.
 Hiçbiri KVKK boşaltma kümesinde değildir (birlik kaydıdır, §5.4); içerik MAC'indedir, değer listesine
@@ -71,6 +77,37 @@ TOPLANTI_GECISLERI: Final[dict[str, frozenset[str]]] = {
     ),
 }
 
+#: Defterin izinli durum geçişleri (tasarım §5.2.8); listede olmayan durum son durumdur.
+DEFTER_GECISLERI: Final[dict[str, frozenset[str]]] = {
+    BookStatus.KULLANIMDA: frozenset({BookStatus.DOLDU, BookStatus.IPTAL}),
+    BookStatus.DOLDU: frozenset({BookStatus.ARSIVDE}),
+}
+
+#: Defterde fiilen yazılı kararın durumları.
+DEFTERDEKI_KARAR_DURUMLARI: Final = (
+    DecisionStatus.DEFTERE_ISLENDI,
+    DecisionStatus.DEFTERDE_SAKAT,
+)
+
+#: Defterde yazılı kararın değişmeyen alanları (modül başlığı "Kararın durum makinesi").
+DEFTERDEKI_KARARIN_SABITLERI: Final = (
+    "meeting_id",
+    "kind",
+    "text",
+    "votes_for",
+    "votes_against",
+    "dissent",
+    "decision_date",
+    "entered_by_id",
+    "entered_at",
+    "amends_id",
+)
+
+DEFTER_ACILIS_DURUMU_GECERSIZ = "Defter yalnız kullanımda olarak açılır."
+DEFTER_DURUM_GECISI_GECERSIZ = "Defter bu duruma geçirilemez."
+DEFTERDEKI_KARAR_DEGISMEZ = (
+    "Defterde yazılı kararın metni ve oyları değişmez; düzeltme yeni bir kararla yapılır."
+)
 TOPLANTI_ACILIS_DURUMU_GECERSIZ = "Toplantı yalnız planlanmış olarak açılır."
 TOPLANTI_DURUM_GECISI_GECERSIZ = "Toplantı bu duruma geçirilemez."
 KARAR_ACILIS_DURUMU_GECERSIZ = "Karar yalnız taslak olarak açılır."
@@ -79,6 +116,10 @@ KARAR_DURUM_GECISI_GECERSIZ = "Karar bu duruma geçirilemez."
 
 class KararDurumuGecersiz(ValueError):
     """İzinli olmayan karar durumu geçişi (modül başlığı "Kararın durum makinesi")."""
+
+
+class DefterDurumuGecersiz(ValueError):
+    """İzinli olmayan defter durumu geçişi (modül başlığı "Defterin durum makinesi")."""
 
 
 class ToplantiDurumuGecersiz(ValueError):
@@ -163,6 +204,28 @@ class OfficialBook(OabBaseModel):
 
     def __str__(self) -> str:
         return str(self.get_kind_display())
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        """Durum makinesini veritabanındaki duruma karşı denetler, sonra kaydeder (modül başlığı)."""
+        if self._state.adding:
+            if self.status != BookStatus.KULLANIMDA:
+                raise DefterDurumuGecersiz(DEFTER_ACILIS_DURUMU_GECERSIZ)
+        else:
+            update_fields = kwargs.get("update_fields")
+            if update_fields is None or "status" in update_fields:
+                eski = (
+                    type(self)
+                    ._base_manager.filter(pk=self.pk)
+                    .values_list("status", flat=True)
+                    .first()
+                )
+                if (
+                    eski is not None
+                    and eski != self.status
+                    and self.status not in DEFTER_GECISLERI.get(str(eski), frozenset())
+                ):
+                    raise DefterDurumuGecersiz(DEFTER_DURUM_GECISI_GECERSIZ)
+        super().save(*args, **kwargs)
 
 
 class BoardMeeting(OabBaseModel):
@@ -432,9 +495,7 @@ class BoardDecision(OabBaseModel):
             ),
             # Defterde yazılı kararın defteri, sıra no'su ve sayfası vardır.
             models.CheckConstraint(
-                condition=~Q(
-                    status__in=(DecisionStatus.DEFTERE_ISLENDI, DecisionStatus.DEFTERDE_SAKAT)
-                )
+                condition=~Q(status__in=DEFTERDEKI_KARAR_DURUMLARI)
                 | Q(book__isnull=False, decision_no__isnull=False, page_no__isnull=False),
                 name="ck_boarddecision_defter_bilgisi",
             ),
@@ -450,17 +511,21 @@ class BoardDecision(OabBaseModel):
                 raise KararDurumuGecersiz(KARAR_ACILIS_DURUMU_GECERSIZ)
         else:
             update_fields = kwargs.get("update_fields")
-            if update_fields is None or "status" in update_fields:
-                eski = (
-                    type(self)
-                    ._base_manager.filter(pk=self.pk)
-                    .values_list("status", flat=True)
-                    .first()
-                )
-                if (
-                    eski is not None
-                    and eski != self.status
-                    and self.status not in KARAR_GECISLERI.get(str(eski), frozenset())
+            kayitli = type(self)._base_manager.filter(pk=self.pk).first()
+            if kayitli is not None and (update_fields is None or "status" in update_fields):
+                eski = str(kayitli.status)
+                if eski != self.status and self.status not in KARAR_GECISLERI.get(
+                    eski, frozenset()
                 ):
                     raise KararDurumuGecersiz(KARAR_DURUM_GECISI_GECERSIZ)
+            if kayitli is not None and kayitli.status in DEFTERDEKI_KARAR_DURUMLARI:
+                yazilan = [
+                    alan
+                    for alan in DEFTERDEKI_KARARIN_SABITLERI
+                    if update_fields is None
+                    or alan in update_fields
+                    or alan.removesuffix("_id") in update_fields
+                ]
+                if any(getattr(self, alan) != getattr(kayitli, alan) for alan in yazilan):
+                    raise KararDurumuGecersiz(DEFTERDEKI_KARAR_DEGISMEZ)
         super().save(*args, **kwargs)

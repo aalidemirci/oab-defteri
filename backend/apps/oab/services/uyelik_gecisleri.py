@@ -10,8 +10,8 @@ süresini başlatır (md. 12/3; `gorev_bolumu.kurulun_olustugu_gun`).
   birinin sırası girilmemişse sıra tamamlanacaktır. md. 13/6 satırı yalnız sıradan doğar. Karar bağı
   (`promoted_by_decision`) bağlanırken karar yedek çağırma kararı, toplantısı bu dönemin yönetim kurulu
   toplantısıdır ve karar kabul edilmiş olmalıdır (sert, hesap bütünlüğü; tasarım §7.2 "Notlar"). Karar
-  bağı yoksa F3'e dek uyarı + gerekçedir (tasarım §7.2; plan F1c kararları): bu bir Yönetmelik hükmü
-  değildir, md. 13/6 satırına yazılmaz; atıfsız akış satırıdır (`uyum.akis_sapmasi`).
+  bağı yoksa ya da kararın günü çağrı gününden sonraysa uyarı + gerekçedir; bağ sonradan da kurulur
+  (`cagri_kararini_bagla`; tasarım §7.2; plan F3 U34). Bu bir Yönetmelik hükmü değildir, md. 13/6 satırına yazılmaz; atıfsız akış satırıdır (`uyum.akis_sapmasi`).
 * Denetleme Kurulu (md. 14/6; uç kuralı: program yöneticisi, üyelik kaydı): yönetim kurulu kararı
   gerekmez, karar bağı verilmez. Çağrılan yedek kendi koltuk grubunun asıl hücresine oturur: hücre
   doluysa koltuk kuralı serttir (önce görevden ayrılanın üyeliği düşürülür).
@@ -94,6 +94,7 @@ from apps.oab.services import (
     donem_kilidi,
     hesap_baglari,
     iz,
+    kurullar,
     takvim,
     temsilciler,
     uyelikler,
@@ -115,12 +116,20 @@ DK_YEDEGI_KARARSIZ = (
 )
 KARAR_YEDEK_CAGIRMA_DEGIL = "Bağlanan karar yedek çağırma kararı olmalıdır."
 KARAR_YK_TOPLANTISI_DEGIL = "Yedek çağırma kararı yönetim kurulu toplantısının kararı olmalıdır."
+BAGLANACAK_CAGRI_YOK = (
+    "Karar yalnız asıl üyeliğe çağrılmış ve kararı bağlanmamış yönetim kurulu yedeğine bağlanır."
+)
 KARAR_DONEMI_TUTMUYOR = "Yedek çağırma kararı yedeğin birlik döneminin kararı olmalıdır."
 #: Karar bağı yokluğunun akış satırı (Yönetmelik maddesi değildir; tasarım §7.2, plan F1c kararları).
 KARARSIZ_CAGRI_AKISI = "akis.yedek_cagrisi_karar_bagi"
 KARARSIZ_CAGRI = (
     "Yedek çağrısı bir yönetim kurulu kararına bağlanmadı; karar defterindeki kararın bilgisi sonra "
     "eklenir (program uyarısıdır, Yönetmelik hükmü değildir)."
+)
+KARAR_CAGRIDAN_SONRA_AKISI = "akis.yedek_cagrisi_karar_gunu"
+KARAR_CAGRIDAN_SONRA = (
+    "Yedek çağırma kararının günü ({karar}) çağrı gününden ({cagri}) sonra (program uyarısıdır, "
+    "Yönetmelik hükmü değildir)."
 )
 DUSME_TURU_GEREKLI = "Düşme türü seçilmelidir."
 YALNIZ_SECILMIS_DUSER = "Yalnız seçilmiş üyelik düşer; aday kaydı yanlışsa iptal edilir."
@@ -230,6 +239,22 @@ def _oy_sirasinda_mi(guncel: OrganMembership) -> bool | None:
     return guncel.seat_order == ilk
 
 
+def _karar_gunu_denetimi(
+    guncel: OrganMembership, karar: BoardDecision, *, gun: date, gerekce: uyum.Gerekce | None
+) -> None:
+    """Yedek, kararından önce mi çağrılmış? (akış satırı; modül başlığı)"""
+    karar_gunu = kurullar.karar_gunu(karar)
+    if karar_gunu is None or karar_gunu <= gun:
+        return
+    uyum.akis_sapmasi(
+        KARAR_CAGRIDAN_SONRA_AKISI,
+        KARAR_CAGRIDAN_SONRA.format(karar=f"{karar_gunu:%d.%m.%Y}", cagri=f"{gun:%d.%m.%Y}"),
+        donem=guncel.term,
+        konu=guncel,
+        gerekce=gerekce,
+    )
+
+
 def _yk_cagri_denetimi(
     guncel: OrganMembership,
     karar: BoardDecision | None,
@@ -259,6 +284,8 @@ def _yk_cagri_denetimi(
         uyum.akis_sapmasi(
             KARARSIZ_CAGRI_AKISI, KARARSIZ_CAGRI, donem=guncel.term, konu=guncel, gerekce=gerekce
         )
+    else:
+        _karar_gunu_denetimi(guncel, karar, gun=gun, gerekce=gerekce)
     return sonuc
 
 
@@ -301,6 +328,31 @@ def yedek_cagir(
     else:
         _ozeti_isle(guncel, uyelikler.koltugu_denetle(guncel, gerekce=gerekce))
     denetim_izi.degisiklik(guncel, onceki=onceki)
+    return guncel
+
+
+@transaction.atomic
+def cagri_kararini_bagla(
+    uyelik: OrganMembership, *, karar: BoardDecision, gerekce: uyum.Gerekce | None = None
+) -> OrganMembership:
+    """Kararsız kaydedilmiş yedek çağrısına kararını sonradan bağlar (`GUNCELLE`; plan F3 U34): karar
+    çağrıdakiyle aynı denetimden geçer, bağın yokluğunun açık akış satırı kapanır. Bağ bir kez girilir."""
+    guncel = _baslangic(uyelik)
+    if (
+        guncel.organ != OrganType.YONETIM_KURULU
+        or guncel.status not in (MembershipStatus.SECILDI, MembershipStatus.DUSTU)
+        or guncel.promoted_on is None
+        or guncel.promoted_by_decision_id is not None
+    ):
+        raise ValueError(BAGLANACAK_CAGRI_YOK)
+    bagli = _karar_dogrula(guncel, karar)
+    _karar_gunu_denetimi(guncel, bagli, gun=guncel.promoted_on, gerekce=gerekce)
+    onceki = denetim_izi.anlik(guncel)
+    guncel.promoted_by_decision = bagli
+    guncel.updated_by_id = iz.yazar_hesabi()
+    guncel.save(update_fields=["promoted_by_decision", "updated_at", "updated_by"])
+    denetim_izi.degisiklik(guncel, onceki=onceki)
+    uyum.acik_satiri_kapat(KARARSIZ_CAGRI_AKISI, donem=guncel.term, konu=guncel)
     return guncel
 
 

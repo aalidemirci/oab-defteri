@@ -31,6 +31,7 @@ from apps.oab.models import (
     BookStatus,
     ComplianceItem,
     ComplianceKind,
+    DecisionStatus,
     MeetingStatus,
     MembershipRole,
     OfficialBook,
@@ -42,14 +43,24 @@ from apps.oab.models import (
 from apps.oab.serializers import (
     AlimKomisyonuCreateSerializer,
     BaglanabilirKararSerializer,
+    CagriKarariBagiSerializer,
+    DefterDurumuSerializer,
+    DefterDuzeltmeSerializer,
+    DeftereIslemeSerializer,
     DevralinanSerializer,
     DkGorevBolumuSerializer,
     DkYedekCagrisiSerializer,
     DusmeSerializer,
     EngelSerializer,
     IptalSerializer,
+    KararBagiSerializer,
+    KararDefteriAcSerializer,
     KararDefteriGecisSerializer,
     KararDefteriSerializer,
+    KararDuzeltmeSerializer,
+    KararIptaliSerializer,
+    KararSonucuSerializer,
+    KararTaslagiSerializer,
     KuralSurumuGecisiSerializer,
     KuralSurumuSerializer,
     OabPersonCreateSerializer,
@@ -62,6 +73,7 @@ from apps.oab.serializers import (
     OrganMembershipCreateSerializer,
     OrganMembershipSerializer,
     OrganMembershipUpdateSerializer,
+    SakatKararSerializer,
     SayacBeyaniSerializer,
     TakvimYapildiSerializer,
     TemsilciCreateSerializer,
@@ -75,11 +87,13 @@ from apps.oab.serializers import (
     YkYedekCagrisiSerializer,
 )
 from apps.oab.services import (
+    defterler,
     donemler,
     gecis,
     genel_kurul_evraki,
     gorev_bolumu,
     gorev_evraki,
+    kararlar,
     kisiler,
     kural_bagi,
     kurullar,
@@ -264,8 +278,8 @@ class TermRuleRevisionView(APIView):
 
 class TermLinkableDecisionsView(APIView):
     """Dönemin bağlanabilecek yönetim kurulu kararları: kabul edilmiş ya da deftere işlenmiş (tasarım
-    §7.2 "Notlar"; temsilcinin ve yedek çağrısının karar bağı). Kişisizdir; karar metni dönmez. F1c'de
-    kararlar taslaktır (kabul ve deftere işleme F3), liste o zamana dek boş gelir."""
+    §7.2 "Notlar"; temsilcinin, yedek çağrısının ve genel kurul çağrısının karar bağı). Kişisizdir;
+    karar metni dönmez."""
 
     def get(self, request: Request, pk: int) -> Response:
         donem = get_object_or_404(_donemler(), pk=pk)
@@ -666,7 +680,7 @@ class YkDutyAssignmentView(APIView):
 def _yk_toplantilari() -> Any:
     return oab_modelleri.BoardMeeting.objects.filter(
         organ=OrganType.YONETIM_KURULU
-    ).prefetch_related("attendances")
+    ).prefetch_related("attendances", "decisions")
 
 
 def _yk_toplanti_yaniti(pk: int) -> dict[str, Any]:
@@ -791,6 +805,214 @@ class YkMeetingCancelView(APIView):
                 toplanti, cancel_reason=govde.validated_data["cancel_reason"]
             )
         return Response(_yk_toplanti_yaniti(pk))
+
+
+# ---------------------------------------------------------------------------
+# Yönetim kurulu kararı ve karar defteri (M4; plan F3 U6, U7, U34; F3a-3)
+# ---------------------------------------------------------------------------
+def _yk_kararlari() -> Any:
+    return BoardDecision.objects.select_related("meeting").filter(
+        meeting__organ=OrganType.YONETIM_KURULU
+    )
+
+
+class YkMeetingDecisionsView(APIView):
+    """Toplantıya karar taslağı (düzeltme kararı dahil; `amends`)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def post(self, request: Request, pk: int) -> Response:
+        toplanti = get_object_or_404(_yk_toplantilari(), pk=pk)
+        govde = KararTaslagiSerializer(data=request.data)
+        govde.is_valid(raise_exception=True)
+        with _hizmet_hatalari():
+            kurullar.karar_taslagi_olustur(toplanti, **dict(govde.validated_data))
+        return Response(_yk_toplanti_yaniti(pk), status=status.HTTP_201_CREATED)
+
+
+class YkMeetingDefectiveDecisionView(APIView):
+    """Defterde fiilen yazılı sakat karar (yalnız sekreter, ²; açıklama zorunlu)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def post(self, request: Request, pk: int) -> Response:
+        toplanti = get_object_or_404(_yk_toplantilari(), pk=pk)
+        govde = SakatKararSerializer(data=request.data)
+        govde.is_valid(raise_exception=True)
+        veri = dict(govde.validated_data)
+        gerekce = _gerekce(veri)
+        with _hizmet_hatalari():
+            kararlar.sakat_karar_gir(toplanti, **veri, gerekce=gerekce)
+        return Response(_yk_toplanti_yaniti(pk), status=status.HTTP_201_CREATED)
+
+
+class DecisionDetailView(APIView):
+    """Deftere işlenmemiş kararın bilgisinin düzeltilmesi (defterde yazılı karar değişmez)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def patch(self, request: Request, pk: int) -> Response:
+        karar = get_object_or_404(_yk_kararlari(), pk=pk)
+        govde = KararDuzeltmeSerializer(data=request.data)
+        govde.is_valid(raise_exception=True)
+        with _hizmet_hatalari():
+            kararlar.karar_bilgisini_duzelt(karar, **dict(govde.validated_data))
+        return Response(_yk_toplanti_yaniti(karar.meeting_id))
+
+
+class DecisionResultView(APIView):
+    """Kararın kabulü ya da reddi, oylarıyla (md. 13/3 karar yeter sayısı sert)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def post(self, request: Request, pk: int) -> Response:
+        karar = get_object_or_404(_yk_kararlari(), pk=pk)
+        govde = KararSonucuSerializer(data=request.data)
+        govde.is_valid(raise_exception=True)
+        veri = dict(govde.validated_data)
+        gerekce = _gerekce(veri)
+        with _hizmet_hatalari():
+            kararlar.karar_sonucu_yaz(karar, **veri, gerekce=gerekce)
+        return Response(_yk_toplanti_yaniti(karar.meeting_id))
+
+
+class DecisionCancelView(APIView):
+    """Karar taslağının iptali."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def post(self, request: Request, pk: int) -> Response:
+        karar = get_object_or_404(_yk_kararlari(), pk=pk)
+        govde = KararIptaliSerializer(data=request.data)
+        govde.is_valid(raise_exception=True)
+        gerekce = _gerekce(dict(govde.validated_data))
+        with _hizmet_hatalari():
+            kurullar.karar_durumu_yaz(karar, DecisionStatus.IPTAL, gerekce=gerekce)
+        return Response(_yk_toplanti_yaniti(karar.meeting_id))
+
+
+class DecisionBookEntryView(APIView):
+    """Kararın "deftere işlendi" işareti ve programa yanlış yazılmış defter bilgisinin gerekçeli
+    düzeltilmesi (yalnız sekreter, ²; kapanmış dönemde de)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def post(self, request: Request, pk: int) -> Response:
+        return self._yaz(request, pk, kararlar.deftere_isle)
+
+    def patch(self, request: Request, pk: int) -> Response:
+        return self._yaz(request, pk, kararlar.defter_yerini_duzelt)
+
+    def _yaz(self, request: Request, pk: int, islem: Callable[..., BoardDecision]) -> Response:
+        karar = get_object_or_404(_yk_kararlari(), pk=pk)
+        govde = DeftereIslemeSerializer(data=request.data)
+        govde.is_valid(raise_exception=True)
+        veri = dict(govde.validated_data)
+        gerekce = _gerekce(veri)
+        with _hizmet_hatalari():
+            islem(karar, **veri, gerekce=gerekce)
+        return Response(_yk_toplanti_yaniti(karar.meeting_id))
+
+
+def _karar_defteri_satiri(defter: OfficialBook) -> dict[str, Any]:
+    return {
+        **KararDefteriSerializer(defter).data,
+        "closed_on": defter.closed_on,
+        "siradaki_no": defterler.siradaki_karar_no(defter),
+        "son_sayfa": defterler.son_karar_sayfasi(defter),
+    }
+
+
+class DecisionBookListView(APIView):
+    """Karar defterleri (sıradaki sıra no ve son sayfa öneridir) ve yeni defterin kaydı (sekreter)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def get(self, request: Request) -> Response:
+        varsayilan = defterler.karar_defteri()
+        kayitlar = OfficialBook.objects.filter(kind=BookKind.KARAR_DEFTERI).order_by("-pk")
+        return Response(
+            {
+                "defterler": [_karar_defteri_satiri(d) for d in kayitlar],
+                "varsayilan": None if varsayilan is None else varsayilan.pk,
+            }
+        )
+
+    def post(self, request: Request) -> Response:
+        govde = KararDefteriAcSerializer(data=request.data)
+        govde.is_valid(raise_exception=True)
+        veri = dict(govde.validated_data)
+        gerekce = _gerekce(veri)
+        with _hizmet_hatalari():
+            defter = defterler.karar_defteri_ac(**veri, gerekce=gerekce)
+        return Response(_karar_defteri_satiri(defter), status=status.HTTP_201_CREATED)
+
+
+def _defteri_duzelt(request: Request, pk: int, tur: str) -> OfficialBook:
+    defter = get_object_or_404(OfficialBook.objects.filter(kind=tur), pk=pk)
+    govde = DefterDuzeltmeSerializer(data=request.data)
+    govde.is_valid(raise_exception=True)
+    veri = dict(govde.validated_data)
+    gerekce = _gerekce(veri)
+    with _hizmet_hatalari():
+        return defterler.defter_bilgisini_duzelt(defter, gerekce=gerekce, **veri)
+
+
+def _defter_durumu(request: Request, pk: int, tur: str) -> OfficialBook:
+    defter = get_object_or_404(OfficialBook.objects.filter(kind=tur), pk=pk)
+    govde = DefterDurumuSerializer(data=request.data)
+    govde.is_valid(raise_exception=True)
+    veri = dict(govde.validated_data)
+    with _hizmet_hatalari():
+        return defterler.defter_durumu_yaz(defter, veri.pop("status"), **veri)
+
+
+class DecisionBookDetailView(APIView):
+    """Karar defterinin tasdik bilgisi, sayfa sayısı ve açılış günü (sekreter)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def patch(self, request: Request, pk: int) -> Response:
+        return Response(_karar_defteri_satiri(_defteri_duzelt(request, pk, BookKind.KARAR_DEFTERI)))
+
+
+class DecisionBookStatusView(APIView):
+    """Karar defterinin durumu: doldu, arşivde ya da iptal (sekreter)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def post(self, request: Request, pk: int) -> Response:
+        return Response(_karar_defteri_satiri(_defter_durumu(request, pk, BookKind.KARAR_DEFTERI)))
+
+
+class MembershipCallDecisionView(APIView):
+    """Kararsız kaydedilmiş yönetim kurulu yedek çağrısına kararının bağlanması (sekreter; U34)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def post(self, request: Request, pk: int) -> Response:
+        uyelik = get_object_or_404(selectors.membership_all(), pk=pk)
+        govde = CagriKarariBagiSerializer(data=request.data)
+        govde.is_valid(raise_exception=True)
+        veri = dict(govde.validated_data)
+        gerekce = _gerekce(veri)
+        with _hizmet_hatalari():
+            uyelik_gecisleri.cagri_kararini_bagla(uyelik, **veri, gerekce=gerekce)
+        return Response(OrganMembershipSerializer(selectors.membership_all().get(pk=pk)).data)
+
+
+class RepresentativeDecisionView(APIView):
+    """Temsilciye görevlendirme kararının sonradan bağlanması (sekreter; U34)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def post(self, request: Request, pk: int) -> Response:
+        uyelik = get_object_or_404(selectors.membership_all(), pk=pk)
+        govde = KararBagiSerializer(data=request.data)
+        govde.is_valid(raise_exception=True)
+        with _hizmet_hatalari():
+            temsilciler.karari_bagla(uyelik, karar=govde.validated_data["karar"])
+        return Response(OrganMembershipSerializer(selectors.membership_all().get(pk=pk)).data)
 
 
 class DkDutyAssignmentView(APIView):

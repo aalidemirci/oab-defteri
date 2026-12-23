@@ -53,6 +53,7 @@ const DEFTER: EvrakDefteri = {
   page_count: 100,
   opened_on: "2026-09-02",
   last_no_before_program: 13,
+  closed_on: null,
   siradaki_no: 15,
 };
 
@@ -183,6 +184,31 @@ describe("Gelen-Giden Evrak", () => {
     );
     // İki defterde seçici çizilir.
     expect(await screen.findByLabelText("Defter")).toHaveValue("3");
+  });
+
+  it("defterin tasdik bilgisi eksikse gerekçe istenir ve gerekçeyle gider", async () => {
+    const user = userEvent.setup();
+    apiMock.defterKaydet
+      .mockRejectedValueOnce(
+        new ApiError(
+          400,
+          "gerekce_gerekli",
+          "Bu kayıt için gerekçe yazılmalıdır. Defterin tasdiki girilmedi (md. 23/2).",
+        ),
+      )
+      .mockResolvedValueOnce(DEFTER);
+    bas();
+    await user.click(await screen.findByRole("button", { name: DUGME_DEFTER }));
+    const pencere = screen.getByRole("dialog");
+    await user.click(within(pencere).getByRole("button", { name: DUGME_DEFTER }));
+    await user.type(
+      await within(pencere).findByLabelText(/^Gerekçe/),
+      "Uydurma: tasdik bekleniyor.",
+    );
+    await user.click(within(pencere).getByRole("button", { name: "Gerekçeyle kaydet" }));
+    expect(apiMock.defterKaydet).toHaveBeenLastCalledWith(
+      expect.objectContaining({ certified_on: null, gerekce: "Uydurma: tasdik bekleniyor." }),
+    );
   });
 
   it("defterler okunamazsa hata bandı; kayıtlar okunamazsa kendi bandı", async () => {
