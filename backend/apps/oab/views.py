@@ -52,6 +52,7 @@ from apps.oab.serializers import (
     DkYedekCagrisiSerializer,
     DusmeSerializer,
     EngelSerializer,
+    EvrakDokumuSerializer,
     IptalSerializer,
     KararBagiSerializer,
     KararDefteriAcSerializer,
@@ -104,6 +105,7 @@ from apps.oab.services import (
     uyum,
     yarim_metin,
     yk_toplantilari,
+    yonetim_kurulu_evraki,
 )
 from apps.okul import denetim_izi
 from apps.okul.models import CanteenMode
@@ -737,6 +739,8 @@ class YkMeetingListView(APIView):
                     for a in aylar
                 ],
                 "olaganustu_cagri": _cagri_yaniti(cagri),
+                # Yeni toplantının düzenlenebilir başlangıç gündemi (plan F3 §7 U18).
+                "baslangic_gundemi": list(yonetim_kurulu_evraki.BASLANGIC_GUNDEMI),
                 "kural_surumu_guncellenmeli": not (aylik_kural and cagri_kural),
             }
         )
@@ -1171,11 +1175,12 @@ class PurchaseCommitteeCreateView(APIView):
 # serviste daraltılır
 # (tasarım §9.6 "Üreten"); basım her okur role açıktır, `BASIM` satırı okuma rolünde de yazılır.
 # ---------------------------------------------------------------------------
-#: Dönemin evrakının adları: görev bölümü ve temsilci evrakı (E01-E03) ve yıllık iş takvimi (E14; F2 11.
-#: adım).
+#: Evrak satırının adları: görev bölümü ve temsilci evrakı (E01-E03), yıllık iş takvimi (E14; F2 11.
+#: adım), yönetim kurulu evrakı (E15, E16, E23, E65; F3a-4a).
 _DONEM_BELGE_ADLARI: dict[str, str] = {
     **gorev_evraki.BELGE_ADLARI,
     **genel_kurul_evraki.BELGE_ADLARI,
+    **yonetim_kurulu_evraki.BELGE_ADLARI,
 }
 
 
@@ -1201,12 +1206,16 @@ def _depo_yazma_hatalari() -> Iterator[None]:
 
 
 class TermDocumentListView(APIView):
-    """Dönemin geçerli görev bölümü ve temsilci evrakı (E01-E03) ve yıllık iş takvimi (E14; konusu
-    dönemdir, F2 11. adım): kayıt, sürüm, biçimler."""
+    """Dönemin geçerli görev bölümü ve temsilci evrakı (E01-E03), yıllık iş takvimi (E14; konusu
+    dönemdir, F2 11. adım) ve toplantı izleme çizelgesi (E16; F3a-4a): kayıt, sürüm, biçimler."""
 
     def get(self, request: Request, pk: int) -> Response:
         donem = get_object_or_404(_donemler(), pk=pk)
-        kayitlar = [*gorev_evraki.evrak_listesi(donem), *genel_kurul_evraki.evrak_listesi(donem)]
+        kayitlar = [
+            *gorev_evraki.evrak_listesi(donem),
+            *genel_kurul_evraki.evrak_listesi(donem),
+            *yonetim_kurulu_evraki.evrak_listesi(donem),
+        ]
         return Response([_evrak_satiri(k) for k in kayitlar])
 
 
@@ -1244,8 +1253,86 @@ class E03DocumentView(_EvrakUretimView):
     kod = gorev_evraki.E03
 
 
+# ---------------------------------------------------------------------------
+# E15, E16, E23, E65 (F3a-4a; düğmeleri F3a-4b'nin ekranlarında). Üreten rol serviste yeniden daraltılır.
+# ---------------------------------------------------------------------------
+def _yk_evraki_uret(kod: str, konu: Any, *, yil: int | None = None) -> Response:
+    with _hizmet_hatalari(), _depo_yazma_hatalari():
+        uretim = yonetim_kurulu_evraki.uret(kod, konu, yil=yil)
+    return Response(
+        {"evrak": _yk_evraki_satiri(uretim.kayit), "uyarilar": list(uretim.uyarilar)},
+        status=status.HTTP_201_CREATED,
+    )
+
+
+def _yk_evraki_satiri(kayit: oab_modelleri.GeneratedDocument) -> dict[str, Any]:
+    """Evrak satırı ve dönem anahtarı (E23'ün takvim yılı; ötekilerde boş)."""
+    return {**_evrak_satiri(kayit), "donem_anahtari": kayit.period_key}
+
+
+def _yk_evraki_listesi(konu: Any) -> Response:
+    return Response([_yk_evraki_satiri(k) for k in yonetim_kurulu_evraki.evrak_listesi(konu)])
+
+
+class E15DocumentView(APIView):
+    """Yönetim kurulu toplantısının gündemi ve karar taslağı: geçerli kayıt ve üretim (sekreter)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def get(self, request: Request, pk: int) -> Response:
+        return _yk_evraki_listesi(get_object_or_404(_yk_toplantilari(), pk=pk))
+
+    def post(self, request: Request, pk: int) -> Response:
+        toplanti = get_object_or_404(_yk_toplantilari(), pk=pk)
+        return _yk_evraki_uret(yonetim_kurulu_evraki.E15, toplanti)
+
+
+class E16DocumentView(APIView):
+    """Yönetim kurulu toplantı ve katılım izleme çizelgesinin üretimi (sekreter); kayıt dönemin evrak
+    listesindedir (`TermDocumentListView`)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def post(self, request: Request, pk: int) -> Response:
+        return _yk_evraki_uret(yonetim_kurulu_evraki.E16, get_object_or_404(_donemler(), pk=pk))
+
+
+class E23DocumentView(APIView):
+    """Gelen-giden evrak defterine geçirilecek kayıtlar, takvim yılı başına: geçerli kayıtlar ve üretim
+    (sekreter, program yöneticisi)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def get(self, request: Request, pk: int) -> Response:
+        return _yk_evraki_listesi(get_object_or_404(self._defterler(), pk=pk))
+
+    def post(self, request: Request, pk: int) -> Response:
+        defter = get_object_or_404(self._defterler(), pk=pk)
+        govde = EvrakDokumuSerializer(data=request.data)
+        govde.is_valid(raise_exception=True)
+        return _yk_evraki_uret(yonetim_kurulu_evraki.E23, defter, yil=govde.validated_data["yil"])
+
+    @staticmethod
+    def _defterler() -> Any:
+        return OfficialBook.objects.filter(kind=BookKind.GELEN_GIDEN_EVRAK_DEFTERI)
+
+
+class E65DocumentView(APIView):
+    """Asıl üyeliğe çağrılan yedeğin çağrı yazısı: geçerli kayıt ve üretim (yönetim kurulu yedeğinde
+    sekreter, Denetleme Kurulu yedeğinde program yöneticisi)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def get(self, request: Request, pk: int) -> Response:
+        return _yk_evraki_listesi(get_object_or_404(selectors.membership_all(), pk=pk))
+
+    def post(self, request: Request, pk: int) -> Response:
+        uyelik = get_object_or_404(selectors.membership_all(), pk=pk)
+        return _yk_evraki_uret(yonetim_kurulu_evraki.E65, uyelik)
+
+
 class DocumentDownloadView(APIView):
-    """Kaydedilmiş evrakın dosyası (`pdf`, `docx`; genel kurul evrakında `xlsx`, `html` de) ve `BASIM`
+    """Kaydedilmiş evrakın dosyası (`pdf`, `docx`; bazı evrakta `xlsx`, `html` de) ve `BASIM`
     satırı (okuma rolünde de).
 
     HEAD dosya vermez, basım izi de yazmaz: 405 (basım yalnız GET'tir). Kişisel veri aydınlatma metni
@@ -1268,6 +1355,8 @@ class DocumentDownloadView(APIView):
                 except ValueError as exc:
                     # Servisin reddi (E04'te veri sorumlusu boş): sözleşmeli 400.
                     raise serializers.ValidationError(str(exc)) from exc
+            if str(kayit.doc_type) in yonetim_kurulu_evraki.KODLAR:
+                return yonetim_kurulu_evraki.bas(kayit, genel_kurul_evraki.bicim_coz(bicim))
             return gorev_evraki.bas(kayit, gorev_evraki.bicim_coz(bicim))
         except (dosya_deposu.DosyaDeposuHatasi, dosya_sifreleme.DosyaSifrelemeHatasi) as exc:
             raise EvrakDosyasiAcilamadi(str(exc)) from exc

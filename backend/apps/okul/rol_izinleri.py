@@ -394,6 +394,12 @@ _DAYANAK_EVRAK_URETEN = (
     "yardımcısı bu belgeleri okur, basar ve imzalar, oluşturmaz (§9.6 'YK rolleri arasında "
     "Üreten…'; md. 13/4: yazışmayı sekreter yürütür); plan F1c 10. adım."
 )
+_DAYANAK_YK_EVRAKI = (
+    "Tasarım §9.6 'Üreten' sütunu (matrisi daraltır): E15 ve E16'yı sekreter, E23'ü sekreter ve program "
+    "yöneticisi, E65'i yönetim kurulu yedeğinde sekreter, Denetleme Kurulu yedeğinde program yöneticisi "
+    "üretir (servis yedeğin kuruluna göre yeniden daraltır: `yonetim_kurulu_evraki.E65_URETENLER`); plan "
+    "F3 §4.1, F3a-4a."
+)
 _DAYANAK_E02 = (
     "Tasarım §4.4.2 ⁵ ve §9.6 E02 'Üreten' sütunu: Denetleme Kurulu kendi görev bölümü tutanağını "
     "ve denetim planını denetim modülünde üretir; YK rolleri ve program yöneticisi üretmez (plan "
@@ -732,6 +738,15 @@ KURALLAR: Final[tuple[RolKurali, ...]] = (
         yalniz=_YONETICI_VE_SEKRETER,
         dayanak=_DAYANAK_EVRAK_URETEN,
     ),
+    # Yedek üyenin çağrı yazısı (E65; F3a-4a): üyelik kaydının evrakı.
+    _oku("oab-document-e65", Satir.M2),
+    _yaz(
+        "oab-document-e65",
+        "POST",
+        Satir.M2,
+        yalniz=_YONETICI_VE_SEKRETER,
+        dayanak=_DAYANAK_YK_EVRAKI,
+    ),
     # Yönetim kurulunun aylık toplantı günü kuralı (dönem ayarı; E01'in D bölümü; F1c 11. adım).
     _yaz(
         "oab-term-meeting-day",
@@ -749,6 +764,13 @@ KURALLAR: Final[tuple[RolKurali, ...]] = (
     _yaz("oab-yk-meeting-attendance", "PUT", Satir.M4),
     _yaz("oab-yk-meeting-result", "POST", Satir.M4),
     _yaz("oab-yk-meeting-cancel", "POST", Satir.M4),
+    # Toplantı gündemi ve karar taslağı, toplantı izleme çizelgesi (F3a-4a); E16'nın kaydı dönemin evrak
+    # listesindedir.
+    _oku("oab-document-e15", Satir.M4),
+    *(
+        _yaz(ad, "POST", Satir.M4, yalniz=_YALNIZ_SEKRETER, dayanak=_DAYANAK_YK_EVRAKI)
+        for ad in ("oab-document-e15", "oab-document-e16")
+    ),
     # Karar taslağı, sonucu ve düzeltilmesi satırın bütün yazarlarınındır; "deftere işlendi", sakat
     # karar, sayfa fotoğrafı ve karar defteri yalnız sekreterindir (²; tasarım §7.2; plan F3 §6.1; F3a-3).
     _yaz("oab-yk-meeting-decisions", "POST", Satir.M4),
@@ -935,6 +957,15 @@ KURALLAR: Final[tuple[RolKurali, ...]] = (
     _yaz("oab-document-record-attachments", "POST", Satir.M10),
     _oku("oab-document-outgoing-record", Satir.M10),
     _yaz("oab-document-outgoing-record", "POST", Satir.M10),
+    # Deftere geçirilecek kayıtların dökümü (E23; F3a-4a).
+    _oku("oab-document-e23", Satir.M10),
+    _yaz(
+        "oab-document-e23",
+        "POST",
+        Satir.M10,
+        yalniz=_YONETICI_VE_SEKRETER,
+        dayanak=_DAYANAK_YK_EVRAKI,
+    ),
     # ------------------------------------------------ Kişisel veri: veli listesi (T5; ¹⁰)
     # Özet (sınıf başına sayı) ve şablon okumadır; satırın tek okuru program yöneticisidir.
     _oku("parent-roster", Satir.KISISEL_VERI),

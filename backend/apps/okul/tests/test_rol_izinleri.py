@@ -467,6 +467,11 @@ ROL_TABLOSU: dict[str, dict[str, str]] = {
     "oab-yk-meeting-attendance": {"PUT": "Y+YK"},
     "oab-yk-meeting-result": {"POST": "Y+YK"},
     "oab-yk-meeting-cancel": {"POST": "Y+YK"},
+    # F3a-4a: yönetim kurulu evrakı (tasarım §9.6 "Üreten"; E65'i servis yedeğin kuruluna göre daraltır).
+    "oab-document-e15": {"GET": "H", "HEAD": "H", "POST": "SEK"},
+    "oab-document-e16": {"POST": "SEK"},
+    "oab-document-e23": {"GET": "H", "HEAD": "H", "POST": "Y+SEK"},
+    "oab-document-e65": {"GET": "H", "HEAD": "H", "POST": "Y+SEK"},
     # F3a-3: karar taslağı, sonucu ve düzeltilmesi (M4 yazarları); "deftere işlendi", sakat karar, sayfa
     # fotoğrafı, karar defteri ve karar bağının sonradan kurulması yalnız sekreter (², U34).
     "oab-yk-meeting-decisions": {"POST": "Y+YK"},

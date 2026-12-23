@@ -881,6 +881,30 @@ def _gorev_evraki(
     return kur
 
 
+def _yk_evraki(kod: str) -> Callable[[pytest.MonkeyPatch], Istek]:
+    """Yönetim kurulu evrakının üretimi (F3a-4a): evrak kaydı ve ekleri `OLUSTUR` (sekreter)."""
+
+    def kur(_: pytest.MonkeyPatch) -> Istek:
+        toplanti, _uyeler, hesap = _yk_toplantisi()
+        donem = toplanti.term
+        govde: dict[str, Any] = {}
+        if kod == "e15":
+            yol = f"yk-meetings/{toplanti.pk}"
+        elif kod == "e16":
+            yol = f"terms/{donem.pk}"
+        elif kod == "e23":
+            defter = gelen_giden_evrak.evrak_defteri_olustur(**uyelik_ortak.MEM_TASDIKI)
+            gelen_giden_evrak.evrak_kaydet(direction="GELEN", tarih=date(2026, 10, 1))
+            yol, govde = f"document-books/{defter.pk}", {"yil": 2026}
+        else:
+            yedek = _kurul_uyesi(donem, "Y", seat_type="YEDEK", seat_order=1)
+            OrganMembership.objects.filter(pk=yedek.pk).update(promoted_on=date(2026, 11, 2))
+            yol = f"memberships/{yedek.pk}"
+        return Istek(f"/api/v1/oab/{yol}/documents/{kod}/", govde, _turler("OLUSTUR"), hesap=hesap)
+
+    return kur
+
+
 def _veliden_birlik_kisisi() -> Istek:
     """Önce bir veli listesi aktarılır; uç listedeki velinin adını birlik kişisine kopyalar."""
     ad, baytlar = _veli_listesi_dosyasi()
@@ -1680,6 +1704,10 @@ IZLI_UCLAR: dict[tuple[str, str], Senaryo] = {
     ("oab-document-e01", "POST"): Senaryo(_gorev_evraki("e01")),
     ("oab-document-e02", "POST"): Senaryo(_gorev_evraki("e02", AccountRole.DENETLEME_KURULU)),
     ("oab-document-e03", "POST"): Senaryo(_gorev_evraki("e03")),
+    ("oab-document-e15", "POST"): Senaryo(_yk_evraki("e15")),
+    ("oab-document-e16", "POST"): Senaryo(_yk_evraki("e16")),
+    ("oab-document-e23", "POST"): Senaryo(_yk_evraki("e23")),
+    ("oab-document-e65", "POST"): Senaryo(_yk_evraki("e65")),
     # F1c 11. adım: geçiş kurulumunun uçları (etiket `GECIS`; §7.9).
     ("oab-term-cancel", "POST"): Senaryo(_gecis_iptali),
     ("oab-term-meeting-day", "PUT"): Senaryo(_toplanti_gunu),

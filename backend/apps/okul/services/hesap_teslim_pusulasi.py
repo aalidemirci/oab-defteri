@@ -497,6 +497,13 @@ ADSIZ_UCLAR: Final[Mapping[str, str]] = {
         "Gelen-giden evrak defterinin durumunun yazılması; ekranı henüz yoktur, bugün "
         "programda yapılabilen iş diye yazılmaz."
     ),
+    "oab-document-e23": (
+        "Gelen-giden evrak defterine geçirilecek kayıtların dökümü; ekranı henüz yoktur, bugün "
+        "programda yapılabilen iş diye yazılmaz."
+    ),
+    "oab-document-e65": (
+        "Yedek üyenin çağrı yazısı; ekranı henüz yoktur, bugün programda yapılabilen iş diye yazılmaz."
+    ),
     # F2 11b: uç var, ekranı yoktur (seçimin biçimi seçim sonucu penceresinde gider; sonradan girilmesi
     # ya da düzeltilmesi için düğme yok). Ekran gelince Genel Kurul satırının parçası olur, buradan çıkar.
     "oab-agenda-item-election-form": (
@@ -512,8 +519,8 @@ ADSIZ_UCLAR: Final[Mapping[str, str]] = {
 #: yalnız gerekçeyle büyür.
 EKRANSIZ_SATIRLAR: Final[Mapping[Satir, str]] = {
     Satir.M4: (
-        "Yönetim kurulu toplantılarının (F3a-2), kararlarının ve karar defterinin (F3a-3) uçları "
-        "bağlandı; ekranı F3a-4b'dedir."
+        "Yönetim kurulu toplantılarının (F3a-2), kararlarının ve karar defterinin (F3a-3), "
+        "evrakının (F3a-4a) uçları bağlandı; ekranı F3a-4b'dedir."
     ),
 }
 

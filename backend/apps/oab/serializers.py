@@ -490,6 +490,12 @@ class YkToplantiKatilimiSerializer(serializers.Serializer[dict[str, Any]]):
     katilim = KatilimSerializer(many=True, allow_empty=False)
 
 
+class EvrakDokumuSerializer(serializers.Serializer[dict[str, Any]]):
+    """Gelen-giden evrak dökümünün (E23) takvim yılı (`yonetim_kurulu_evraki.uret`)."""
+
+    yil = serializers.IntegerField()
+
+
 class YkToplantiSonucuSerializer(_GerekceMixin):
     """Planlanmış toplantının sonucu: yapıldı ya da yeter sayı sağlanamadı (md. 13/3)."""
 

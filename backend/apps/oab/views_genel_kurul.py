@@ -100,6 +100,7 @@ from apps.oab.services import (
     genel_kurul_evraki,
     kararlar,
     uyum,
+    yonetim_kurulu_evraki,
 )
 from apps.oab.views import _defter_durumu, _defteri_duzelt, _donemler, _hizmet_hatalari
 from apps.okul import denetim_izi, rol_izinleri
@@ -1365,12 +1366,14 @@ class DocumentRecordAttachmentsView(APIView):
 
 
 class DocumentOutgoingRecordView(APIView):
-    """Programın ürettiği giden yazının (E12) evrak kaydı: GET öneri (yazmaz), POST kullanıcının onayıyla
-    kayıt (plan F2 §7 U20; E12 kendiliğinden kaydedilmez). İkinci kayıt uyarı + gerekçedir (AS-49)."""
+    """Programın ürettiği giden yazının (E12, E65) evrak kaydı: GET öneri (yazmaz), POST kullanıcının
+    onayıyla kayıt (plan F2 §7 U20, F3 §7 U39; kendiliğinden kaydedilmez). İkinci kayıt uyarı + gerekçedir (AS-49)."""
 
     def get(self, request: Request, pk: int) -> Response:
         kayit = get_object_or_404(GeneratedDocument.objects.all(), pk=pk)
         with _hizmet_hatalari():
+            if kayit.doc_type == yonetim_kurulu_evraki.E65:
+                return Response(yonetim_kurulu_evraki.giden_kayit_onerisi(kayit))
             return Response(genel_kurul_evraki.giden_kayit_onerisi(kayit))
 
     def post(self, request: Request, pk: int) -> Response:

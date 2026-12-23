@@ -238,6 +238,27 @@ urlpatterns: list[URLPattern | URLResolver] = [
         views.E03DocumentView.as_view(),
         name="oab-document-e03",
     ),
+    # Yönetim kurulu evrakı (F3a-4a; düğmeleri F3a-4b'nin ekranlarında).
+    path(
+        "yk-meetings/<int:pk>/documents/e15/",
+        views.E15DocumentView.as_view(),
+        name="oab-document-e15",
+    ),
+    path(
+        "terms/<int:pk>/documents/e16/",
+        views.E16DocumentView.as_view(),
+        name="oab-document-e16",
+    ),
+    path(
+        "document-books/<int:pk>/documents/e23/",
+        views.E23DocumentView.as_view(),
+        name="oab-document-e23",
+    ),
+    path(
+        "memberships/<int:pk>/documents/e65/",
+        views.E65DocumentView.as_view(),
+        name="oab-document-e65",
+    ),
     # Yıllık iş takvimi (Genel Bakış; E14'ün verisi ve basımı; F2 11. adım).
     path(
         "terms/<int:pk>/annual-calendar/",
@@ -255,7 +276,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
         gk.E04DocumentView.as_view(),
         name="oab-document-e04",
     ),
-    # E12'nin gelen-giden evrak kaydı (öneri ve onay; plan F2 §7 U20). İndirme deseninden önce durur.
+    # E12'nin ve E65'in gelen-giden evrak kaydı (öneri ve onay; plan F2 §7 U20, F3 §7 U39). İndirme deseninden önce durur.
     path(
         "documents/<int:pk>/outgoing-record/",
         gk.DocumentOutgoingRecordView.as_view(),

@@ -71,6 +71,10 @@ F2 EKLERİ (plan F2 §4.2, 8. adım):
   sahipleri soldan sağa verir, üst unvan sonda). İkiden çok imza bu blokta yoktur (md. 17/11'in
   ikinci cümlesi sıralamayı tersine çevirir; onu gerektiren belgenin fazında eklenir).
 - **Konum cümlesi TFB** (tasarım §9.2; md. 23/5): `TFB` sabiti BİREBİR (F2'de E13).
+
+F3 EKLERİ (plan F3 §4.2, F3a-4a): konum cümlesi `DFT` (E23, sonra E17) ve gerçek kişi muhataplı resmî
+yazı (`KisiyeResmiYazi`; RYUE md. 14/3; E65). İkincisi ayrı blok türüdür: `ResmiYazi`'nın alanları ve
+harf kuralı değişmez, kayıtlı içerikler aynı özeti verir.
 """
 
 from __future__ import annotations
@@ -108,6 +112,11 @@ TASLAK_IBARESI = "TASLAK — karar defterine geçirilecek metin"
 TFB = (
     "Birliğin gelir ve gider kayıtları ile diğer mali işlemleri TEFBİS'e okul idaresince "
     "kaydedilir; bu belge TEFBİS kaydının yerine geçmez."
+)
+#: Deftere geçirilecek dökümün konum cümlesi (tasarım §9.2 DFT; Yönetmelik md. 23/1, 23/2). BİREBİR.
+DFT = (
+    "Bu döküm il/ilçe millî eğitim müdürlüğünce tasdikli deftere geçirilmek üzere hazırlanmıştır; "
+    "defterin yerine geçmez."
 )
 
 
@@ -279,8 +288,7 @@ class ResmiYazi:
     kurucunun metnidir, yer tutucu olamaz: sonunda noktalama olmaz (md. 13/1) ve "…" de noktalamadır.
 
     Muhatap biçimi idare ya da özel hukuk tüzel kişisi içindir (md. 14/2; E12 bu hâldedir). Gerçek
-    kişi muhatap ("Sayın" + adın ilk harfi büyük + SOYADI, md. 14/3) bu blokta yoktur; seçeneği onu
-    gerektiren evrakın fazında (E35, E77) eklenir.
+    kişi muhatap `KisiyeResmiYazi`'dır (md. 14/3).
     """
 
     sayi: str
@@ -290,12 +298,36 @@ class ResmiYazi:
     birim: str = ""
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "muhatap", tr_upper(self.muhatap))
+        self._muhatabi_bicimle()
         for alan in (self.sayi, self.tarih, self.konu, self.muhatap):
             if not alan.strip():
                 raise ValueError("Resmî yazının sayısı, tarihi, konusu ve muhatabı boş olamaz.")
         if self.konu.rstrip()[-1] in _KONU_SONU_NOKTALAMA:
             raise ValueError("Resmî yazının konusu noktalama işaretiyle bitmez (RYUE md. 13/1).")
+
+    def _muhatabi_bicimle(self) -> None:
+        object.__setattr__(self, "muhatap", tr_upper(self.muhatap))
+
+
+#: Gerçek kişi muhatabın hitabı (RYUE md. 14/3).
+SAYIN = "Sayın"
+
+
+@dataclass(frozen=True)
+class KisiyeResmiYazi(ResmiYazi):
+    """Gerçek kişiye yazılan resmî yazının başı (RYUE md. 14/3; E65): muhatap "Sayın Ad SOYAD"
+    biçimindedir (`kisi_muhatabi`), harfleri değiştirilmez; birimi olmaz."""
+
+    def _muhatabi_bicimle(self) -> None:
+        if not self.muhatap.startswith(f"{SAYIN} ") or self.birim:
+            raise ValueError(
+                "Gerçek kişi muhatap “Sayın” ile başlar, birim taşımaz (RYUE md. 14/3)."
+            )
+
+
+def kisi_muhatabi(ad: str) -> str:
+    """Gerçek kişi muhatap: "Sayın Ad SOYAD" (`ad_soyad`'ın verdiği ad ya da yer tutucu)."""
+    return f"{SAYIN} {ad}"
 
 
 def resmi_yazi_izgarasi(blok: ResmiYazi) -> tuple[tuple[str, str, str, str], ...]:
@@ -398,6 +430,7 @@ _BLOK_TURLERI: dict[str, type[Any]] = {
     "imza": Imza,
     "dipnot": Dipnot,
     "resmi_yazi": ResmiYazi,
+    "resmi_yazi_kisi": KisiyeResmiYazi,
     "ekler": Ekler,
     "sayfa_sonu": SayfaSonu,
     "metin_paragrafi": MetinParagrafi,

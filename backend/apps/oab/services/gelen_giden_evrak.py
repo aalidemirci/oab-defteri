@@ -64,10 +64,12 @@ from apps.oab.models import (
     TermStatus,
 )
 from apps.oab.services import defterler, donem_kilidi, iz, uyum
+from apps.oab.services import evrak as evrak_servisi
 from apps.okul import denetim_izi, rol_izinleri
 from apps.okul.models import AccountRole, Attachment, AttachmentSensitivity
 from apps.okul.oturum import yazar
 from apps.okul.services import app_password, dosya_deposu
+from shared import evrak
 from shared.exceptions import RolYetkisiz
 
 # ---------------------------------------------------------------------------
@@ -103,7 +105,10 @@ URETILEN_EVRAK_KAYITLI = (
 #: Giden evrak olarak kaydedilebilen, programın ürettiği yazılar: okul idaresinin resmî yazısı (E12;
 #: plan F2 §7 U20 "Giden yazı `DocumentRecord(GIDEN)` önerisiyle kaydedilir"). Öteki belgeler okul
 #: içidir ya da kendi yolundan işlenir (müdür yazısı, ⁷).
-GIDEN_KAYDEDILEN_KODLAR: Final = frozenset({"E12"})
+GIDEN_KAYDEDILEN_KODLAR: Final = frozenset({"E12", "E65"})
+#: "Sayı:"sı giden evrak kaydından basılan yazılar (birliğin kendi yazısı; plan F3 §7 U39). Kayıttan
+#: sonra numarasıyla yeniden üretilen sürüm aynı yazıdır: kaydı önceki sürümünde de aranır.
+SAYISI_KAYITTAN_KODLAR: Final = frozenset({"E65"})
 
 #: Sıra atlamanın akış satırı (tasarım §5.2.8 "Sıra atlama uyarı"; Yönetmelik maddesi değildir, atıf
 #: basılmaz; `uyum.akis_sapmasi`).
@@ -242,11 +247,67 @@ def _uretilen_evrak(kayit: GeneratedDocument, direction: str) -> GeneratedDocume
 
 
 def giden_kaydi(kayit: GeneratedDocument) -> DocumentRecord | None:
-    """Programın ürettiği yazının gelen-giden evrak kaydı; kaydedilmemişse `None`."""
+    """Programın ürettiği yazının gelen-giden evrak kaydı; kaydedilmemişse `None`. Sayısı kayıttan
+    basılan yazıda (`SAYISI_KAYITTAN_KODLAR`) aynı konunun bütün sürümlerine bakılır."""
+    if kayit.doc_type in SAYISI_KAYITTAN_KODLAR:
+        return konunun_giden_kaydi(
+            str(kayit.doc_type), str(kayit.subject_type), str(kayit.subject_id)
+        )
     bulunan: DocumentRecord | None = (
         DocumentRecord.objects.filter(generated_document=kayit).order_by("pk").first()
     )
     return bulunan
+
+
+def konunun_giden_kaydi(kod: str, konu_turu: str, konu_kimligi: str) -> DocumentRecord | None:
+    """Konunun bu kodlu yazısının (herhangi bir sürümünün) giden evrak kaydı: en yenisi."""
+    bulunan: DocumentRecord | None = (
+        DocumentRecord.objects.filter(
+            generated_document__doc_type=kod,
+            generated_document__subject_type=konu_turu,
+            generated_document__subject_id=konu_kimligi,
+        )
+        .order_by("-pk")
+        .first()
+    )
+    return bulunan
+
+
+def giden_kayit_onerisi(kayit: GeneratedDocument) -> dict[str, object]:
+    """Programın ürettiği giden yazının evrak kaydı önerisi (plan F2 §7 U20, F3 §7 U39: kendiliğinden
+    kaydedilmez, önerilir; kullanıcı onaylayınca `evrak_kaydet`). Yazmaz; belgenin okuma kapısı
+    çağıranındır. Karşı taraf belgedeki muhataptır ("Sayın" hitabı alınmaz), konu belgenin konusudur,
+    tarih belgenin tarihidir; numara kullanımdaki defterin o yılda sıradaki numarasıdır. Kayıtlıysa
+    kaydın yılı ve numarası döner. Defter kayıtlı değilse öneri numarasızdır (`defter` boş)."""
+    if str(kayit.doc_type) not in GIDEN_KAYDEDILEN_KODLAR:
+        raise ValueError(URETILEN_EVRAK_GECERSIZ)
+    belge = evrak_servisi.yeniden_ciz(kayit)
+    yazi = next((b for b in belge.bloklar if isinstance(b, evrak.ResmiYazi)), None)
+    if yazi is None:
+        raise ValueError(URETILEN_EVRAK_GECERSIZ)
+    try:
+        gun = datetime.strptime(yazi.tarih, "%d.%m.%Y").date()
+    except ValueError:
+        gun = timezone.localdate()
+    karsi_taraf = yazi.muhatap + (f" ({yazi.birim})" if yazi.birim else "")
+    if isinstance(yazi, evrak.KisiyeResmiYazi):
+        karsi_taraf = karsi_taraf.removeprefix(evrak.SAYIN).strip()
+    onceki = giden_kaydi(kayit)
+    defter = evrak_defteri()
+    return {
+        "evrak": kayit.pk,
+        "kod": str(kayit.doc_type),
+        "kayitli": None
+        if onceki is None
+        else {"id": onceki.pk, "yil": onceki.year, "kayit_no": onceki.record_no},
+        "direction": "GIDEN",
+        "tarih": gun.isoformat(),
+        "counterparty": karsi_taraf,
+        "subject": yazi.konu,
+        "defter": None if defter is None else defter.pk,
+        "onerilen_no": None if defter is None else beklenen_kayit_no(defter, gun.year),
+        "gecerli": kayit.status == DocumentStatus.GECERLI,
+    }
 
 
 # ---------------------------------------------------------------------------

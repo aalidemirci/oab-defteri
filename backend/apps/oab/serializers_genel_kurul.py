@@ -478,4 +478,4 @@ class EvrakKaydiSerializer(_EvrakKaydiMixin):
 
 
 class GidenKayitSerializer(_EvrakKaydiMixin):
-    """Programın ürettiği giden yazının (E12) önerilen kaydının onayı (kullanıcı düzenleyebilir)."""
+    """Programın ürettiği giden yazının (E12, E65) önerilen kaydının onayı (kullanıcı düzenleyebilir)."""

@@ -94,6 +94,11 @@ KISI_YAZAN_UCLAR = frozenset(
         "oab-document-e01",
         "oab-document-e02",
         "oab-document-e03",
+        # F3a-4a: yönetim kurulu evrakının üretimi (şifreli içerik kişi adı taşır).
+        "oab-document-e15",
+        "oab-document-e16",
+        "oab-document-e23",
+        "oab-document-e65",
         # F1c 11. adım: geçiş kurulumunun devralınan kurul ve temsilci kaydı (üyelik, şifreli kanıt
         # notu) ve programdan önceki seçilme sayılarının beyanı (kişi kaydının sayaç alanları).
         "oab-transition-inherited",
@@ -358,6 +363,7 @@ def test_parolasizken_kisi_yazan_her_uc_yazma_yontemiyle_409_doner(parolasiz: Pa
     # + F3a-2: toplantı planlama, sonuç, iptal (POST) ve toplu katılım (PUT).
     # + F3a-3: karar taslağı, sakat karar, sonuç, iptal, deftere işleme, fotoğraf (POST), düzeltme
     # ve defterdeki yer (PATCH); karar defteri kaydı, durumu (POST), bilgisi (PATCH); iki karar bağı (POST).
+    # + F3a-4a: E15, E16, E23, E65 üretimi (POST).
     # Aile iskeletinin kütüphane uçları (üyelik, kart basımı, dolaşım masası,
     # teslim, saklama tetiği) F1a-2'de, öğrenci uçları F1b 5. adımda söküldü.
     assert (
@@ -386,6 +392,7 @@ def test_parolasizken_kisi_yazan_her_uc_yazma_yontemiyle_409_doner(parolasiz: Pa
         + 11
         + 4
         + 13
+        + 4
     )
     assert not Personnel.all_objects.exists()
     assert not ParentRoster.objects.exists()

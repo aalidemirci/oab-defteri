@@ -292,7 +292,7 @@ def _planlanmis_toplanti(toplanti: BoardMeeting) -> BoardMeeting:
     return guncel
 
 
-def _o_gun_gorevde_mi(uye: OrganMembership, gun: date) -> bool:
+def o_gun_gorevde_mi(uye: OrganMembership, gun: date) -> bool:
     """Üye o gün görevdeki asıl mıydı? Seçilme, çağrı ve düşme günleri dahildir."""
     baslangic = uye.promoted_on or uye.start_date
     return (
@@ -312,7 +312,7 @@ def _gunun_kadrolari(
     gorevde = [
         u
         for u in selectors.membership_list(toplanti.term, toplanti.organ)
-        if _o_gun_gorevde_mi(u, gun)
+        if o_gun_gorevde_mi(u, gun)
     ]
     return (
         [u for u in gorevde if (u.promoted_on or u.start_date) != gun],
@@ -478,7 +478,7 @@ def _katilim_satirini_dogrula(
         raise ValueError(KATILIM_SECILMEMIS)
     if not selectors.gorevdeki_asil_mi(uye):
         raise ValueError(KATILIM_GOREVDEKI_ASIL_DEGIL)
-    if not _o_gun_gorevde_mi(uye, gun):
+    if not o_gun_gorevde_mi(uye, gun):
         raise ValueError(KATILIM_O_GUN_GOREVDE_DEGIL)
     if satir.present and satir.excused:
         raise ValueError(OZURLU_KATILIM)
