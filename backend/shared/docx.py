@@ -203,6 +203,7 @@ def tablo(
     her çalıştırmaya yazılır.
     """
     from docx.enum.table import WD_TABLE_ALIGNMENT
+    from docx.oxml.parser import OxmlElement
     from docx.shared import Cm, Pt
 
     if len(yuzdeler) != len(basliklar):
@@ -222,6 +223,8 @@ def tablo(
         for hucre, metin, genislik in zip(t.add_row().cells, satir, genislikler, strict=True):
             hucre.width = genislik
             _calistir(hucre.paragraphs[0], metin, boyut)
+    for satir_ in t.rows:  # satır iki sayfaya bölünmez (PDF kalıbının `.doc-table tr` kuralı)
+        satir_._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
 
 
 def imza(belge: DocxDocument, tarih: str, sahipler: Sequence[tuple[str, str]]) -> None:

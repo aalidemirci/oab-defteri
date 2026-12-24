@@ -529,21 +529,22 @@ def test_yukleme_siniri_ayarla_bicim_sinirinin_kucugudur(settings: Any) -> None:
     assert dosya_deposu.yukleme_siniri() == ds.AZAMI_ACIK_BOY
 
 
-def test_sahip_kumesi_uretilen_evrak_ilan_ve_evrak_kaydidir() -> None:
+def test_sahip_kumesi_uretilen_evrak_ve_kullanici_eki_sahipleridir() -> None:
     """İlk sahip `oab.GeneratedDocument`'tır ve üretilen evrak sahibidir (PDF, DOCX; plan F1c 9. adım);
     F2 7. adımdan beri ilan kaydı (kanal kanıtı) ve gelen-giden evrak kaydı, 11. adımdan beri genel
-    kurulun gündem maddesi (genel kurulun dosya ekleri, plan F2 §7 U23) kullanıcı eki sahibidir (PDF,
-    JPEG, PNG)."""
-    from apps.oab.models import AgendaItem, Announcement, DocumentRecord
+    kurulun gündem maddesi (genel kurulun dosya ekleri, plan F2 §7 U23), F3a-3'ten beri yönetim kurulu
+    kararı (karar defteri sayfasının fotoğrafı) kullanıcı eki sahibidir (PDF, JPEG, PNG)."""
+    from apps.oab.models import AgendaItem, Announcement, BoardDecision, DocumentRecord
 
     assert dosya_deposu._SAHIP_ETIKETLERI == {
         "oab.GeneratedDocument",
         "oab.Announcement",
         "oab.DocumentRecord",
         "oab.AgendaItem",
+        "oab.BoardDecision",
     }
     assert dosya_deposu._URETILEN_EVRAK_SAHIPLERI == {"oab.GeneratedDocument"}
-    for model in (AgendaItem, Announcement, DocumentRecord, SchoolYear):
+    for model in (AgendaItem, Announcement, BoardDecision, DocumentRecord, SchoolYear):
         assert dosya_deposu.kabul_turleri(model) == ds.KABUL_EDILEN_TURLER
 
 

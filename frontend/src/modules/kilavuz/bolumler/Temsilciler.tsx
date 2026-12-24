@@ -13,7 +13,12 @@ import {
   E03_ADI,
   TASLAK_ACIKLAMASI,
 } from "../../evrak/metinler";
-import { DUGME_KAYDI_IPTAL, SECIM_KANALI_TR } from "../../organlar/metinler";
+import {
+  DUGME_KARAR_BAGLA,
+  DUGME_KAYDI_IPTAL,
+  KARAR_NEREDE,
+  SECIM_KANALI_TR,
+} from "../../organlar/metinler";
 import { useYetki } from "../../oturum/yetki";
 import {
   ALAN_GOREVLENDIRME_GUNU,
@@ -61,14 +66,24 @@ export default function Temsilciler(bolum: BolumProps) {
             </li>
             <li>
               <strong>{ALAN_KARAR}</strong> alanında temsilciyi belirleyen kararı seçin. Yalnız
-              kabul edilmiş ya da karar defterine işlenmiş yönetim kurulu kararı bağlanabilir;
-              bağlanacak karar yoksa kayıt gerekçe ister.
+              kabul edilmiş ya da karar defterine işlenmiş yönetim kurulu kararı bağlanabilir.{" "}
+              {KARAR_NEREDE} Karar henüz yoksa alanı boş bırakın; temsilci gerekçe yazılmadan
+              kaydedilir, karar sonradan bağlanır.
             </li>
           </ol>
         </>
       ) : (
         <p>Temsilcinin girilmesi ya da düzeltilmesi için program yöneticisine başvurun.</p>
       )}
+      <p>
+        Karar bağı olmayan temsilcinin kararını sekreter{" "}
+        {yetki.acik("karar_bagi_yazma") && (
+          <>temsilcinin yanındaki “{DUGME_KARAR_BAGLA}” düğmesiyle </>
+        )}
+        bağlar. Karar bir kez bağlanır, sonradan değiştirilmez. Başkan sıfatıyla kendiliğinden giren
+        temsilcide karar aranmaz. Kararların taslağı ve sonucu{" "}
+        <Ekran to="/kilavuz#yk-toplantilari">Yönetim Kurulu Toplantıları</Ekran> ekranında girilir.
+      </p>
       <p>
         Yanlış kayıt temsilcinin yanındaki “{DUGME_KAYDI_IPTAL}” düğmesiyle gerekçe yazılarak iptal
         edilir; kayıt silinmez. Birlik başkanının kendiliğinden girdiği satırlar görev bölümüyle

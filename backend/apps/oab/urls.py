@@ -38,6 +38,25 @@ urlpatterns: list[URLPattern | URLResolver] = [
         views.TermLinkableDecisionsView.as_view(),
         name="oab-term-linkable-decisions",
     ),
+    # Yönetim kurulu toplantıları: liste, planlama, toplu katılım, sonuç, iptal (F3a-2; M4).
+    path(
+        "terms/<int:pk>/yk-meetings/", views.YkMeetingListView.as_view(), name="oab-yk-meeting-list"
+    ),
+    path(
+        "yk-meetings/<int:pk>/attendance/",
+        views.YkMeetingAttendanceView.as_view(),
+        name="oab-yk-meeting-attendance",
+    ),
+    path(
+        "yk-meetings/<int:pk>/result/",
+        views.YkMeetingResultView.as_view(),
+        name="oab-yk-meeting-result",
+    ),
+    path(
+        "yk-meetings/<int:pk>/cancel/",
+        views.YkMeetingCancelView.as_view(),
+        name="oab-yk-meeting-cancel",
+    ),
     # Geçiş kurulumu (F1c 8. adımın servisleri; uçları ve ekranı 11. adımın birinci parçasında).
     path("transition/", views.TransitionView.as_view(), name="oab-transition"),
     path(
@@ -129,6 +148,60 @@ urlpatterns: list[URLPattern | URLResolver] = [
         views.MembershipDropView.as_view(),
         name="oab-membership-drop",
     ),
+    # Yönetim kurulu kararı ve karar defteri (F3a-3).
+    path(
+        "yk-meetings/<int:pk>/decisions/",
+        views.YkMeetingDecisionsView.as_view(),
+        name="oab-yk-meeting-decisions",
+    ),
+    path(
+        "yk-meetings/<int:pk>/defective-decisions/",
+        views.YkMeetingDefectiveDecisionView.as_view(),
+        name="oab-yk-meeting-defective-decision",
+    ),
+    path("decisions/<int:pk>/", views.DecisionDetailView.as_view(), name="oab-decision-detail"),
+    path(
+        "decisions/<int:pk>/result/",
+        views.DecisionResultView.as_view(),
+        name="oab-decision-result",
+    ),
+    path(
+        "decisions/<int:pk>/cancel/",
+        views.DecisionCancelView.as_view(),
+        name="oab-decision-cancel",
+    ),
+    path(
+        "decisions/<int:pk>/book-entry/",
+        views.DecisionBookEntryView.as_view(),
+        name="oab-decision-book-entry",
+    ),
+    path(
+        "decisions/<int:pk>/page-photo/",
+        gk.DecisionPagePhotoView.as_view(),
+        name="oab-decision-page-photo",
+    ),
+    path("decision-books/", views.DecisionBookListView.as_view(), name="oab-decision-book-list"),
+    path(
+        "decision-books/<int:pk>/",
+        views.DecisionBookDetailView.as_view(),
+        name="oab-decision-book-detail",
+    ),
+    path(
+        "decision-books/<int:pk>/status/",
+        views.DecisionBookStatusView.as_view(),
+        name="oab-decision-book-status",
+    ),
+    # Karar bağının sonradan kurulması (plan F3 U34).
+    path(
+        "memberships/<int:pk>/call-decision/",
+        views.MembershipCallDecisionView.as_view(),
+        name="oab-membership-call-decision",
+    ),
+    path(
+        "memberships/<int:pk>/representative-decision/",
+        views.RepresentativeDecisionView.as_view(),
+        name="oab-membership-representative-decision",
+    ),
     path(
         "memberships/<int:pk>/cancel/",
         views.MembershipCancelView.as_view(),
@@ -165,6 +238,27 @@ urlpatterns: list[URLPattern | URLResolver] = [
         views.E03DocumentView.as_view(),
         name="oab-document-e03",
     ),
+    # Yönetim kurulu evrakı (F3a-4a).
+    path(
+        "yk-meetings/<int:pk>/documents/e15/",
+        views.E15DocumentView.as_view(),
+        name="oab-document-e15",
+    ),
+    path(
+        "terms/<int:pk>/documents/e16/",
+        views.E16DocumentView.as_view(),
+        name="oab-document-e16",
+    ),
+    path(
+        "document-books/<int:pk>/documents/e23/",
+        views.E23DocumentView.as_view(),
+        name="oab-document-e23",
+    ),
+    path(
+        "memberships/<int:pk>/documents/e65/",
+        views.E65DocumentView.as_view(),
+        name="oab-document-e65",
+    ),
     # Yıllık iş takvimi (Genel Bakış; E14'ün verisi ve basımı; F2 11. adım).
     path(
         "terms/<int:pk>/annual-calendar/",
@@ -182,7 +276,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
         gk.E04DocumentView.as_view(),
         name="oab-document-e04",
     ),
-    # E12'nin gelen-giden evrak kaydı (öneri ve onay; plan F2 §7 U20). İndirme deseninden önce durur.
+    # E12'nin ve E65'in gelen-giden evrak kaydı (öneri ve onay; plan F2 §7 U20, F3 §7 U39). İndirme deseninden önce durur.
     path(
         "documents/<int:pk>/outgoing-record/",
         gk.DocumentOutgoingRecordView.as_view(),
@@ -206,6 +300,11 @@ urlpatterns: list[URLPattern | URLResolver] = [
         "assemblies/<int:pk>/audit-board-call/",
         gk.AssemblyAuditBoardCallView.as_view(),
         name="oab-assembly-audit-board-call",
+    ),
+    path(
+        "assemblies/<int:pk>/call-decision/",
+        gk.AssemblyCallDecisionView.as_view(),
+        name="oab-assembly-call-decision",
     ),
     path(
         "assemblies/<int:pk>/call-document/",
@@ -361,6 +460,16 @@ urlpatterns: list[URLPattern | URLResolver] = [
     ),
     # ------------------------------------------------------------------ gelen-giden evrak (M10)
     path("document-books/", gk.DocumentBookListView.as_view(), name="oab-document-book-list"),
+    path(
+        "document-books/<int:pk>/",
+        gk.DocumentBookDetailView.as_view(),
+        name="oab-document-book-detail",
+    ),
+    path(
+        "document-books/<int:pk>/status/",
+        gk.DocumentBookStatusView.as_view(),
+        name="oab-document-book-status",
+    ),
     path("document-records/", gk.DocumentRecordListView.as_view(), name="oab-document-record-list"),
     path(
         "document-records/<int:pk>/attachments/",

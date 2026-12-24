@@ -274,6 +274,7 @@ BUGUNKU_ISLER: Final[Mapping[Satir, BugunkuIs]] = {
                 "oab-assembly-minutes-complete",
             ),
             _parca("çağrı", "oab-assembly-call"),
+            _parca("çağrı kararının bağlanması", "oab-assembly-call-decision"),
             _parca(
                 "iptal ve üyelerin başvuru yazısının bağı",
                 "oab-assembly-cancel",
@@ -313,10 +314,9 @@ BUGUNKU_ISLER: Final[Mapping[Satir, BugunkuIs]] = {
             _parca("veli listesinden birlik kişisi ekleme", "oab-person-from-parent"),
             # Organlar ve Temsilciler ekranları (F1c 11. adım). Parçalar uç kurallarının rol
             # kümelerine göre ayrılır: program yöneticisi ve yönetim kurulu rolleri üyelik, görev alma
-            # engeli, alım komisyonu ve temsilci kaydını yazar; yeni birlik döneminin ilk görev bölümü
-            # program yöneticisi ve sekreterin (kullanıcı kararı S7 (a); servis yöneticiyi ilkine
-            # daraltır), sonraki görev bölümleri ve yönetim kurulu yedeğinin çağrısı yalnız
-            # sekreterindir; Denetleme Kurulu yedeğinin çağrısı program yöneticisinin; düşme, görev
+            # engeli, alım komisyonu ve temsilci kaydını yazar; yönetim kurulunun görev bölümü sekreterin,
+            # sekreter görevi boşken program yöneticisinindir (kullanıcı kararı 23.12.2026; servis
+            # daraltır), yönetim kurulu yedeğinin çağrısı yalnız sekreterindir; Denetleme Kurulu yedeğinin çağrısı program yöneticisinin; düşme, görev
             # bölümü evrakı, temsilci çizelgesi ve aylık toplantı günü ikisinindir.
             _parca(
                 "üyelik ve temsilci kaydı",
@@ -328,14 +328,25 @@ BUGUNKU_ISLER: Final[Mapping[Satir, BugunkuIs]] = {
                 "oab-representative-list",
             ),
             _parca(
-                "yeni birlik döneminde yönetim kurulunun ilk görev bölümü", "oab-yk-duty-assignment"
+                "yönetim kurulunun görev bölümü (program yöneticisi yalnız sekreter görevi boşken)",
+                "oab-yk-duty-assignment",
+            ),
+            # Çağrı yazısı (F3a-4b) çağrıyı yapan rolündür: uç ikisine açıktır, servis kurula göre daraltır.
+            _parca(
+                "yedek çağrısı ve çağrı yazısı",
+                "oab-membership-substitute-call-yk",
+                "oab-document-e65",
             ),
             _parca(
-                "sonraki görev bölümleri ve yedek çağrısı",
-                "oab-yk-duty-assignment",
-                "oab-membership-substitute-call-yk",
+                "Denetleme Kurulu yedeğinin çağrısı ve çağrı yazısı",
+                "oab-membership-substitute-call-dk",
+                "oab-document-e65",
             ),
-            _parca("Denetleme Kurulu yedeğinin çağrısı", "oab-membership-substitute-call-dk"),
+            _parca(
+                "yedek çağrısı ve temsilci kararının bağlanması",
+                "oab-membership-call-decision",
+                "oab-membership-representative-decision",
+            ),
             _parca("üyeliğin düşmesi", "oab-membership-drop"),
             _parca(
                 "görev bölümü evrakı ve temsilci çizelgesi",
@@ -345,6 +356,38 @@ BUGUNKU_ISLER: Final[Mapping[Satir, BugunkuIs]] = {
             ),
         ),
         baslik="Kişiler, Organlar, Temsilciler",
+    ),
+    # Yönetim Kurulu Toplantıları ekranı (F3a-4b). Toplantı ve karar taslağı satırın bütün yazarlarının;
+    # "deftere işlendi", sakat karar, sayfa fotoğrafı, karar defterinin kaydı (Birlik Dönemi → Defterler)
+    # ve evrak yalnız sekreterindir (²; tasarım §7.2).
+    Satir.M4: BugunkuIs(
+        (
+            _parca(
+                "toplantı, katılım, karar taslağı ve sonucu",
+                "oab-yk-meeting-list",
+                "oab-yk-meeting-attendance",
+                "oab-yk-meeting-result",
+                "oab-yk-meeting-cancel",
+                "oab-yk-meeting-decisions",
+                "oab-decision-detail",
+                "oab-decision-result",
+                "oab-decision-cancel",
+            ),
+            _parca(
+                "kararın “deftere işlendi” işareti",
+                "oab-decision-book-entry",
+                "oab-yk-meeting-defective-decision",
+                "oab-decision-page-photo",
+            ),
+            _parca(
+                "karar defterinin kaydı (Defterler)",
+                "oab-decision-book-list",
+                "oab-decision-book-detail",
+                "oab-decision-book-status",
+            ),
+            _parca("belgelerin üretimi", "oab-document-e15", "oab-document-e16"),
+        ),
+        baslik="Yönetim Kurulu Toplantıları",
     ),
     # Satırda iki ekran vardır (Genel Bakış'ın kartı ve Organlar → Denetleme Kurulu): başlık yerine
     # parçalar ekranın adıyla başlar.
@@ -382,10 +425,16 @@ BUGUNKU_ISLER: Final[Mapping[Satir, BugunkuIs]] = {
     # Gelen-Giden Evrak ekranı (F2 11b; M10: program yöneticisi ve yönetim kurulu rolleri).
     Satir.M10: BugunkuIs(
         (
-            _parca("defter", "oab-document-book-list"),
+            _parca(
+                "defter",
+                "oab-document-book-list",
+                "oab-document-book-detail",
+                "oab-document-book-status",
+            ),
             _parca("gelen ve giden kayıt", "oab-document-record-list"),
             _parca("ek", "oab-document-record-attachments"),
             _parca("programın hazırladığı resmî yazının kaydı", "oab-document-outgoing-record"),
+            _parca("deftere geçirilecek kayıtların dökümü", "oab-document-e23"),
         ),
         baslik="Gelen-Giden Evrak",
     ),
@@ -488,7 +537,7 @@ ADSIZ_UCLAR: Final[Mapping[str, str]] = {
 #: satırları basmaz, satırın yazma uçları adlanmaz (orkestratör maddesi F-4: yalnız bugün ekranı ya
 #: da düğmesi olan işler yazılır; sözlük "Hesap teslim pusulası (F1b)"). F2 11a'da Genel Kurul ve
 #: Gelen-Giden Evrak buradaydı; 11b'de ekranlarıyla `BUGUNKU_ISLER`'e geçtiler (F1c 11b emsali). Liste
-#: yalnız gerekçeyle büyür.
+#: yalnız gerekçeyle büyür; F3a-4b'de Yönetim Kurulu Toplantıları da ekranıyla çıktı, bugün boştur.
 EKRANSIZ_SATIRLAR: Final[Mapping[Satir, str]] = {}
 
 

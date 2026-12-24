@@ -3,8 +3,11 @@
 // den. Kaynaklar: sözlük §1 "Gelen-Giden Evrak ekranı (F2)"; tasarım §5.2.8; plan F2 §6.1 (M10), §7 U20.
 // Yazma `evrak_kaydi`'ndadır (program yöneticisi ve yönetim kurulu rolleri); okul müdürü ve Denetleme
 // Kurulu okur. Numara tekilliği serttir (hesap bütünlüğü), sıra atlama uyarı + gerekçedir. Program
-// gelen-giden evrak defterinin yerine geçmez (md. 23/1-c, 23/2).
+// gelen-giden evrak defterinin yerine geçmez (md. 23/1-c, 23/2). F3a: Defterler ekranı, deftere
+// geçirilecek kayıtların dökümü (`evrak_dokumu_uretme`) ve yedek üyenin çağrı yazısının giden kaydı.
 
+import { BAG_DEFTERLER, DEFTERLER_BASLIGI } from "../../defterler/metinler";
+import { DUGME_OLUSTUR, DUGME_PDF } from "../../evrak/metinler";
 import {
   DUGME_EVRAK_KAYDI,
   EVRAK_KAYDI_ACIKLAMASI,
@@ -19,6 +22,8 @@ import {
   ALAN_YON,
   DEFTER_ACIKLAMASI,
   DEFTER_YOK,
+  DOKUM_ACIKLAMASI,
+  DOKUM_ADI,
   DUGME_DEFTER,
   DUGME_YENI_KAYIT,
   GELEN_GIDEN_BASLIGI,
@@ -29,13 +34,15 @@ import {
   TASDIK_MAKAMI_TR,
   YON_TR,
 } from "../../gelen-giden-evrak/metinler";
+import { CAGRI_YAZISI_ADI, ORGANLAR_BASLIGI } from "../../organlar/metinler";
 import { useYetki } from "../../oturum/yetki";
 import { GEREKCE_BASLIGI } from "../../uyum/metinler";
 import { AltBaslik, Ekran, Ipucu, KilavuzBolumu, Mevzuat } from "../KilavuzKabugu";
 import type { BolumProps } from "../KilavuzKabugu";
 
 export default function GelenGidenEvrak(bolum: BolumProps) {
-  const yazabilir = useYetki().acik("evrak_kaydi");
+  const yetki = useYetki();
+  const yazabilir = yetki.acik("evrak_kaydi");
   return (
     <KilavuzBolumu {...bolum}>
       <p>
@@ -71,6 +78,11 @@ export default function GelenGidenEvrak(bolum: BolumProps) {
           kayıtlar bu deftere numaralanır.
         </p>
       )}
+      <p>
+        Defterin tasdik ve sayfa bilgisi, dolduğu ve arşive kaldırıldığı {DEFTERLER_BASLIGI}{" "}
+        ekranında yazılır; ekranın “{BAG_DEFTERLER}” bağlantısı oraya götürür (
+        <Ekran to="/kilavuz#defterler">Defterler</Ekran>).
+      </p>
 
       <AltBaslik>Kayıtlar</AltBaslik>
       <p>
@@ -101,6 +113,19 @@ export default function GelenGidenEvrak(bolum: BolumProps) {
         {DUGME_EVRAK_KAYDI}” düğmesiyle kaydedilir. {EVRAK_KAYDI_ACIKLAMASI} Bu kayıtların
         ayrıntısında “{PROGRAMIN_YAZISI}” yazar (
         <Ekran to="/kilavuz#genel-kurul">Genel Kurul</Ekran>).
+      </p>
+      <p>
+        <strong>{CAGRI_YAZISI_ADI}</strong> da giden evraktır: {ORGANLAR_BASLIGI} ekranında üyeliğin
+        penceresindeki belge kartından aynı düğmeyle kaydedilir (
+        <Ekran to="/kilavuz#organlar">Organlar</Ekran>).
+      </p>
+
+      <AltBaslik>Deftere geçirilecek kayıtların dökümü</AltBaslik>
+      <p>
+        Listenin altında <strong>{DOKUM_ADI}</strong> belgesinin kartı durur. {DOKUM_ACIKLAMASI}{" "}
+        {yetki.acik("evrak_dokumu_uretme")
+          ? `Üstten defteri ve yılı seçip “${DUGME_OLUSTUR}”, ardından “${DUGME_PDF}” düğmesine basın.`
+          : `Dökümü sekreter ya da program yöneticisi oluşturur; siz “${DUGME_PDF}” düğmesiyle kaydedebilirsiniz.`}
       </p>
       <Ipucu>
         Kaydı programa girdikten sonra tasdikli gelen-giden evrak defterine de aynı numarayla yazın;

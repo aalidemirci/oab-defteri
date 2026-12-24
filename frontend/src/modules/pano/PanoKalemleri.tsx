@@ -118,12 +118,14 @@ export function gorunenIsler(yanit: PanoYaniti): PanoKalemi[] {
   return yanit.isler.filter((kalem) => kalem.vade === null || kalem.vade <= son);
 }
 
-/** Kalemin götürdüğü adres: rota, sekme (`?tab=`) ve genel kurul kalemlerinde ayrıntı (`?kurul=`). */
+/** Kalemin götürdüğü adres: rota, sekme (`?tab=`) ve ayrıntı (genel kurulda `?kurul=`, yönetim kurulu
+ *  toplantısında `?toplanti=`). */
 export function hedef(kalem: Pick<PanoKalemi, "rota" | "sekme" | "ek">): string {
   const sorgu = new URLSearchParams();
   if (kalem.sekme) sorgu.set("tab", kalem.sekme);
   if (kalem.ek.kurul !== undefined && kalem.ek.kurul !== "")
     sorgu.set("kurul", String(kalem.ek.kurul));
+  if (kalem.ek.yk_toplanti !== undefined) sorgu.set("toplanti", String(kalem.ek.yk_toplanti));
   const metin = sorgu.toString();
   return metin ? `${kalem.rota}?${metin}` : kalem.rota;
 }

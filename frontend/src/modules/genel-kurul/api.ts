@@ -260,6 +260,8 @@ export interface CagriGovdesi extends GerekceEki {
   member_application_count?: number | null;
   member_count_declared?: number | null;
   call_document?: number | null;
+  /** Yönetim kurulunun çağrısında kabul edilmiş genel kurul çağrısı kararı. */
+  call_decision?: number | null;
 }
 
 export interface DenetimRaporuGovdesi {
@@ -461,6 +463,9 @@ export const genelKurulApi = {
     api.post<GecisSonucu>(`${G}/${id}/audit-board-call/`, govde),
   cagriYazisi: (id: number, kayit: number): Promise<GecisSonucu> =>
     api.post<GecisSonucu>(`${G}/${id}/call-document/`, { kayit }),
+  /** Kararsız çağrılmış genel kurula yönetim kurulunun kararı (U34; yalnız sekreter, bir kez). */
+  cagriKarari: (id: number, govde: { karar: number } & GerekceEki): Promise<GecisSonucu> =>
+    api.post<GecisSonucu>(`${G}/${id}/call-decision/`, govde),
 
   // İlan ve davet.
   ilan: (

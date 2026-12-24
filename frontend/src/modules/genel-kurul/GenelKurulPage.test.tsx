@@ -10,7 +10,8 @@
 // (müdürün kendi çağrısındaki toplantı bilgisi, E12'nin evrak kaydı, çağrı yazısının bağı), sihirbazın
 // pencerelerinin gövdeleri (toplantı bilgisi, gündem sırası, katılım düzeltmesi, divan ve düzeltmesi,
 // gündeme ekleme ve çıkarma, ibra, aday, seçim, tutanağın bilgileri) ve hata yolları (okuma hatası,
-// pencerede sert engel ve öteki ret, belge kartında uyum hatası ile sayfa hatası). Veriler UYDURMADIR.
+// pencerede sert engel ve öteki ret, belge kartında uyum hatası ile sayfa hatası). F3a-4b: çağrıda karar
+// seçimi ve kararın sonradan bağlanması (yalnız `karar_bagi_yazma`). Veriler UYDURMADIR.
 
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -36,6 +37,7 @@ const gkMock = vi.hoisted(() => ({
   mudurCagrisi: vi.fn(),
   dkCagrisi: vi.fn(),
   cagriYazisi: vi.fn(),
+  cagriKarari: vi.fn(),
   ilan: vi.fn(),
   ikinciIlan: vi.fn(),
   kanit: vi.fn(),
@@ -74,6 +76,18 @@ vi.mock("./api", async (importOriginal) => ({
   genelKurulApi: gkMock,
 }));
 
+const organlarMock = vi.hoisted(() => ({ baglanabilirKararlar: vi.fn() }));
+vi.mock("../organlar/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../organlar/api")>()),
+  organlarApi: organlarMock,
+}));
+
+const donemMock = vi.hoisted(() => ({ donemler: vi.fn() }));
+vi.mock("../birlik-donemi/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../birlik-donemi/api")>()),
+  birlikDonemiApi: donemMock,
+}));
+
 const gelenGidenMock = vi.hoisted(() => ({
   kayitlar: vi.fn(),
   gidenOnerisi: vi.fn(),
@@ -101,6 +115,7 @@ vi.mock("../../lib/download", async (importOriginal) => ({
 
 import GenelKurulPage from "./GenelKurulPage";
 import {
+  CAGRI_KARARI_YOK,
   ADAY_PENCERESI_BASLIGI,
   ADLI_CIKTI_KAYDEDILDI,
   CAGRI_NEDENI_GEREKLI,
@@ -192,6 +207,14 @@ import {
   TUTANAK_TAMAMLA_METNI_OLAGANUSTU,
 } from "./metinler";
 import { KISI_BULUNAMADI } from "../gecis-kurulumu/metinler";
+import {
+  DUGME_CAGRI_KARARI_BAGLA,
+  DUGME_KARAR_BAGLA,
+  DUGME_YK_TOPLANTILARI,
+  KARAR_BAGLANDI,
+  KARAR_BAGLI,
+  KARAR_BAGSIZ,
+} from "../organlar/metinler";
 import DkGenelKurulBolumu from "../organlar/DkGenelKurulBolumu";
 import { DUGME_OLUSTUR, DUGME_PDF, EVRAK_OLUSTURULAMADI } from "../evrak/metinler";
 
@@ -363,7 +386,14 @@ const KATALOG: Katalog = {
 /** Rolün yeteneklerinin kurgusu (sunucunun `rol_izinleri.yetenekler`'iyle aynı küme; uydurma oturum). */
 const ROL_YETENEKLERI: Record<string, YetenekAdi[]> = {
   yonetici: [...YETENEK_ADLARI].filter(
-    (a) => !["mudur_genel_kurul_yazisi", "dk_genel_kurul_yazma"].includes(a),
+    (a) =>
+      ![
+        "mudur_genel_kurul_yazisi",
+        "dk_genel_kurul_yazma",
+        "karar_bagi_yazma",
+        "karar_defteri_yazma",
+        "yk_toplanti_evraki",
+      ].includes(a),
   ),
   sekreter: [
     "evrak_kaydi",
@@ -371,6 +401,7 @@ const ROL_YETENEKLERI: Record<string, YetenekAdi[]> = {
     "genel_kurul_dosya_eki",
     "genel_kurul_evraki",
     "genel_kurul_yazma",
+    "karar_bagi_yazma",
   ],
   denetleme_kurulu: ["dk_genel_kurul_yazma"],
   mudur: ["genel_kurul_evraki", "mudur_genel_kurul_yazisi"],
@@ -459,6 +490,10 @@ beforeEach(() => {
   gkMock.katalog.mockResolvedValue(KATALOG);
   gkMock.evrakListesi.mockResolvedValue([]);
   gelenGidenMock.kayitlar.mockResolvedValue([]);
+  organlarMock.baglanabilirKararlar.mockResolvedValue([]);
+  donemMock.donemler.mockResolvedValue([
+    { id: 3, name: "Uydurma dönem", status: "ACIK", kural_kopyasi_tutuyor: true },
+  ]);
   kisiApiMock.liste.mockResolvedValue([
     { id: 31, kind: "VELI", full_name: "Deniz Uydurma", status: "AKTIF" },
     { id: 32, kind: "OGRETMEN", full_name: "Ece Örnekçi", status: "AKTIF" },
@@ -695,6 +730,126 @@ describe("Genel Kurul — sihirbaz", () => {
     expect(await screen.findByText(CAGRI_KAYDEDILDI)).toBeInTheDocument();
     // Durum ilerledi: süren adım İlan ve davet.
     expect(await screen.findByRole("heading", { name: "İlan ve davet" })).toBeInTheDocument();
+  });
+
+  const CAGRI_KARARI = {
+    id: 21,
+    kind: "GK_CAGRISI",
+    status: "DEFTERE_ISLENDI",
+    decision_no: 5,
+    page_no: 2,
+    decision_date: "2026-09-25",
+    toplanti_gunu: "2026-09-25",
+  };
+  const KARARSIZ_CAGRI = {
+    status: "CAGRILDI",
+    called_by: "YONETIM_KURULU",
+    call_decision: null,
+  } as const;
+
+  it("çağrıda kabul edilmiş genel kurul çağrısı kararı seçilir; yalnız o tür sunulur", async () => {
+    const user = userEvent.setup();
+    gkMock.ayrinti.mockResolvedValue(
+      kurul({
+        oturum: {
+          cagiranlar: [{ called_by: "YONETIM_KURULU", yol: "genel" }],
+          uretilebilir_belgeler: [],
+        },
+      }),
+    );
+    organlarMock.baglanabilirKararlar.mockResolvedValue([
+      CAGRI_KARARI,
+      { ...CAGRI_KARARI, id: 22, kind: "HARCAMA", decision_no: 6 },
+    ]);
+    gkMock.cagir.mockResolvedValue(
+      sonuc(kurul({ ...KARARSIZ_CAGRI, call_decision: CAGRI_KARARI.id })),
+    );
+    bas("sekreter");
+    await user.click(await screen.findByRole("button", { name: DUGME_CAGRI }));
+    const pencere = screen.getByRole("dialog");
+    const secim = await within(pencere).findByLabelText("Genel kurul çağrısı kararı");
+    expect(organlarMock.baglanabilirKararlar).toHaveBeenCalledWith(3);
+    expect(within(pencere).queryByRole("option", { name: /Sıra no 6/ })).toBeNull();
+    await user.selectOptions(secim, "Sıra no 5 · 25.09.2026");
+    await user.click(within(pencere).getByRole("button", { name: DUGME_CAGRI }));
+    expect(gkMock.cagir).toHaveBeenCalledWith(5, { called_by: "", call_decision: 21 });
+  });
+
+  it("kararsız çağrıya sekreter kararı sonradan bağlar; gerekçeyi sunucu ister", async () => {
+    const user = userEvent.setup();
+    gkMock.ayrinti.mockResolvedValue(kurul(KARARSIZ_CAGRI));
+    organlarMock.baglanabilirKararlar.mockResolvedValue([CAGRI_KARARI]);
+    gkMock.cagriKarari
+      .mockRejectedValueOnce(gerekceGerekli("Karar çağrı gününden sonradır."))
+      .mockResolvedValueOnce(sonuc(kurul({ ...KARARSIZ_CAGRI, call_decision: 21 })));
+    bas("sekreter");
+    await user.click(await screen.findByRole("button", { name: "Çağrı adımına dön" }));
+    expect(screen.getByText(KARAR_BAGSIZ)).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: DUGME_CAGRI_KARARI_BAGLA }));
+    const pencere = screen.getByRole("dialog", { name: DUGME_CAGRI_KARARI_BAGLA });
+    await user.selectOptions(
+      await within(pencere).findByLabelText(/Genel kurul çağrısı kararı/),
+      "21",
+    );
+    await user.click(within(pencere).getByRole("button", { name: DUGME_KARAR_BAGLA }));
+    expect(gkMock.cagriKarari).toHaveBeenLastCalledWith(5, { karar: 21 });
+    await user.type(await within(pencere).findByLabelText(/^Gerekçe/), "Uydurma gerekçe.");
+    await user.click(within(pencere).getByRole("button", { name: "Gerekçeyle kaydet" }));
+    expect(gkMock.cagriKarari).toHaveBeenLastCalledWith(5, {
+      karar: 21,
+      gerekce: "Uydurma gerekçe.",
+    });
+    expect(yarimMetinMock.temizle).toHaveBeenCalledWith("genel_kurul.karar_bagi");
+    await bildirimiBekle(KARAR_BAGLANDI);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // Bağ bir kez kurulur: düğme kalkar.
+    expect(screen.queryByRole("button", { name: DUGME_CAGRI_KARARI_BAGLA })).toBeNull();
+    const cagri = screen.queryByRole("button", { name: "Çağrı adımına dön" });
+    if (cagri) await user.click(cagri);
+    expect(screen.getByText(KARAR_BAGLI)).toBeInTheDocument();
+  });
+
+  it("çağrı kararı yoksa bağlama penceresi Yönetim Kurulu Toplantıları'na götürür", async () => {
+    const user = userEvent.setup();
+    gkMock.ayrinti.mockResolvedValue(kurul(KARARSIZ_CAGRI));
+    bas("sekreter");
+    await user.click(await screen.findByRole("button", { name: "Çağrı adımına dön" }));
+    await user.click(await screen.findByRole("button", { name: DUGME_CAGRI_KARARI_BAGLA }));
+    const pencere = screen.getByRole("dialog", { name: DUGME_CAGRI_KARARI_BAGLA });
+    expect(await within(pencere).findByText(CAGRI_KARARI_YOK)).toBeInTheDocument();
+    expect(within(pencere).getByRole("link", { name: DUGME_YK_TOPLANTILARI })).toHaveAttribute(
+      "href",
+      "/yk-toplantilari",
+    );
+    expect(within(pencere).getByRole("button", { name: DUGME_KARAR_BAGLA })).toBeDisabled();
+  });
+
+  it("çağrı kararını bağlama düğmesi: başka çağıranda, yetkisiz rolde ve kapanmış dönemde yok", async () => {
+    const user = userEvent.setup();
+    const cagriAdimi = async () =>
+      user.click(await screen.findByRole("button", { name: "Çağrı adımına dön" }));
+    gkMock.ayrinti.mockResolvedValue(kurul({ ...KARARSIZ_CAGRI, called_by: "OKUL_MUDURU" }));
+    const mudurun = bas("sekreter");
+    await cagriAdimi();
+    expect(screen.queryByText(KARAR_BAGSIZ)).toBeNull();
+    expect(donemMock.donemler).not.toHaveBeenCalled();
+    mudurun.unmount();
+
+    gkMock.ayrinti.mockResolvedValue(kurul(KARARSIZ_CAGRI));
+    const yonetici = bas("yonetici");
+    await cagriAdimi();
+    expect(screen.getByText(KARAR_BAGSIZ)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: DUGME_CAGRI_KARARI_BAGLA })).toBeNull();
+    yonetici.unmount();
+
+    donemMock.donemler.mockResolvedValue([
+      { id: 3, name: "Uydurma dönem", status: "KAPANDI", kural_kopyasi_tutuyor: true },
+    ]);
+    bas("sekreter");
+    await cagriAdimi();
+    await waitFor(() => expect(donemMock.donemler).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(screen.queryByRole("button", { name: DUGME_CAGRI_KARARI_BAGLA })).toBeNull();
   });
 
   it("olağanüstü çağrıda neden ve gündem zorunlu; müdür kendi yolundan yazar", async () => {

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Any
 
@@ -31,6 +31,8 @@ from apps.oab.models import (
     BookStatus,
     ComplianceItem,
     ComplianceKind,
+    DecisionStatus,
+    MeetingStatus,
     MembershipRole,
     OfficialBook,
     OrganMembership,
@@ -41,14 +43,25 @@ from apps.oab.models import (
 from apps.oab.serializers import (
     AlimKomisyonuCreateSerializer,
     BaglanabilirKararSerializer,
+    CagriKarariBagiSerializer,
+    DefterDurumuSerializer,
+    DefterDuzeltmeSerializer,
+    DeftereIslemeSerializer,
     DevralinanSerializer,
     DkGorevBolumuSerializer,
     DkYedekCagrisiSerializer,
     DusmeSerializer,
     EngelSerializer,
+    EvrakDokumuSerializer,
     IptalSerializer,
+    KararBagiSerializer,
+    KararDefteriAcSerializer,
     KararDefteriGecisSerializer,
     KararDefteriSerializer,
+    KararDuzeltmeSerializer,
+    KararIptaliSerializer,
+    KararSonucuSerializer,
+    KararTaslagiSerializer,
     KuralSurumuGecisiSerializer,
     KuralSurumuSerializer,
     OabPersonCreateSerializer,
@@ -61,20 +74,27 @@ from apps.oab.serializers import (
     OrganMembershipCreateSerializer,
     OrganMembershipSerializer,
     OrganMembershipUpdateSerializer,
+    SakatKararSerializer,
     SayacBeyaniSerializer,
     TakvimYapildiSerializer,
     TemsilciCreateSerializer,
     ToplantiGunuSerializer,
     YarimMetinSerializer,
     YkGorevBolumuSerializer,
+    YkToplantiKatilimiSerializer,
+    YkToplantisiPlanlaSerializer,
+    YkToplantisiSerializer,
+    YkToplantiSonucuSerializer,
     YkYedekCagrisiSerializer,
 )
 from apps.oab.services import (
+    defterler,
     donemler,
     gecis,
     genel_kurul_evraki,
     gorev_bolumu,
     gorev_evraki,
+    kararlar,
     kisiler,
     kural_bagi,
     kurullar,
@@ -84,6 +104,8 @@ from apps.oab.services import (
     uyelikler,
     uyum,
     yarim_metin,
+    yk_toplantilari,
+    yonetim_kurulu_evraki,
 )
 from apps.okul import denetim_izi
 from apps.okul.models import CanteenMode
@@ -258,8 +280,8 @@ class TermRuleRevisionView(APIView):
 
 class TermLinkableDecisionsView(APIView):
     """Dönemin bağlanabilecek yönetim kurulu kararları: kabul edilmiş ya da deftere işlenmiş (tasarım
-    §7.2 "Notlar"; temsilcinin ve yedek çağrısının karar bağı). Kişisizdir; karar metni dönmez. F1c'de
-    kararlar taslaktır (kabul ve deftere işleme F3), liste o zamana dek boş gelir."""
+    §7.2 "Notlar"; temsilcinin, yedek çağrısının ve genel kurul çağrısının karar bağı). Kişisizdir;
+    karar metni dönmez."""
 
     def get(self, request: Request, pk: int) -> Response:
         donem = get_object_or_404(_donemler(), pk=pk)
@@ -583,12 +605,11 @@ class OrganRosterView(APIView):
                 "oneriler": _oneriler(asillar),
                 "uyum_satirlari": _uyelik_uyum_satirlari(donem, organ),
                 "secilme_sayaclari": _secilme_sayaclari(organ, [*asillar, *yedekler]),
-                # İlk yönetim kurulu görev bölümü mü (yeni dönemin ya da olağanüstü seçimin ardından;
-                # kullanıcı kararları S7 (a), AS-108 (a)): program
-                # yöneticisinin görev bölümü düğmesi yalnız bunda çizilir (yetenek
-                # `ilk_gorev_bolumu_yazma`; tek tanım `gorev_bolumu.yk_ilk_gorev_bolumu_mu`).
-                "ilk_gorev_bolumu": organ == OrganType.YONETIM_KURULU
-                and gorev_bolumu.yk_ilk_gorev_bolumu_mu(donem),
+                # Yönetim kurulunda sekreter yok mu: program yöneticisinin görev bölümü düğmesi yalnız
+                # bunda çizilir (kullanıcı kararı 23.12.2026; yetenek `sekretersiz_gorev_bolumu_yazma`,
+                # servis aynı ölçütle daraltır).
+                "sekreter_gorevi_bos": organ == OrganType.YONETIM_KURULU
+                and selectors.yk_sekreter_gorevi_bos_mu(donem),
             }
         )
 
@@ -606,9 +627,9 @@ _YK_GOREV_ALANLARI: dict[str, str] = {
 }
 
 
-def _katilim(satirlar: list[dict[str, Any]]) -> list[gorev_bolumu.KatilimSatiri]:
+def _katilim(satirlar: list[dict[str, Any]]) -> list[kurullar.KatilimSatiri]:
     return [
-        gorev_bolumu.KatilimSatiri(
+        kurullar.KatilimSatiri(
             uyelik=satir["membership"], present=satir["present"], excused=satir["excused"]
         )
         for satir in satirlar
@@ -651,6 +672,350 @@ class YkDutyAssignmentView(APIView):
                 gerekce=gerekce,
             )
         return Response(_gorev_bolumu_yaniti(sonuc), status=status.HTTP_201_CREATED)
+
+
+# ---------------------------------------------------------------------------
+# Yönetim kurulu toplantıları (M4; tasarım §7.2; plan F3a-2). Ekranı Yönetim Kurulu Toplantıları'dır. Denetleme Kurulu
+# toplantısı bu uçlardan ne okunur ne yazılır (M8).
+# ---------------------------------------------------------------------------
+def _yk_toplantilari() -> Any:
+    return oab_modelleri.BoardMeeting.objects.filter(
+        organ=OrganType.YONETIM_KURULU
+    ).prefetch_related("attendances", "decisions")
+
+
+def _yk_toplanti_yaniti(pk: int) -> dict[str, Any]:
+    """Toplantı ve görevdeki asılların önerileri (md. 13/6 düşme önerisi sonuç yazılınca görünür)."""
+    toplanti = _yk_toplantilari().select_related("term__rule_package").get(pk=pk)
+    return {
+        "toplanti": YkToplantisiSerializer(toplanti).data,
+        "oneriler": _oneriler(selectors.gorevdeki_asillar(toplanti.term, OrganType.YONETIM_KURULU)),
+    }
+
+
+def _kural_okumasi(oku: Callable[[], Any], bos: Any) -> tuple[Any, bool]:
+    """Kurallı okumanın sonucu ve dönemin kural sürümünün kuralı taşıyıp taşımadığı (plan F3 U1): kural
+    okunamazsa okuma açık kalır."""
+    try:
+        return oku(), True
+    except BilinmeyenKural:
+        return bos, False
+    except (YururlukteDegerYok, KuralPaketiKullanilamaz):
+        return bos, True
+
+
+def _cagri_yaniti(cagri: yk_toplantilari.OlaganustuCagri | None) -> dict[str, Any] | None:
+    if cagri is None:
+        return None
+    gecikti = cagri.sonuc["durum"] == "uyari" and not cagri.cagrildi
+    return {
+        "tetik_gunu": cagri.tetik_gunu,
+        "son_gun": cagri.son_gun,
+        "cagrildi": cagri.cagrildi,
+        "gecikti": gecikti,
+        "metin": atifli_metin(cagri.sonuc) if gecikti else "",
+        "atif": cagri.sonuc["atif"],
+    }
+
+
+class YkMeetingListView(APIView):
+    """Yönetim kurulunun toplantıları, ders aylarının toplantı durumu (md. 13/3) ve md. 13/8 süresi;
+    yeni toplantının planlanması."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def get(self, request: Request, pk: int) -> Response:
+        donem = get_object_or_404(_donemler(), pk=pk)
+        aylar, aylik_kural = _kural_okumasi(lambda: yk_toplantilari.aylik_toplantilar(donem), [])
+        cagri, cagri_kural = _kural_okumasi(lambda: yk_toplantilari.olaganustu_cagri(donem), None)
+        return Response(
+            {
+                "toplantilar": YkToplantisiSerializer(
+                    _yk_toplantilari().filter(term=donem), many=True
+                ).data,
+                "aylar": [
+                    {"ay": a.ay, "durum": a.durum, "metin": a.metin, "son_gun": a.son_gun}
+                    for a in aylar
+                ],
+                "olaganustu_cagri": _cagri_yaniti(cagri),
+                # Yeni toplantının düzenlenebilir başlangıç gündemi (plan F3 §7 U18).
+                "baslangic_gundemi": list(yonetim_kurulu_evraki.BASLANGIC_GUNDEMI),
+                "kural_surumu_guncellenmeli": not (aylik_kural and cagri_kural),
+            }
+        )
+
+    def post(self, request: Request, pk: int) -> Response:
+        donem = get_object_or_404(_donemler(), pk=pk)
+        govde = YkToplantisiPlanlaSerializer(data=request.data)
+        govde.is_valid(raise_exception=True)
+        with _hizmet_hatalari():
+            toplanti = kurullar.toplanti_olustur(
+                donem=donem, organ=OrganType.YONETIM_KURULU, **dict(govde.validated_data)
+            )
+        return Response(_yk_toplanti_yaniti(toplanti.pk), status=status.HTTP_201_CREATED)
+
+
+class YkMeetingAttendanceView(APIView):
+    """Toplantının katılım satırları (toplu; biri geçersizse hiçbiri yazılmaz)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def put(self, request: Request, pk: int) -> Response:
+        toplanti = get_object_or_404(_yk_toplantilari(), pk=pk)
+        govde = YkToplantiKatilimiSerializer(data=request.data)
+        govde.is_valid(raise_exception=True)
+        with _hizmet_hatalari():
+            kurullar.katilim_toplu_yaz(
+                toplanti,
+                _katilim(govde.validated_data["katilim"]),
+                gun=govde.validated_data.get("held_on"),
+            )
+        return Response(_yk_toplanti_yaniti(pk))
+
+
+class YkMeetingResultView(APIView):
+    """Planlanmış toplantının sonucu: yapıldı ya da yeter sayı sağlanamadı (md. 13/3)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def post(self, request: Request, pk: int) -> Response:
+        toplanti = get_object_or_404(_yk_toplantilari(), pk=pk)
+        govde = YkToplantiSonucuSerializer(data=request.data)
+        govde.is_valid(raise_exception=True)
+        veri = dict(govde.validated_data)
+        gerekce = _gerekce(veri)
+        yaz = (
+            kurullar.toplanti_yapildi
+            if veri["status"] == MeetingStatus.YAPILDI
+            else kurullar.toplanti_yeter_sayi_yok
+        )
+        with _hizmet_hatalari():
+            yaz(toplanti, held_at=veri["held_at"], gerekce=gerekce)
+        return Response(_yk_toplanti_yaniti(pk))
+
+
+class YkMeetingCancelView(APIView):
+    """Planlanmış toplantının iptali (gerekçe zorunlu)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def post(self, request: Request, pk: int) -> Response:
+        toplanti = get_object_or_404(_yk_toplantilari(), pk=pk)
+        govde = IptalSerializer(data=request.data)
+        govde.is_valid(raise_exception=True)
+        with _hizmet_hatalari():
+            kurullar.toplanti_iptal_et(
+                toplanti, cancel_reason=govde.validated_data["cancel_reason"]
+            )
+        return Response(_yk_toplanti_yaniti(pk))
+
+
+# ---------------------------------------------------------------------------
+# Yönetim kurulu kararı ve karar defteri (M4; plan F3 U6, U7, U34; F3a-3)
+# ---------------------------------------------------------------------------
+def _yk_kararlari() -> Any:
+    return BoardDecision.objects.select_related("meeting").filter(
+        meeting__organ=OrganType.YONETIM_KURULU
+    )
+
+
+class YkMeetingDecisionsView(APIView):
+    """Toplantıya karar taslağı (düzeltme kararı dahil; `amends`)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def post(self, request: Request, pk: int) -> Response:
+        toplanti = get_object_or_404(_yk_toplantilari(), pk=pk)
+        govde = KararTaslagiSerializer(data=request.data)
+        govde.is_valid(raise_exception=True)
+        with _hizmet_hatalari():
+            kurullar.karar_taslagi_olustur(toplanti, **dict(govde.validated_data))
+        return Response(_yk_toplanti_yaniti(pk), status=status.HTTP_201_CREATED)
+
+
+class YkMeetingDefectiveDecisionView(APIView):
+    """Defterde fiilen yazılı sakat karar (yalnız sekreter, ²; açıklama zorunlu)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def post(self, request: Request, pk: int) -> Response:
+        toplanti = get_object_or_404(_yk_toplantilari(), pk=pk)
+        govde = SakatKararSerializer(data=request.data)
+        govde.is_valid(raise_exception=True)
+        veri = dict(govde.validated_data)
+        gerekce = _gerekce(veri)
+        with _hizmet_hatalari():
+            kararlar.sakat_karar_gir(toplanti, **veri, gerekce=gerekce)
+        return Response(_yk_toplanti_yaniti(pk), status=status.HTTP_201_CREATED)
+
+
+class DecisionDetailView(APIView):
+    """Deftere işlenmemiş kararın bilgisinin düzeltilmesi (defterde yazılı karar değişmez)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def patch(self, request: Request, pk: int) -> Response:
+        karar = get_object_or_404(_yk_kararlari(), pk=pk)
+        govde = KararDuzeltmeSerializer(data=request.data)
+        govde.is_valid(raise_exception=True)
+        with _hizmet_hatalari():
+            kararlar.karar_bilgisini_duzelt(karar, **dict(govde.validated_data))
+        return Response(_yk_toplanti_yaniti(karar.meeting_id))
+
+
+class DecisionResultView(APIView):
+    """Kararın kabulü ya da reddi, oylarıyla (md. 13/3 karar yeter sayısı sert)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def post(self, request: Request, pk: int) -> Response:
+        karar = get_object_or_404(_yk_kararlari(), pk=pk)
+        govde = KararSonucuSerializer(data=request.data)
+        govde.is_valid(raise_exception=True)
+        veri = dict(govde.validated_data)
+        gerekce = _gerekce(veri)
+        with _hizmet_hatalari():
+            kararlar.karar_sonucu_yaz(karar, **veri, gerekce=gerekce)
+        return Response(_yk_toplanti_yaniti(karar.meeting_id))
+
+
+class DecisionCancelView(APIView):
+    """Karar taslağının iptali."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def post(self, request: Request, pk: int) -> Response:
+        karar = get_object_or_404(_yk_kararlari(), pk=pk)
+        govde = KararIptaliSerializer(data=request.data)
+        govde.is_valid(raise_exception=True)
+        gerekce = _gerekce(dict(govde.validated_data))
+        with _hizmet_hatalari():
+            kurullar.karar_durumu_yaz(karar, DecisionStatus.IPTAL, gerekce=gerekce)
+        return Response(_yk_toplanti_yaniti(karar.meeting_id))
+
+
+class DecisionBookEntryView(APIView):
+    """Kararın "deftere işlendi" işareti ve programa yanlış yazılmış defter bilgisinin gerekçeli
+    düzeltilmesi (yalnız sekreter, ²; kapanmış dönemde de)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def post(self, request: Request, pk: int) -> Response:
+        return self._yaz(request, pk, kararlar.deftere_isle)
+
+    def patch(self, request: Request, pk: int) -> Response:
+        return self._yaz(request, pk, kararlar.defter_yerini_duzelt)
+
+    def _yaz(self, request: Request, pk: int, islem: Callable[..., BoardDecision]) -> Response:
+        karar = get_object_or_404(_yk_kararlari(), pk=pk)
+        govde = DeftereIslemeSerializer(data=request.data)
+        govde.is_valid(raise_exception=True)
+        veri = dict(govde.validated_data)
+        gerekce = _gerekce(veri)
+        with _hizmet_hatalari():
+            islem(karar, **veri, gerekce=gerekce)
+        return Response(_yk_toplanti_yaniti(karar.meeting_id))
+
+
+def _karar_defteri_satiri(defter: OfficialBook) -> dict[str, Any]:
+    return {
+        **KararDefteriSerializer(defter).data,
+        "closed_on": defter.closed_on,
+        "siradaki_no": defterler.siradaki_karar_no(defter),
+        "son_sayfa": defterler.son_karar_sayfasi(defter),
+    }
+
+
+class DecisionBookListView(APIView):
+    """Karar defterleri (sıradaki sıra no ve son sayfa öneridir) ve yeni defterin kaydı (sekreter)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def get(self, request: Request) -> Response:
+        varsayilan = defterler.karar_defteri()
+        kayitlar = OfficialBook.objects.filter(kind=BookKind.KARAR_DEFTERI).order_by("-pk")
+        return Response(
+            {
+                "defterler": [_karar_defteri_satiri(d) for d in kayitlar],
+                "varsayilan": None if varsayilan is None else varsayilan.pk,
+            }
+        )
+
+    def post(self, request: Request) -> Response:
+        govde = KararDefteriAcSerializer(data=request.data)
+        govde.is_valid(raise_exception=True)
+        veri = dict(govde.validated_data)
+        gerekce = _gerekce(veri)
+        with _hizmet_hatalari():
+            defter = defterler.karar_defteri_ac(**veri, gerekce=gerekce)
+        return Response(_karar_defteri_satiri(defter), status=status.HTTP_201_CREATED)
+
+
+def _defteri_duzelt(request: Request, pk: int, tur: str) -> OfficialBook:
+    defter = get_object_or_404(OfficialBook.objects.filter(kind=tur), pk=pk)
+    govde = DefterDuzeltmeSerializer(data=request.data)
+    govde.is_valid(raise_exception=True)
+    veri = dict(govde.validated_data)
+    gerekce = _gerekce(veri)
+    with _hizmet_hatalari():
+        return defterler.defter_bilgisini_duzelt(defter, gerekce=gerekce, **veri)
+
+
+def _defter_durumu(request: Request, pk: int, tur: str) -> OfficialBook:
+    defter = get_object_or_404(OfficialBook.objects.filter(kind=tur), pk=pk)
+    govde = DefterDurumuSerializer(data=request.data)
+    govde.is_valid(raise_exception=True)
+    veri = dict(govde.validated_data)
+    with _hizmet_hatalari():
+        return defterler.defter_durumu_yaz(defter, veri.pop("status"), **veri)
+
+
+class DecisionBookDetailView(APIView):
+    """Karar defterinin tasdik bilgisi, sayfa sayısı ve açılış günü (sekreter)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def patch(self, request: Request, pk: int) -> Response:
+        return Response(_karar_defteri_satiri(_defteri_duzelt(request, pk, BookKind.KARAR_DEFTERI)))
+
+
+class DecisionBookStatusView(APIView):
+    """Karar defterinin durumu: doldu, arşivde ya da iptal (sekreter)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def post(self, request: Request, pk: int) -> Response:
+        return Response(_karar_defteri_satiri(_defter_durumu(request, pk, BookKind.KARAR_DEFTERI)))
+
+
+class MembershipCallDecisionView(APIView):
+    """Kararsız kaydedilmiş yönetim kurulu yedek çağrısına kararının bağlanması (sekreter; U34)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def post(self, request: Request, pk: int) -> Response:
+        uyelik = get_object_or_404(selectors.membership_all(), pk=pk)
+        govde = CagriKarariBagiSerializer(data=request.data)
+        govde.is_valid(raise_exception=True)
+        veri = dict(govde.validated_data)
+        gerekce = _gerekce(veri)
+        with _hizmet_hatalari():
+            uyelik_gecisleri.cagri_kararini_bagla(uyelik, **veri, gerekce=gerekce)
+        return Response(OrganMembershipSerializer(selectors.membership_all().get(pk=pk)).data)
+
+
+class RepresentativeDecisionView(APIView):
+    """Temsilciye görevlendirme kararının sonradan bağlanması (sekreter; U34)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def post(self, request: Request, pk: int) -> Response:
+        uyelik = get_object_or_404(selectors.membership_all(), pk=pk)
+        govde = KararBagiSerializer(data=request.data)
+        govde.is_valid(raise_exception=True)
+        with _hizmet_hatalari():
+            temsilciler.karari_bagla(uyelik, karar=govde.validated_data["karar"])
+        return Response(OrganMembershipSerializer(selectors.membership_all().get(pk=pk)).data)
 
 
 class DkDutyAssignmentView(APIView):
@@ -809,11 +1174,12 @@ class PurchaseCommitteeCreateView(APIView):
 # serviste daraltılır
 # (tasarım §9.6 "Üreten"); basım her okur role açıktır, `BASIM` satırı okuma rolünde de yazılır.
 # ---------------------------------------------------------------------------
-#: Dönemin evrakının adları: görev bölümü ve temsilci evrakı (E01-E03) ve yıllık iş takvimi (E14; F2 11.
-#: adım).
+#: Evrak satırının adları: görev bölümü ve temsilci evrakı (E01-E03), yıllık iş takvimi (E14; F2 11.
+#: adım), yönetim kurulu evrakı (E15, E16, E23, E65; F3a-4a).
 _DONEM_BELGE_ADLARI: dict[str, str] = {
     **gorev_evraki.BELGE_ADLARI,
     **genel_kurul_evraki.BELGE_ADLARI,
+    **yonetim_kurulu_evraki.BELGE_ADLARI,
 }
 
 
@@ -839,12 +1205,16 @@ def _depo_yazma_hatalari() -> Iterator[None]:
 
 
 class TermDocumentListView(APIView):
-    """Dönemin geçerli görev bölümü ve temsilci evrakı (E01-E03) ve yıllık iş takvimi (E14; konusu
-    dönemdir, F2 11. adım): kayıt, sürüm, biçimler."""
+    """Dönemin geçerli görev bölümü ve temsilci evrakı (E01-E03), yıllık iş takvimi (E14; konusu
+    dönemdir, F2 11. adım) ve toplantı izleme çizelgesi (E16; F3a-4a): kayıt, sürüm, biçimler."""
 
     def get(self, request: Request, pk: int) -> Response:
         donem = get_object_or_404(_donemler(), pk=pk)
-        kayitlar = [*gorev_evraki.evrak_listesi(donem), *genel_kurul_evraki.evrak_listesi(donem)]
+        kayitlar = [
+            *gorev_evraki.evrak_listesi(donem),
+            *genel_kurul_evraki.evrak_listesi(donem),
+            *yonetim_kurulu_evraki.evrak_listesi(donem),
+        ]
         return Response([_evrak_satiri(k) for k in kayitlar])
 
 
@@ -882,8 +1252,86 @@ class E03DocumentView(_EvrakUretimView):
     kod = gorev_evraki.E03
 
 
+# ---------------------------------------------------------------------------
+# E15, E16, E23, E65 (F3a-4a; düğmeleri ilgili ekranlarda). Üreten rol serviste yeniden daraltılır.
+# ---------------------------------------------------------------------------
+def _yk_evraki_uret(kod: str, konu: Any, *, yil: int | None = None) -> Response:
+    with _hizmet_hatalari(), _depo_yazma_hatalari():
+        uretim = yonetim_kurulu_evraki.uret(kod, konu, yil=yil)
+    return Response(
+        {"evrak": _yk_evraki_satiri(uretim.kayit), "uyarilar": list(uretim.uyarilar)},
+        status=status.HTTP_201_CREATED,
+    )
+
+
+def _yk_evraki_satiri(kayit: oab_modelleri.GeneratedDocument) -> dict[str, Any]:
+    """Evrak satırı ve dönem anahtarı (E23'ün takvim yılı; ötekilerde boş)."""
+    return {**_evrak_satiri(kayit), "donem_anahtari": kayit.period_key}
+
+
+def _yk_evraki_listesi(konu: Any) -> Response:
+    return Response([_yk_evraki_satiri(k) for k in yonetim_kurulu_evraki.evrak_listesi(konu)])
+
+
+class E15DocumentView(APIView):
+    """Yönetim kurulu toplantısının gündemi ve karar taslağı: geçerli kayıt ve üretim (sekreter)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def get(self, request: Request, pk: int) -> Response:
+        return _yk_evraki_listesi(get_object_or_404(_yk_toplantilari(), pk=pk))
+
+    def post(self, request: Request, pk: int) -> Response:
+        toplanti = get_object_or_404(_yk_toplantilari(), pk=pk)
+        return _yk_evraki_uret(yonetim_kurulu_evraki.E15, toplanti)
+
+
+class E16DocumentView(APIView):
+    """Yönetim kurulu toplantı ve katılım izleme çizelgesinin üretimi (sekreter); kayıt dönemin evrak
+    listesindedir (`TermDocumentListView`)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def post(self, request: Request, pk: int) -> Response:
+        return _yk_evraki_uret(yonetim_kurulu_evraki.E16, get_object_or_404(_donemler(), pk=pk))
+
+
+class E23DocumentView(APIView):
+    """Gelen-giden evrak defterine geçirilecek kayıtlar, takvim yılı başına: geçerli kayıtlar ve üretim
+    (sekreter, program yöneticisi)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def get(self, request: Request, pk: int) -> Response:
+        return _yk_evraki_listesi(get_object_or_404(self._defterler(), pk=pk))
+
+    def post(self, request: Request, pk: int) -> Response:
+        defter = get_object_or_404(self._defterler(), pk=pk)
+        govde = EvrakDokumuSerializer(data=request.data)
+        govde.is_valid(raise_exception=True)
+        return _yk_evraki_uret(yonetim_kurulu_evraki.E23, defter, yil=govde.validated_data["yil"])
+
+    @staticmethod
+    def _defterler() -> Any:
+        return OfficialBook.objects.filter(kind=BookKind.GELEN_GIDEN_EVRAK_DEFTERI)
+
+
+class E65DocumentView(APIView):
+    """Asıl üyeliğe çağrılan yedeğin çağrı yazısı: geçerli kayıt ve üretim (yönetim kurulu yedeğinde
+    sekreter, Denetleme Kurulu yedeğinde program yöneticisi)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def get(self, request: Request, pk: int) -> Response:
+        return _yk_evraki_listesi(get_object_or_404(selectors.membership_all(), pk=pk))
+
+    def post(self, request: Request, pk: int) -> Response:
+        uyelik = get_object_or_404(selectors.membership_all(), pk=pk)
+        return _yk_evraki_uret(yonetim_kurulu_evraki.E65, uyelik)
+
+
 class DocumentDownloadView(APIView):
-    """Kaydedilmiş evrakın dosyası (`pdf`, `docx`; genel kurul evrakında `xlsx`, `html` de) ve `BASIM`
+    """Kaydedilmiş evrakın dosyası (`pdf`, `docx`; bazı evrakta `xlsx`, `html` de) ve `BASIM`
     satırı (okuma rolünde de).
 
     HEAD dosya vermez, basım izi de yazmaz: 405 (basım yalnız GET'tir). Kişisel veri aydınlatma metni
@@ -906,6 +1354,8 @@ class DocumentDownloadView(APIView):
                 except ValueError as exc:
                     # Servisin reddi (E04'te veri sorumlusu boş): sözleşmeli 400.
                     raise serializers.ValidationError(str(exc)) from exc
+            if str(kayit.doc_type) in yonetim_kurulu_evraki.KODLAR:
+                return yonetim_kurulu_evraki.bas(kayit, genel_kurul_evraki.bicim_coz(bicim))
             return gorev_evraki.bas(kayit, gorev_evraki.bicim_coz(bicim))
         except (dosya_deposu.DosyaDeposuHatasi, dosya_sifreleme.DosyaSifrelemeHatasi) as exc:
             raise EvrakDosyasiAcilamadi(str(exc)) from exc

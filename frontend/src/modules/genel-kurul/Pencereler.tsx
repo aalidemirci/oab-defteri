@@ -231,11 +231,14 @@ function MetinAlani({
   yardim,
   hata,
   zorunlu = false,
+  satir = 3,
 }: {
   id: string;
   etiket: string;
   deger: string;
   onDegis: (metin: string) => void;
+  /** Görünen satır sayısı. */
+  satir?: number;
   yardim?: string;
   hata?: string;
   zorunlu?: boolean;
@@ -251,7 +254,7 @@ function MetinAlani({
       </label>
       <textarea
         id={id}
-        rows={3}
+        rows={satir}
         maxLength={4000}
         value={deger}
         onChange={(e) => onDegis(e.target.value)}

@@ -110,6 +110,31 @@ ilk genel kuruludur; iptal edilen genel kurul kalem üretmez.
   aydınlatma metni (E04) üretilmez (tasarım §9.6 E04; §7.10 "Kurulum yol haritası … `data_controller_text`").
   Okul Bilgileri'ne götürür; dönemden bağımsızdır.
 
+F3a KALEMLERİ (plan F3 §6.3 "F3a", 4b adımı). Kaynakları yönetim kurulunun toplantıları, kararları ve
+defterlerdir; Yönetim Kurulu Toplantıları'na götürürler (md. 13/8 Genel Kurul'a, tasdik Defterler'e):
+
+* `YK_AYLIK_TOPLANTI` — süren ders ayında yönetim kurulu toplantısı yok (md. 13/3;
+  `yk_toplantilari.aylik_toplantilar`, `BEKLENIYOR`); son gün ayın son günüdür. O ay için planlanmış
+  toplantı varsa çıkmaz: iş o toplantının kalemindedir. Geçmiş ayın eksiği kalem olmaz (artık yapılacak
+  bir iş yoktur), ayların listesi toplantı ekranındadır;
+* `YK_TOPLANTISI` — planlanmış toplantı: günü gelmediyse `PLANLI` (`ek.gundemli`: gündemi yazıldı mı;
+  gündemin metni okunmaz), günü geçtiyse `SONUC_BEKLIYOR`. `ek.yk_toplanti` toplantının kimliğidir
+  (kalem ayrıntısını açar). `vade` toplantının günüdür, yalnız sıralama ve
+  görünüm penceresi içindir; sonucun yazılmasında mevzuat süresi yoktur, kalem gecikmiş sayılmaz.
+  Kapanıştaki dönemin sonucu yazılmamış toplantısı da çıkar;
+* `DEFTERE_ISLENECEK_KARAR` — kabul edilmiş, "deftere işlendi" işareti konmamış kararların sayısı, birlik
+  dönemi başına (`ek.yk_toplanti`: kararı bekleyen ilk toplantı) (kapanmış dönemin kararı da işlenir, O2); açık olmayan dönemin adı `ek.donem_adi`'dadır;
+* `YK_DEVAMSIZLIK` — devamsızlıkla düşme önerisi (md. 13/6; `yk_toplantilari.devamsizlik`); `ek.sayi` kaç
+  üyede olduğudur. Üyelik düşünce kalem düşer, yerini yedek çağrısı alır (aynı koltuk için ikisi birlikte
+  çıkmaz);
+* `YK_OLAGANUSTU_CAGRI` — üye sayısı yedeklerle birlikte karar yeter sayısının altına düştü, olağanüstü
+  genel kurul çağrılmadı (md. 13/8; `yk_toplantilari.olaganustu_cagri`); `ek.tetik` düştüğü gündür. Aynı
+  durumu söyleyen asıl ve yedek sayısı kadro kalemleri bu sürede çıkmaz;
+* `DEFTER_TASDIKI` — "tamamlanacaklar"da: kullanımdaki defterin tasdiki eksik (md. 23/2). Kurallar
+  `eksik_veri: sapma`dır, EKSIK uyum satırı doğmaz; satır doğrudan defterin kaydından hesaplanır ve
+  gerekçe yazılmış olsa da tasdik girilene dek durur. Dönemin kural sürümü kuralı taşımıyorsa (plan F3
+  U1) girilmemiş tasdik kuralsız söylenir (ileti ve atıf boş).
+
 Görev bölümü süresinin başlangıcı genel kurulun yapıldığı gündür (birinci ya da ikinci toplantı; U6):
 `gorev_bolumu.bekleyen_sure_baslangici` bunu okur, kalem değişmez. Yeni açılan okulda (okul kartında açılış
 günü var, geçiş kurulumu başlamadı) geçiş kurulumunun "İlk birlik dönemi girilmedi" adımı kalem olmaz: ilk
@@ -117,16 +142,19 @@ dönem ilk genel kurulla açılır (S5 (iii)); yerine `GK_YENI_OKUL` çıkar. "K
 
 ROL BAŞINA GÖRÜNÜM (§7.10 tablosu ve §4.4.2; `KALEM_ROLLERI`): program yöneticisi bütün listeyi görür;
 sekreter yönetim kurulunun görev bölümü süresini, yedek çağrısı önerisini ve kadrosunu; başkan ve başkan
-yardımcısı yönetim kurulunun görev bölümü süresini; Denetleme Kurulu kendi görev bölümü süresini ve
+yardımcısı yönetim kurulunun görev bölümü süresini ve (plan F3 §6.3) yedek çağrısı önerisini; Denetleme Kurulu kendi görev bölümü süresini ve
 kadrosunu. Geçiş adımları, kural sürümü güncellemesi, hesap önerileri ve Denetleme Kurulunun yedek
 çağrısı (yedeği program yöneticisi çağırır, md. 14/6) yalnız program yöneticisinindir. F2 (plan §6.3
 "Roller"): olağan genel kurul program yöneticisinde, sekreterde, başkanda, başkan yardımcısında ve müdürde
 (md. 27/1 "zamanında yapılması"); ilan ve ikinci toplantı müdür dışındaki bu rollerde; yeni okulun ilk
 genel kurulu program yöneticisinde ve müdürde; müdürün bekleyen yazısı yalnız müdürde; ibra edilmedi
 bildirimi program yöneticisinde ve sekreterde; TEFBİS girişleri, dönem onayı ve veri sorumlusu yalnız
-program yöneticisinde. Tamamlanacaklar (veri sorumlusu satırı dışında), bilgiler ve kendi yarım taslağı
-her roldedir (M2 ve M1'i her rol okur; Organlar ekranının kadro okuması
-aynı satırları aynı süzmeyle verir).
+program yöneticisinde. F3a (plan F3 §6.3): aylık toplantı, planlanmış toplantı ve devamsızlık önerisi
+program yöneticisinde, sekreterde, başkanda ve başkan yardımcısında; md. 13/8 bunlarda ve müdürde
+(çağıran başkan ya da müdürdür); deftere işlenecek karar yalnız sekreterde (işareti o koyar, ²); defter
+tasdiki sekreterde, muhasipte ve program yöneticisinde. Tamamlanacaklar (veri sorumlusu ve defter tasdiki
+satırları dışında), bilgiler ve kendi yarım taslağı her roldedir (M2 ve M1'i her rol okur; Organlar
+ekranının kadro okuması aynı satırları aynı süzmeyle verir).
 Veli rollerinde (başkan, başkan yardımcısı, muhasip, sekreter) varsayılan görünüm "bu ay sizden
 beklenenler"dir (`gorunum: "ay"`), ötekilerde "bu hafta yapılacaklar" (`"hafta"`); ön yüz rol adıyla
 dallanmaz, görünümü buradan okur.
@@ -139,18 +167,19 @@ from collections.abc import Iterable
 from datetime import date, timedelta
 from typing import Any, Final
 
-from django.db.models import Q
+from django.db.models import Count, Min, Q, QuerySet
 from django.utils import timezone
 
 from apps.oab import selectors
 from apps.oab.kurallar import (
+    VERI_YOK,
     BilinmeyenKural,
     KuralPaketiKullanilamaz,
     YururlukteDegerYok,
     kural,
     kural_kaydi,
 )
-from apps.oab.kurallar.erisim import atif_metni
+from apps.oab.kurallar.erisim import EKSIK_NOTU, atif_metni
 from apps.oab.kurallar.erisim import denetle as paket_denetle
 from apps.oab.models import (
     AgendaItem,
@@ -158,15 +187,21 @@ from apps.oab.models import (
     AssemblyCaller,
     AssemblyKind,
     AssemblyStatus,
+    BoardDecision,
     BoardMeeting,
+    BookKind,
+    BookStatus,
     ComplianceItem,
     ComplianceKind,
     ComplianceObligation,
+    DecisionStatus,
     Discharge,
     DocumentStatus,
     DraftText,
     GeneralAssembly,
     GeneratedDocument,
+    MeetingStatus,
+    MembershipStatus,
     OabPerson,
     OabTerm,
     OfficialBook,
@@ -182,10 +217,12 @@ from apps.oab.services import (
     gorev_bolumu,
     hesap_baglari,
     kural_bagi,
+    kurullar,
     takvim,
     uyelik_gecisleri,
     uyelikler,
     uyum,
+    yk_toplantilari,
 )
 from apps.okul import denetim_izi, rol_izinleri
 from apps.okul.models import AccountRole, SchoolConfig, SchoolYear
@@ -212,6 +249,16 @@ MUDUR_YAZISI: Final = "MUDUR_YAZISI"
 IBRA_BILDIRIMI: Final = "IBRA_BILDIRIMI"
 TEFBIS_GIRISI: Final = "TEFBIS_GIRISI"
 DONEM_ONAYI: Final = "DONEM_ONAYI"
+# F3a (modül başlığı "F3a kalemleri").
+YK_AYLIK_TOPLANTI: Final = "YK_AYLIK_TOPLANTI"
+YK_TOPLANTISI: Final = "YK_TOPLANTISI"
+DEFTERE_ISLENECEK_KARAR: Final = "DEFTERE_ISLENECEK_KARAR"
+YK_DEVAMSIZLIK: Final = "YK_DEVAMSIZLIK"
+YK_OLAGANUSTU_CAGRI: Final = "YK_OLAGANUSTU_CAGRI"
+DEFTER_TASDIKI: Final = "DEFTER_TASDIKI"
+#: Planlanmış toplantının durumu (`ek.durum`): günü gelmedi ya da geçti, sonucu yazılmadı.
+PLANLI: Final = "PLANLI"
+SONUC_BEKLIYOR: Final = "SONUC_BEKLIYOR"
 #: Kalemin durumu (`ek.durum`): genel kurul planlanmadı ya da birinci toplantı sınırı aşıyor; ilan
 #: bekliyor ya da ilanın kanıtı eksik; müdürün bekleyen yazısının türü (`ek.tur`).
 PLANLANMADI: Final = "PLANLANMADI"
@@ -247,6 +294,9 @@ _MUDUR: Final = AccountRole.MUDUR.value
 #: Genel kurul sürelerini gören roller (plan F2 §6.3; tasarım §7.10 sekreter, başkan ve başkan
 #: yardımcısı satırları "genel kurul süreleri").
 _GK_SURE_ROLLERI: Final = frozenset({_YONETICI, _SEKRETER, _BASKAN, _BASKAN_YARDIMCISI})
+#: Yönetim kurulunun toplantı işlerini izleyen roller (plan F3 §6.3; başkan yardımcısı başkanın
+#: kalemlerini görür, tasarım §7.10).
+_YK_IZLEYEN_ROLLER: Final = _GK_SURE_ROLLERI
 
 #: Kalemi gören roller (tasarım §7.10 "Rol başına görünüm"; program yöneticisi "bütün liste").
 KALEM_ROLLERI: Final[dict[str, frozenset[str]]] = {
@@ -254,7 +304,7 @@ KALEM_ROLLERI: Final[dict[str, frozenset[str]]] = {
     DK_GOREV_BOLUMU: frozenset({_YONETICI, _DK}),
     GECIS_ADIMI: frozenset({_YONETICI}),
     KURAL_SURUMU: frozenset({_YONETICI}),
-    YEDEK_CAGRISI_YK: frozenset({_YONETICI, _SEKRETER}),
+    YEDEK_CAGRISI_YK: frozenset({_YONETICI, _BASKAN, _BASKAN_YARDIMCISI, _SEKRETER}),
     YEDEK_CAGRISI_DK: frozenset({_YONETICI}),
     KADRO_YK: frozenset({_YONETICI, _SEKRETER}),
     KADRO_DK: frozenset({_YONETICI, _DK}),
@@ -267,6 +317,12 @@ KALEM_ROLLERI: Final[dict[str, frozenset[str]]] = {
     IBRA_BILDIRIMI: frozenset({_YONETICI, _SEKRETER}),
     TEFBIS_GIRISI: frozenset({_YONETICI}),
     DONEM_ONAYI: frozenset({_YONETICI}),
+    YK_AYLIK_TOPLANTI: _YK_IZLEYEN_ROLLER,
+    YK_TOPLANTISI: _YK_IZLEYEN_ROLLER,
+    DEFTERE_ISLENECEK_KARAR: frozenset({_SEKRETER}),
+    YK_DEVAMSIZLIK: _YK_IZLEYEN_ROLLER,
+    YK_OLAGANUSTU_CAGRI: _YK_IZLEYEN_ROLLER | {_MUDUR},
+    DEFTER_TASDIKI: frozenset({_YONETICI, _SEKRETER, AccountRole.MUHASIP.value}),
 }
 #: Varsayılan görünümü "bu ay sizden beklenenler" olan veli rolleri (§7.10 "Teslim yolu").
 AYLIK_GORUNUM_ROLLERI: Final = rol_izinleri.YK_ROLLERI
@@ -287,6 +343,20 @@ TASLAK_EKRANLARI: Final[dict[str, tuple[str, str]]] = {
     "organlar.dk_gorev_bolumu": ("/organlar", "dk"),
     "organlar.ogretmen_uye": ("/organlar", "dk"),
     "temsilciler.temsilci": ("/temsilciler", ""),
+    # F3a-4b: Yönetim Kurulu Toplantıları ve Defterler ekranları, karar bağları, çağrı yazısının kaydı.
+    "yonetim_kurulu.toplanti_sonucu": ("/yk-toplantilari", ""),
+    "yonetim_kurulu.karar_metni": ("/yk-toplantilari", ""),
+    "yonetim_kurulu.karar_sonucu": ("/yk-toplantilari", ""),
+    "yonetim_kurulu.karar_iptali": ("/yk-toplantilari", ""),
+    "yonetim_kurulu.deftere_isleme": ("/yk-toplantilari", ""),
+    "yonetim_kurulu.defter_yeri": ("/yk-toplantilari", ""),
+    "yonetim_kurulu.sakat_karar": ("/yk-toplantilari", ""),
+    "defterler.karar_defteri": ("/birlik-donemi/defterler", ""),
+    "defterler.defter_bilgisi": ("/birlik-donemi/defterler", ""),
+    "organlar.karar_bagi": ("/organlar", "yk"),
+    "genel_kurul.karar_bagi": ("/genel-kurul", ""),
+    "gelen_giden_evrak.cagri_yazisi.yk": ("/organlar", "yk"),
+    "gelen_giden_evrak.cagri_yazisi.dk": ("/organlar", "dk"),
 }
 
 #: Kurulun Organlar sekmesi.
@@ -301,6 +371,8 @@ _BIRLIK_DONEMI: Final = "/birlik-donemi"
 _GECIS_KURULUMU: Final = "/birlik-donemi/gecis-kurulumu"
 _KULLANICILAR: Final = "/kullanicilar"
 _GENEL_KURUL: Final = "/genel-kurul"
+_YK_TOPLANTILARI: Final = "/yk-toplantilari"
+_DEFTERLER: Final = "/birlik-donemi/defterler"
 _AYARLAR: Final = "/ayarlar"
 _OKUL_BILGILERI_SEKMESI: Final = "okul"
 
@@ -393,6 +465,16 @@ def _gorev_bolumu_kalemi(donem: OabTerm, organ: str, gun: date) -> dict[str, Any
     )
 
 
+def _bekleyen_olaganustu_cagri(donem: OabTerm, gun: date) -> yk_toplantilari.OlaganustuCagri | None:
+    """md. 13/8 tetiklendi ve olağanüstü genel kurul henüz çağrılmadıysa süresi; kural okunamazsa `None`
+    (kadro kalemleri o zaman bütünüyle çıkar)."""
+    try:
+        cagri = yk_toplantilari.olaganustu_cagri(donem, bugun=gun)
+    except _KURAL_OKUNAMADI:
+        return None
+    return None if cagri is None or cagri.cagrildi else cagri
+
+
 def _yk_yedek_ve_kadro(donem: OabTerm, gun: date) -> list[tuple[str, dict[str, Any]]]:
     """Yönetim kurulunun yedek çağrısı önerisi ve kadro kalemleri (modül başlığı)."""
     sonuclar: list[tuple[str, dict[str, Any]]] = []
@@ -421,8 +503,19 @@ def _yk_yedek_ve_kadro(donem: OabTerm, gun: date) -> list[tuple[str, dict[str, A
                     ),
                 )
             )
+    # md. 13/8 kalemi çıkıyorsa üye sayısını o söyler: asıl ve yedek sayısı ayrıca yazılmaz.
+    sayi_iletileri = {yedek_iletisi}
+    if _bekleyen_olaganustu_cagri(donem, gun) is not None:
+        sayi_iletileri |= {
+            paket_denetle(
+                "yonetim_kurulu.asil_uye", sayilar[SeatType.ASIL], tarih=gun, donem=donem
+            )["mesaj"],
+            paket_denetle(
+                "yonetim_kurulu.yedek_uye", sayilar[SeatType.YEDEK], tarih=gun, donem=donem
+            )["mesaj"],
+        }
     for sonuc in uyelikler.kadro_uyarilari(donem, organ, tarih=gun):
-        if sonuc["mesaj"] == yedek_iletisi:
+        if sonuc["mesaj"] in sayi_iletileri:
             continue
         sonuclar.append(
             (
@@ -497,12 +590,95 @@ def _gorev_bolumu_kalemleri(donem: OabTerm, gun: date) -> list[tuple[str, dict[s
     return sonuclar
 
 
+def _aylik_toplanti_kalemi(donem: OabTerm, gun: date) -> list[tuple[str, dict[str, Any]]]:
+    """Süren ders ayında yönetim kurulu toplantısı yok (modül başlığı `YK_AYLIK_TOPLANTI`)."""
+    ay_basi = gun.replace(day=1)
+    suren = next(
+        (
+            a
+            for a in yk_toplantilari.aylik_toplantilar(donem, bugun=gun)
+            if a.ay == ay_basi and a.durum == "BEKLENIYOR"
+        ),
+        None,
+    )
+    # Eski dönemin toplantısı yalnız o dönem sürerken yapılacaksa ayı doldurur: bitişinden sonraya kalmış
+    # plan yeni kurulun toplantısının yerine geçmez.
+    if suren is None or any(
+        planlanan is not None
+        and (an := timezone.localtime(planlanan).date()).replace(day=1) == ay_basi
+        and (donem_pk == donem.pk or bitis is None or an <= bitis)
+        for planlanan, donem_pk, bitis in _planli_toplantilar().values_list(
+            "scheduled_at", "term_id", "term__end_date"
+        )
+    ):
+        return []
+    kayit = kural_kaydi("yonetim_kurulu.toplanti_sikligi", tarih=gun, donem=donem)
+    return [
+        (
+            YK_AYLIK_TOPLANTI,
+            _kalem(
+                YK_AYLIK_TOPLANTI,
+                rota=_YK_TOPLANTILARI,
+                vade=suren.son_gun,
+                gun=gun,
+                metin=suren.metin,
+                atif=atif_metni(kayit),
+            ),
+        )
+    ]
+
+
+def _devamsizlik_kalemleri(donem: OabTerm, gun: date) -> list[tuple[str, dict[str, Any]]]:
+    """Devamsızlıkla düşme önerisi (modül başlığı `YK_DEVAMSIZLIK`); aynı ileti tek kalemdir."""
+    gruplar: dict[tuple[str, str], int] = {}
+    for uyelik in selectors.gorevdeki_asillar(donem, OrganType.YONETIM_KURULU):
+        durum = yk_toplantilari.devamsizlik(uyelik, bugun=gun)
+        if durum is not None and durum.sonuc["durum"] == "uyari":
+            anahtar = (durum.sonuc["mesaj"], durum.sonuc["atif"])
+            gruplar[anahtar] = gruplar.get(anahtar, 0) + 1
+    return [
+        (
+            YK_DEVAMSIZLIK,
+            _kalem(YK_DEVAMSIZLIK, rota=_YK_TOPLANTILARI, metin=metin, atif=atif, sayi=sayi),
+        )
+        for (metin, atif), sayi in gruplar.items()
+    ]
+
+
+def _olaganustu_cagri_kalemi(donem: OabTerm, gun: date) -> list[tuple[str, dict[str, Any]]]:
+    """Olağanüstü genel kurulun md. 13/8 süresi (modül başlığı `YK_OLAGANUSTU_CAGRI`)."""
+    cagri = _bekleyen_olaganustu_cagri(donem, gun)
+    if cagri is None:
+        return []
+    return [
+        (
+            YK_OLAGANUSTU_CAGRI,
+            _kalem(
+                YK_OLAGANUSTU_CAGRI,
+                rota=_GENEL_KURUL,
+                vade=cagri.son_gun,
+                gun=gun,
+                atif=cagri.sonuc["atif"],
+                tetik=cagri.tetik_gunu.isoformat(),
+            ),
+        )
+    ]
+
+
 def _kuralli_kalemler(donem: OabTerm, gun: date) -> list[tuple[str, dict[str, Any]]]:
     """Kural paketinden okunan kalemler. Her kaynak ayrı okunur: paket ya da dönem kopyası okunamazsa
     (D1, D7) ya da kuralın olay gününde yürürlükte değeri yoksa o kaynağın kalemi çıkmaz; öteki
     kaynaklar ve kuralsız kalemler çalışır (okuma açık kalır, uç 503 vermez)."""
     sonuclar: list[tuple[str, dict[str, Any]]] = []
-    for kaynak in (_gorev_bolumu_kalemleri, _yk_yedek_ve_kadro, _dk_yedek_cagrilari, _dk_kadro):
+    for kaynak in (
+        _gorev_bolumu_kalemleri,
+        _yk_yedek_ve_kadro,
+        _dk_yedek_cagrilari,
+        _dk_kadro,
+        _aylik_toplanti_kalemi,
+        _devamsizlik_kalemleri,
+        _olaganustu_cagri_kalemi,
+    ):
         try:
             sonuclar.extend(kaynak(donem, gun))
         except _KURAL_OKUNAMADI:
@@ -959,6 +1135,73 @@ def _takvim_kalemleri() -> list[tuple[str, dict[str, Any]]]:
 
 
 # ---------------------------------------------------------------------------
+# F3a: yönetim kurulunun toplantıları ve kararları (kuralsız; modül başlığı "F3a kalemleri")
+# ---------------------------------------------------------------------------
+def _planli_toplantilar() -> QuerySet[BoardMeeting]:
+    """Yönetim kurulunun sonucu yazılmamış toplantıları (yazılabilir dönemlerde)."""
+    return BoardMeeting.objects.filter(
+        organ=OrganType.YONETIM_KURULU,
+        status=MeetingStatus.PLANLANDI,
+        term__status__in=(TermStatus.ACIK, TermStatus.KAPANISTA),
+    )
+
+
+def _toplanti_kalemleri(gun: date) -> list[tuple[str, dict[str, Any]]]:
+    """Planlanmış toplantı ve günü geçmiş, sonucu yazılmamış toplantı (`YK_TOPLANTISI`). Şifreli
+    gündemin yalnız dolu olup olmadığı veritabanında sorulur."""
+    sonuclar: list[tuple[str, dict[str, Any]]] = []
+    gundemsizler = set(_planli_toplantilar().filter(agenda="").values_list("pk", flat=True))
+    for pk, planlanan, donem_durumu, donem_adi in (
+        _planli_toplantilar()
+        .order_by("scheduled_at", "pk")
+        .values_list("pk", "scheduled_at", "term__status", "term__name")
+    ):
+        an = None if planlanan is None else timezone.localtime(planlanan)
+        gecti = an is not None and an.date() < gun
+        sonuclar.append(
+            (
+                YK_TOPLANTISI,
+                _kalem(
+                    YK_TOPLANTISI,
+                    rota=_YK_TOPLANTILARI,
+                    vade=None if an is None else an.date(),
+                    durum=SONUC_BEKLIYOR if gecti else PLANLI,
+                    saat="" if an is None else f"{an:%H:%M}",
+                    gundemli=int(pk not in gundemsizler),
+                    yk_toplanti=pk,
+                    donem_adi="" if donem_durumu == TermStatus.ACIK else str(donem_adi),
+                ),
+            )
+        )
+    return sonuclar
+
+
+def _karar_kalemleri() -> list[tuple[str, dict[str, Any]]]:
+    """Kabul edilmiş, deftere işlenmemiş kararlar (`DEFTERE_ISLENECEK_KARAR`): dönem başına sayı."""
+    return [
+        (
+            DEFTERE_ISLENECEK_KARAR,
+            _kalem(
+                DEFTERE_ISLENECEK_KARAR,
+                rota=_YK_TOPLANTILARI,
+                sayi=sayi,
+                donem_adi="" if donem_durumu == TermStatus.ACIK else str(donem_adi),
+                yk_toplanti=toplanti,
+            ),
+        )
+        for _, donem_durumu, donem_adi, sayi, toplanti in (
+            BoardDecision.objects.filter(
+                meeting__organ=OrganType.YONETIM_KURULU, status=DecisionStatus.KABUL_EDILDI
+            )
+            .exclude(meeting__term__status=TermStatus.IPTAL)
+            .order_by("-meeting__term_id")
+            .values_list("meeting__term_id", "meeting__term__status", "meeting__term__name")
+            .annotate(sayi=Count("pk"), toplanti=Min("meeting_id"))
+        )
+    ]
+
+
+# ---------------------------------------------------------------------------
 # Kuralsız kalemler
 # ---------------------------------------------------------------------------
 def _gecis_kalemleri() -> list[dict[str, Any]]:
@@ -1070,7 +1313,7 @@ def _eksik_ekrani(satir: ComplianceItem, organlar: dict[str, dict[str, str]]) ->
     if satir.subject_type == denetim_izi.model_etiketi(OabPerson):
         return "/kisiler", "birlik"
     if satir.subject_type == denetim_izi.model_etiketi(OfficialBook):
-        return _GECIS_KURULUMU, ""
+        return _DEFTERLER, ""
     return _BIRLIK_DONEMI, ""
 
 
@@ -1090,15 +1333,42 @@ def _uyum_atfi(kural_id: str, donem: OabTerm, gun: date, kurul: int | None = Non
     return atif_metni(kayit)
 
 
+def _kural_aciklamasi(kural_id: str, donem: OabTerm, gun: date) -> str:
+    """Kuralın kişisiz açıklaması; kural okunamazsa (rolde gizlenen kimlik dahil) boş."""
+    try:
+        return str(kural_kaydi(kural_id, tarih=gun, donem=donem)["aciklama"])
+    except _KURAL_OKUNAMADI:
+        return ""
+
+
+def _biten_uyeligin_satirlarini_at(satirlar: list[ComplianceItem]) -> list[ComplianceItem]:
+    """Düşmüş ya da iptal edilmiş üyeliğin eksik bilgisi tamamlanacak iş değildir: satır kayıtta kalır,
+    listede ve sayımda görünmez."""
+    uyelik = denetim_izi.model_etiketi(OrganMembership)
+    biten = {
+        str(pk)
+        for pk in OrganMembership.objects.filter(
+            pk__in=_sayilar(s.subject_id for s in satirlar if s.subject_type == uyelik),
+            status__in=(MembershipStatus.DUSTU, MembershipStatus.IPTAL),
+        ).values_list("pk", flat=True)
+    }
+    return [s for s in satirlar if s.subject_type != uyelik or s.subject_id not in biten]
+
+
 def _tamamlanacaklar(donem: OabTerm, rol: str | None, gun: date) -> list[dict[str, Any]]:
-    satirlar = list(
-        ComplianceItem.objects.filter(
-            term=donem, kind=ComplianceKind.EKSIK, resolved_at__isnull=True
-        ).order_by("pk")
+    satirlar = _biten_uyeligin_satirlarini_at(
+        list(
+            ComplianceItem.objects.filter(
+                term=donem, kind=ComplianceKind.EKSIK, resolved_at__isnull=True
+            ).order_by("pk")
+        )
     )
     organlar = _konu_organlari(satirlar)
     kurullar = _konu_kurullari(satirlar)
-    sonuc: list[dict[str, Any]] = []
+    # Aynı kuralın aynı ekrana götüren satırları tek kalemdir; `ek.sayi` kaç kayıtta olduğudur (birden çoksa; kişisiz
+    # sayım). Genel "bilgi girilmedi" iletisinin önüne kuralın açıklaması konur: ileti tek başına hangi
+    # bilginin eksik olduğunu söylemez.
+    gruplar: dict[tuple[Any, ...], dict[str, Any]] = {}
     for satir in satirlar:
         gorunum = uyum.uyum_satiri_gorunumu(satir, rol)
         kurul = kurullar.get((satir.subject_type, satir.subject_id))
@@ -1108,17 +1378,23 @@ def _tamamlanacaklar(donem: OabTerm, rol: str | None, gun: date) -> list[dict[st
             ek["kurul"] = kurul
         else:
             rota, sekme = _eksik_ekrani(satir, organlar)
-        sonuc.append(
-            _kalem(
-                EKSIK,
-                rota=rota,
-                sekme=sekme,
-                metin=str(gorunum["message"]),
-                atif=_uyum_atfi(str(gorunum["rule_id"]), donem, gun, kurul),
-                **ek,
-            )
+        kural, metin = str(gorunum["rule_id"]), str(gorunum["message"])
+        if metin == EKSIK_NOTU:
+            metin = f"{_kural_aciklamasi(kural, donem, gun)} {EKSIK_NOTU}".strip()
+        anahtar = (kural, metin, rota, sekme, kurul)
+        if anahtar in gruplar:
+            grup = gruplar[anahtar]["ek"]
+            grup["sayi"] = grup.get("sayi", 1) + 1
+            continue
+        gruplar[anahtar] = _kalem(
+            EKSIK,
+            rota=rota,
+            sekme=sekme,
+            metin=metin,
+            atif=_uyum_atfi(kural, donem, gun, kurul),
+            **ek,
         )
-    return sonuc
+    return list(gruplar.values())
 
 
 def _okul_karti_tamamlanacaklari(rol: str | None) -> list[dict[str, Any]]:
@@ -1134,6 +1410,37 @@ def _okul_karti_tamamlanacaklari(rol: str | None) -> list[dict[str, Any]]:
     if metin and metin.strip():
         return []
     return [_kalem(VERI_SORUMLUSU, rota=_AYARLAR, sekme=_OKUL_BILGILERI_SEKMESI)]
+
+
+def _defter_tamamlanacaklari(donem: OabTerm | None, gun: date) -> list[dict[str, Any]]:
+    """Kullanımdaki defterlerin eksik tasdiki (modül başlığı `DEFTER_TASDIKI`). Açık dönem yokken çıkmaz:
+    tasdik denetimi de o zaman ilk kullanıma kalır (`defterler.tasdiki_denetle`)."""
+    if donem is None:
+        return []
+    satirlar: list[dict[str, Any]] = []
+    for defter in OfficialBook.objects.filter(status=BookStatus.KULLANIMDA).order_by("pk"):
+        gozlenen = kurullar.tasdik_gozlenen(defter)
+        metin = atif = ""
+        try:
+            if defter.kind == BookKind.KARAR_DEFTERI:
+                sonuc = paket_denetle(
+                    "yonetim_kurulu.karar_defteri_noter_tasdiki", gozlenen, tarih=gun, donem=donem
+                )
+            else:
+                sonuc = paket_denetle("defter.mem_tasdiki", gozlenen, tarih=gun, donem=donem)
+        except BilinmeyenKural:
+            if gozlenen is not VERI_YOK:
+                continue
+        except _KURAL_OKUNAMADI:
+            continue
+        else:
+            if sonuc["durum"] != "uyari":
+                continue
+            metin, atif = sonuc["mesaj"], sonuc["atif"]
+        satirlar.append(
+            _kalem(DEFTER_TASDIKI, rota=_DEFTERLER, metin=metin, atif=atif, defter=defter.kind)
+        )
+    return satirlar
 
 
 # ---------------------------------------------------------------------------
@@ -1190,6 +1497,8 @@ def kalemler(rol: str | None, hesap_id: str | None, *, gun: date | None = None) 
         adaylar.extend(_kuralli_kalemler(donem, gun))
     adaylar.extend(_genel_kurul_kalemleri(donem, gun))
     adaylar.extend(_takvim_kalemleri())
+    adaylar.extend(_toplanti_kalemleri(gun))
+    adaylar.extend(_karar_kalemleri())
     if rol == _YONETICI:
         adaylar.extend((GECIS_ADIMI, k) for k in _gecis_kalemleri())
         kural_surumu = _kural_surumu_kalemi()
@@ -1208,6 +1517,7 @@ def kalemler(rol: str | None, hesap_id: str | None, *, gun: date | None = None) 
         "isler": isler,
         "tamamlanacaklar": (
             ([] if eksik_donemi is None else _tamamlanacaklar(eksik_donemi, rol, gun))
+            + (_defter_tamamlanacaklari(donem, gun) if rol in KALEM_ROLLERI[DEFTER_TASDIKI] else [])
             + _okul_karti_tamamlanacaklari(rol)
         ),
     }

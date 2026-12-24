@@ -12,7 +12,7 @@ izi TEK işlemdedir (`transaction_mode = "IMMEDIATE"`). Sıra:
    belge beyaz listede değildir (O2 "veli adı taşıyan belge hariç", §5.2.8): kapanmış döneme
    yazılmaz (`DonemKapali`). Kural kopyası tutmayan dönem salt okurdur, iptal edilmiş dönem yazılmaz; hazırlıktaki döneme
    yalnız genel kurul hazırlığının evrakı yazılır (`hazirlik_yazimi`).
-3. Aynı konunun aynı evrakının (aynı kip ve toplantı; plan F2 §7 U34) geçerli satırı `YERINI_ALDI`
+3. Aynı konunun aynı evrakının (aynı kip, toplantı ve dönem anahtarı; plan F2 §7 U34, F3 §7 U22) geçerli satırı `YERINI_ALDI`
    olur (`DURUM` satırı; silinmez), yeni satır bir sonraki sürümdür (`OLUSTUR`; sürüm kod ve konu
    başınadır). Kural paketi dönemin bağlı kopyasıdır; dönemsiz evrakta (E63) boştur.
 4. İçerik: kanonik JSON (`kanonik_json`, şifreli sütun) ve özeti (`content_sha256`). Veli adı taşıyan
@@ -86,12 +86,14 @@ def kaydet(
     hazirlik_yazimi: bool = False,
     kip: str = "",
     toplanti: str = "",
+    donem_anahtari: str = "",
 ) -> GeneratedDocument:
     """Üretimin kaydı (modül başlığı "KAYIT"); yeni sürüm satırını döner.
 
     `kip` (`DocumentVariant`) ve `toplanti` (`AssemblyMeeting`) aynı konunun aynı kodlu belgelerini
     ayırır (plan F2 §7 U34): yeniden üretim yalnız aynı kip ve toplantının geçerli satırının yerini
-    alır. F1c belgeleri ikisini boş verir.
+    alır. F1c belgeleri ikisini boş verir. `donem_anahtari` takvim yılı ya da ayı başına üretilen
+    belgeleri aynı biçimde ayırır (`yyyy`, `yyyy-aa`; plan F3 §7 U22).
     """
     if not EVRAK_KODU.fullmatch(belge.kod):
         raise EvrakKaydiGecersiz(KOD_GECERSIZ)
@@ -111,7 +113,7 @@ def kaydet(
         doc_type=belge.kod, subject_type=konu_turu, subject_id=konu_kimligi
     )
     # Yerini alacağı satırlar yalnız aynı kip ve toplantıdadır; sürüm numarası kod ve konu başınadır.
-    oncekiler = surumler.filter(variant=kip, meeting=toplanti)
+    oncekiler = surumler.filter(variant=kip, meeting=toplanti, period_key=donem_anahtari)
     json_metni = evrak.kanonik_json(belge)
     ozet = evrak.metin_ozeti(json_metni)
     if etiket == AuditLabel.KAPALI_DONEM:
@@ -139,6 +141,7 @@ def kaydet(
         subject_id=konu_kimligi,
         variant=kip,
         meeting=toplanti,
+        period_key=donem_anahtari,
         term=donem,
         version=(son or 0) + 1,
         formats=liste,

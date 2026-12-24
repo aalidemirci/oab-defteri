@@ -1,7 +1,7 @@
 // Karar defterinin geçiş kaydı (tasarım §7.9 adım 4; plan F1c 8. adım notları). Programdan önceki son
 // karar sıra no'su ve sayfası zorunludur. Karar defteri noterce tasdik edilir (md. 23/2): tasdik bilgisi
 // (makam ve gün) girilmezse ya da makam noter değilse uyarı + gerekçe (defter başına bir gerekçe; kural
-// `yonetim_kurulu.karar_defteri_noter_tasdiki`). Program defteri tutmaz; defter ekranı F3'tedir.
+// `yonetim_kurulu.karar_defteri_noter_tasdiki`). Program defteri tutmaz; öteki defter işleri Defterler ekranındadır.
 
 import { useState } from "react";
 

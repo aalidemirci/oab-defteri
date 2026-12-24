@@ -36,6 +36,7 @@ import {
   ETIKET_SON_GIRIS,
   ETIKET_SON_GIRISLER,
   ETIKET_TANITICI,
+  GOREV_BOLUMUNU_GIR,
   KAPAMA_ONAY_BASLIGI,
   KULLANICILAR_BASLIGI,
   ORGANLARA_GIT,
@@ -116,7 +117,10 @@ export default function Kullanicilar(bolum: BolumProps) {
           üyeye hesap açılmaz. Üyelik seçilince boş Ad-soyad alanı üyenin adıyla dolar. Hesap
           açılabilecek üye yoksa nedeni <strong>{ALAN_ROL}</strong> alanının altında yazar; neden
           üye yokluğuysa <strong>{ORGANLARA_GIT}</strong> bağlantısı da çıkar: önce üye kaydını ya
-          da görev bölümünü tamamlayın (<Ekran to="/kilavuz#organlar">Organlar</Ekran>).
+          da görev bölümünü tamamlayın. Kurulda sekreter yoksa bağlantı{" "}
+          <strong>{GOREV_BOLUMUNU_GIR}</strong> olur ve görev bölümü penceresini açar; kurulun
+          seçtiği sekreteri kaydedince sekreter hesabı açılabilir (
+          <Ekran to="/kilavuz#organlar">Organlar</Ekran>).
         </li>
         <li>
           <strong>{ALAN_TANITICI}</strong> alanını program doldurur, dilerseniz değiştirin. Tanıtıcı

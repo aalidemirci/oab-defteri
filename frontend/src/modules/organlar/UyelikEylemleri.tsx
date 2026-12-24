@@ -5,8 +5,8 @@
 //
 // Görev alma engelinin DAYANAĞI özel nitelikli veridir: pencere onu önceden okumaz (okuma erişim
 // günlüğüne yazılırdı); yeni değer yazılırken seçilir. Yedek çağrısında yönetim kurulunun kararı yalnız
-// kabul edilmiş ya da deftere işlenmiş yedek çağırma kararı olabilir; karar yoksa bağ verilmez ve sunucu
-// gerekçe ister (akış satırı, Yönetmelik hükmü değildir). Düşmede "Olağanüstü genel kurul seçimi" türü
+// kabul edilmiş ya da deftere işlenmiş yedek çağırma kararı olabilir; karar yoksa bağ verilmez, sunucu
+// gerekçe ister (akış satırı, Yönetmelik hükmü değildir) ve karar sonradan bağlanır (`KararBagiPenceresi`). Düşmede "Olağanüstü genel kurul seçimi" türü
 // elle seçilmez: o düşmeyi olağanüstü genel kurulun seçimi yazar.
 
 import { useState } from "react";
@@ -37,7 +37,6 @@ import {
   ALAN_ERTELE,
   ALAN_GOREVLENDIRME_BASLANGICI,
   ALAN_GOREVLENDIRME_BITISI,
-  ALAN_KARAR_BAGLANMASIN,
   ALAN_SUC_BEYANI,
   ALAN_TEK_BIRLIK_BEYANI,
   ALAN_TESPIT_GUNU,
@@ -48,6 +47,7 @@ import {
   BILGI_PENCERESI_BASLIGI,
   DUGME_DUSUR,
   DUGME_YEDEK_CAGIR,
+  DEVAMSIZLIK_GUNU_YARDIMI,
   DUSME_ACIKLAMASI_YARDIMI,
   DUSME_METNI,
   DUSME_PENCERESI_BASLIGI,
@@ -63,22 +63,22 @@ import {
   ENGEL_YOK,
   ERTELE_YARDIMI,
   GOREVLENDIRME_YARDIMI,
-  KARAR_BAGI_YARDIMI,
-  KARAR_YOK,
+  KARARSIZ_CAGRI_NOTU,
   UYELIK_DUSURULDU,
   UYELIK_DUSURULEMEDI,
   UYELIK_ERTELENDI,
   YEDEK_CAGRILAMADI,
   YEDEK_CAGRILDI,
+  YEDEK_KARARI_YOK,
   YEDEK_METNI_DK,
   YEDEK_METNI_YK,
   YEDEK_PENCERESI_BASLIGI,
 } from "./metinler";
-import { PencereHatasi, kararSecenekleri, useBaglanabilirKararlar } from "./ortak";
+import { KararSecimi, PencereHatasi, useBaglanabilirKararlar } from "./ortak";
 
 const KAYDEDILIYOR = "Kaydediliyor…";
 
-interface PencereProps {
+export interface PencereProps {
   uyelik: Uyelik;
   onKapat: () => void;
   /** Kayıt yapıldı: pencere kapanır, kadro yeniden okunur. */
@@ -326,7 +326,7 @@ export function YedekPenceresi({
 }: PencereProps & { organ: KadroOrgani }) {
   const snackbar = useSnackbar();
   const yk = organ === "YK";
-  const kararlar = useBaglanabilirKararlar(uyelik.term, "YEDEK_CAGIRMA");
+  const kararlar = useBaglanabilirKararlar(yk ? uyelik.term : null, "YEDEK_CAGIRMA");
   const [gun, setGun] = useState("");
   const [karar, setKarar] = useState("");
   const [busy, setBusy] = useState(false);
@@ -390,21 +390,16 @@ export function YedekPenceresi({
           onChange={(e) => setGun(e.target.value)}
           helperText={PROGRAMA_BASLAMA_YARDIMI}
         />
-        {yk &&
-          (kararlar.length === 0 ? (
-            <p className="text-body-medium text-on-surface-variant">{KARAR_YOK}</p>
-          ) : (
-            <Select
-              label={ALAN_YEDEK_KARARI}
-              value={karar}
-              onChange={(e) => setKarar(e.target.value)}
-              options={[
-                { value: "", label: ALAN_KARAR_BAGLANMASIN },
-                ...kararSecenekleri(kararlar),
-              ]}
-              helperText={KARAR_BAGI_YARDIMI}
-            />
-          ))}
+        {yk && (
+          <KararSecimi
+            etiket={ALAN_YEDEK_KARARI}
+            liste={kararlar}
+            deger={karar}
+            onDegis={setKarar}
+            bosMetin={YEDEK_KARARI_YOK}
+            yardim={KARARSIZ_CAGRI_NOTU}
+          />
+        )}
       </div>
     </Dialog>
   );
@@ -508,7 +503,11 @@ export function DusmePenceresi({
           type="date"
           value={gun}
           onChange={(e) => setGun(e.target.value)}
-          helperText={PROGRAMA_BASLAMA_YARDIMI}
+          helperText={
+            uyelik.organ === "YK" && tur === "DEVAMSIZLIK"
+              ? DEVAMSIZLIK_GUNU_YARDIMI
+              : PROGRAMA_BASLAMA_YARDIMI
+          }
         />
         <TextField
           label={ALAN_DUSME_ACIKLAMASI}

@@ -27,10 +27,17 @@ class OabConfig(AppConfig):
         (`services.dosya_deposu`, `services.evrak_kaydi`; plan F1c 9. adım); ilan kaydı (kanal kanıtı) ve
         gelen-giden evrak kaydı kullanıcı eki sahibidir (PDF, JPEG, PNG; plan F2 7. adım); genel kurulun
         dosya ekleri (faaliyet raporu ve kesin hesap, Denetleme Kurulu raporu, tahmini bütçe) gündem
-        maddesinin ekidir (plan F2 §7 U23; 11. adım). Kayıtlar idempotenttir.
+        maddesinin ekidir (plan F2 §7 U23; 11. adım); karar defteri sayfasının fotoğrafı kararın ekidir
+        (F3a-3). Kayıtlar idempotenttir.
         """
         from apps.oab.kurallar import yukleyici
-        from apps.oab.models import AgendaItem, Announcement, DocumentRecord, GeneratedDocument
+        from apps.oab.models import (
+            AgendaItem,
+            Announcement,
+            BoardDecision,
+            DocumentRecord,
+            GeneratedDocument,
+        )
         from apps.oab.services import donemler, evrak, gecis, hesap_baglari, kisiler
         from apps.okul.services import (
             dosya_deposu,
@@ -51,4 +58,5 @@ class OabConfig(AppConfig):
         dosya_deposu.sahip_kaydet(Announcement)
         dosya_deposu.sahip_kaydet(DocumentRecord)
         dosya_deposu.sahip_kaydet(AgendaItem)
+        dosya_deposu.sahip_kaydet(BoardDecision)
         evrak_kaydi.register_document_recorder(evrak.okul_evraki_kaydet)

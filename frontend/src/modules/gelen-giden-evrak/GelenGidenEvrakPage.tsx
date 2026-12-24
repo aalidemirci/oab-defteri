@@ -5,9 +5,13 @@
 // yazı (E12) Genel Kurul'daki belge kartından öneriyle kaydedilir (U20). Numara tekilliği serttir
 // (hesap bütünlüğü); sıra atlama uyarı + gerekçedir (ortak bileşen). Defter seçimi birden çok defterde çizilir; varsayılan kullanımdaki
 // en yeni defterdir. Dolan defterin yerine yenisi defter varken de kaydedilir (başlıktaki "Defteri
-// kaydet"); kaydedilen defter seçili olur. Liste yıl ve yönle süzülür; satır kaydın ayrıntısını ve eklerini pencerede açar.
+// kaydet"); kaydedilen defter seçili olur; defterin düzeltilmesi ve durumu Defterler ekranındadır.
+// Liste yıl ve yönle süzülür; satır kaydın ayrıntısını ve eklerini pencerede açar. Seçili defter ve
+// yılın deftere geçirilecek kayıtlar dökümü (E23) yönle süzülmez: `evrak_dokumu_uretme` üretir, her rol
+// basar.
 
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 
 import { formatDate } from "../../lib/format";
 import Button from "../../ui/Button";
@@ -21,36 +25,32 @@ import Select from "../../ui/Select";
 import { SkeletonList } from "../../ui/Skeleton";
 import { useSnackbar } from "../../ui/SnackbarProvider";
 import TextField from "../../ui/TextField";
+import DefterPenceresi from "../defterler/DefterPenceresi";
+import { BAG_DEFTERLER } from "../defterler/metinler";
+import EvrakKarti from "../evrak/EvrakKarti";
+import { evrakDokumu } from "../evrak/api";
 import { DUGME_KAPAT, SAYI_GECERSIZ } from "../genel-kurul/metinler";
 import { Bilgi, EkListesi, SayiAlani, YazmaPenceresi, sayiOku } from "../genel-kurul/ortak";
 import { SaltOkurNotu } from "../oturum/RolKapisi";
 import { useYetki } from "../oturum/yetki";
 import { gelenGidenApi } from "./api";
-import type { DefterListesi, EvrakDefteri, EvrakKaydi, EvrakYonu, TasdikMakami } from "./api";
+import type { DefterListesi, EvrakKaydi, EvrakYonu } from "./api";
 import {
-  ALAN_ACILIS_GUNU,
   ALAN_DEFTER,
   ALAN_DIS_SAYI,
   ALAN_KARSI_TARAF,
   ALAN_KAYIT_NO,
   ALAN_KONU,
-  ALAN_SAYFA_SAYISI,
-  ALAN_SON_NO,
   ALAN_TARIH,
-  ALAN_TASDIK_GUNU,
-  ALAN_TASDIK_MAKAMI,
-  ALAN_TASDIK_NO,
   ALAN_YIL,
   ALAN_YON,
   BUTUN_YONLER,
   DEFTERLER_OKUNAMADI,
-  DEFTER_ACIKLAMASI,
   DEFTER_DURUMU_TR,
-  DEFTER_KAYDEDILDI,
-  DEFTER_KAYDEDILEMEDI,
-  DEFTER_PENCERESI_BASLIGI,
   DEFTER_YOK,
   DEFTER_YOK_ACIKLAMASI,
+  DOKUM_ACIKLAMASI,
+  DOKUM_ADI,
   DUGME_DEFTER,
   DUGME_YENI_KAYIT,
   GELEN_GIDEN_ACIKLAMASI,
@@ -74,98 +74,9 @@ import {
   SUTUN_TARIH,
   SUTUN_YON,
   TARIH_GEREKLI,
-  TASDIK_MAKAMI_TR,
   YON_TR,
   kayitNo,
 } from "./metinler";
-
-function DefterPenceresi({
-  onKapat,
-  onKaydedildi,
-}: {
-  onKapat: () => void;
-  onKaydedildi: (defter: EvrakDefteri) => void;
-}) {
-  const snackbar = useSnackbar();
-  const [makam, setMakam] = useState<TasdikMakami | "">("IL_ILCE_MEM");
-  const [tasdikGunu, setTasdikGunu] = useState("");
-  const [tasdikNo, setTasdikNo] = useState("");
-  const [sayfa, setSayfa] = useState("");
-  const [sonNo, setSonNo] = useState("");
-  const [acilis, setAcilis] = useState("");
-  const [hatalar, setHatalar] = useState<Record<string, string>>({});
-  return (
-    <YazmaPenceresi
-      baslik={DEFTER_PENCERESI_BASLIGI}
-      dugme={DUGME_DEFTER}
-      yedekHata={DEFTER_KAYDEDILEMEDI}
-      baglam="gelen_giden_evrak.defter"
-      onKapat={onKapat}
-      dogrula={() => {
-        const h: Record<string, string> = {};
-        if (sayiOku(sayfa) === "gecersiz") h.sayfa = SAYI_GECERSIZ;
-        if (sayiOku(sonNo) === "gecersiz") h.sonNo = SAYI_GECERSIZ;
-        setHatalar(h);
-        return Object.keys(h).length === 0;
-      }}
-      onGonder={async () => {
-        const sayi = (m: string) => {
-          const s = sayiOku(m);
-          return typeof s === "number" && s > 0 ? s : null;
-        };
-        const yeni = await gelenGidenApi.defterKaydet({
-          certified_by: makam,
-          certified_on: tasdikGunu || null,
-          certification_no: tasdikNo.trim(),
-          page_count: sayi(sayfa),
-          last_no_before_program: sayi(sonNo),
-          opened_on: acilis || null,
-        });
-        snackbar.success(DEFTER_KAYDEDILDI);
-        onKaydedildi(yeni);
-      }}
-      ikon="menu_book"
-    >
-      <p className="text-body-medium text-on-surface-variant">{DEFTER_ACIKLAMASI}</p>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Select
-          label={ALAN_TASDIK_MAKAMI}
-          value={makam}
-          onChange={(e) => setMakam(e.target.value as TasdikMakami)}
-          options={(Object.keys(TASDIK_MAKAMI_TR) as TasdikMakami[]).map((m) => ({
-            value: m,
-            label: TASDIK_MAKAMI_TR[m],
-          }))}
-        />
-        <TextField
-          label={ALAN_TASDIK_GUNU}
-          type="date"
-          value={tasdikGunu}
-          onChange={(e) => setTasdikGunu(e.target.value)}
-        />
-        <TextField
-          label={ALAN_TASDIK_NO}
-          value={tasdikNo}
-          maxLength={64}
-          onChange={(e) => setTasdikNo(e.target.value)}
-        />
-        <SayiAlani
-          etiket={ALAN_SAYFA_SAYISI}
-          deger={sayfa}
-          onDegis={setSayfa}
-          hata={hatalar.sayfa}
-        />
-        <SayiAlani etiket={ALAN_SON_NO} deger={sonNo} onDegis={setSonNo} hata={hatalar.sonNo} />
-        <TextField
-          label={ALAN_ACILIS_GUNU}
-          type="date"
-          value={acilis}
-          onChange={(e) => setAcilis(e.target.value)}
-        />
-      </div>
-    </YazmaPenceresi>
-  );
-}
 
 function KayitPenceresi({
   defter,
@@ -387,6 +298,12 @@ export default function GelenGidenEvrakPage() {
         <div>
           <h1 className="od-page-title">{GELEN_GIDEN_BASLIGI}</h1>
           <p className="od-page-description">{GELEN_GIDEN_ACIKLAMASI}</p>
+          <Link
+            to="/birlik-donemi/defterler"
+            className="mt-1 inline-flex text-label-large text-primary underline underline-offset-2"
+          >
+            {BAG_DEFTERLER}
+          </Link>
         </div>
         {yazabilir && defterler !== null && defterler.defterler.length > 0 && (
           <div className="flex flex-wrap gap-2">
@@ -475,15 +392,28 @@ export default function GelenGidenEvrakPage() {
               />
             )}
           </section>
+          {defter !== null && (
+            <EvrakKarti
+              // Defter ya da yıl değişince kart yeniden kurulur: süren üretimin sonucu ötekine yazılmaz.
+              key={`${defter}/${yil}`}
+              // Döküm birlik dönemine bağlı değildir; kart kaynağından okur ve üretir.
+              kaynak={evrakDokumu(defter, yil)}
+              kod="E23"
+              baslik={DOKUM_ADI}
+              aciklama={`${ALAN_YIL}: ${yil}. ${DOKUM_ACIKLAMASI}`}
+              uretebilir={yetki.acik("evrak_dokumu_uretme")}
+            />
+          )}
         </>
       )}
 
       {pencere === "defter" && (
         <DefterPenceresi
+          tur="evrak"
           onKapat={() => setPencere(null)}
           onKaydedildi={(yeni) => {
             setPencere(null);
-            setDefter(yeni.id);
+            setDefter(yeni);
             tazele();
           }}
         />

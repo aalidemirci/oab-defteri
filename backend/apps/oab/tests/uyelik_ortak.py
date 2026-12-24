@@ -15,6 +15,9 @@ from contextlib import contextmanager, nullcontext
 from datetime import UTC, date, datetime
 from typing import Any
 
+import pytest
+from django.utils import timezone
+
 from apps.oab.models import (
     AssemblyKind,
     ElectedBy,
@@ -29,7 +32,7 @@ from apps.oab.models import (
     SeatType,
     TermStatus,
 )
-from apps.oab.services import donemler, gorev_bolumu, kisiler, uyelikler, uyum
+from apps.oab.services import donemler, gorev_bolumu, kisiler, kurullar, uyelikler, uyum
 from apps.oab.services import genel_kurul as genel_kurul_servisi
 from apps.okul.models import Account, AccountRole, AccountStatus, SchoolYear
 from apps.okul.oturum import Yazar, yazar_olarak
@@ -39,6 +42,8 @@ from conftest import oturumu_ac_test
 #: Dönemin açıldığı gün ve organ seçilmelerinin günü.
 GUN = date(2026, 10, 10)
 SECIM_GUNU = date(2026, 10, 15)
+#: Gelen-giden evrak defterinin uydurma tasdiki (md. 23/2): tasdik uyarısı sınanan akışın önüne geçmez.
+MEM_TASDIKI: dict[str, Any] = {"certified_by": "IL_ILCE_MEM", "certified_on": date(2025, 9, 1)}
 
 _SIRA = itertools.count(1)
 _AD_HARFLERI = "ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ"
@@ -67,6 +72,17 @@ def yil() -> SchoolYear:
         name="2026-2027", start_date=date(2026, 9, 7), end_date=date(2027, 6, 25), is_active=True
     )
     return kayit
+
+
+def bugunu_sabitle(monkeypatch: pytest.MonkeyPatch, gun: date) -> None:
+    """`timezone.localdate()` bu günü verir (değer verilen çağrı değişmez): günü ileri tarihli kurguda
+    ileri tarih uyarısı (`akis.kurul_ileri_tarihli_toplanti`) sınanan kuralın önüne geçmez."""
+    asil = timezone.localdate
+    monkeypatch.setattr(
+        timezone,
+        "localdate",
+        lambda value=None, tz=None: gun if value is None else asil(value, tz),
+    )
 
 
 def donem() -> OabTerm:
@@ -277,11 +293,11 @@ def saat(gun: date) -> datetime:
     return datetime(gun.year, gun.month, gun.day, 12, 0, tzinfo=UTC)
 
 
-def _katilim(donem_: OabTerm, organ: str) -> list[gorev_bolumu.KatilimSatiri]:
+def _katilim(donem_: OabTerm, organ: str) -> list[kurullar.KatilimSatiri]:
     from apps.oab import selectors
 
     return [
-        gorev_bolumu.KatilimSatiri(uyelik=u, present=True)
+        kurullar.KatilimSatiri(uyelik=u, present=True)
         for u in selectors.gorevdeki_asillar(donem_, organ)
     ]
 
@@ -299,7 +315,7 @@ def yk_gorev_bolumu(
     rol: AccountRole | None = AccountRole.SEKRETER,
 ) -> gorev_bolumu.GorevBolumu:
     """Yönetim kurulunun görev bölümü: görevdeki her asıl katıldı. Varsayılan yazar sekreterdir
-    (tasarım §7.2 "Kim"); yeni dönemin ilk görev bölümünü program yöneticisi de yazar (S7 (a)).
+    (tasarım §7.2 "Kim"); sekreter görevi boşken program yöneticisi de yazar (23.12.2026).
     `rol=None`: çağıranın kurduğu yazar bağlamı kullanılır (ör. organ hesabının kendi oturumu)."""
     with rol_olarak(rol) if rol is not None else nullcontext():
         return gorev_bolumu.yk_gorev_bolumu(

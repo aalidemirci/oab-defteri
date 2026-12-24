@@ -78,6 +78,13 @@ export const KAYIT_EKI_YARDIMI = "Taranmış evrak (PDF, JPEG, PNG).";
 export const PROGRAMIN_YAZISI = "Programın hazırladığı yazı";
 export const DUGME_KAYDI_AC = "Kaydı aç";
 
+/** Deftere geçirilecek kayıtlar dökümü (E23; ad backend `yonetim_kurulu_evraki.BELGE_ADLARI` ile birebir). */
+export const DOKUM_ADI = "Gelen-giden evrak defterine geçirilecek kayıtlar";
+export const DOKUM_ACIKLAMASI =
+  "Seçili defterin bu yıldaki gelen ve giden bütün kayıtları (yön süzgeci uygulanmaz). Kayıtlar " +
+  "tasdikli deftere bu dökümden yazılır; döküm defterin yerine geçmez. Kayıt eklendiyse belgeyi " +
+  "yeniden oluşturun.";
+
 /** "2026/14" */
 export function kayitNo(yil: number, no: number): string {
   return `${yil}/${no}`;

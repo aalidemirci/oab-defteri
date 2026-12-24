@@ -13,6 +13,7 @@
 // (okul bilgilerinde açılış günü dolu) boş durum genel kurula götürür (S5 (iii)). Kural sürümü
 // güncellemesi (tasarım §6.2-5) yalnız `kural_surumu_guncelleme`'de, açık ya da hazırlıktaki dönemde
 // çizilir. Birlik dönemi yoksa organ ekranları da boş durum gösterir (plan F1c kararları).
+// Defterler kartı dönemden bağımsızdır (defter dönemsizdir): dönem yokken de çizilir.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
@@ -53,6 +54,8 @@ import {
   BIRLIK_DONEMI_ACIKLAMASI,
   BIRLIK_DONEMI_BASLIGI,
   BITIS_YOK,
+  DEFTERLER_KARTI_ACIKLAMASI,
+  DEFTERLER_KARTI_BASLIGI,
   DONEM_AYRINTISI_BASLIGI,
   DONEM_DURUMU_TR,
   DONEM_IPTAL_BASLIGI,
@@ -65,6 +68,7 @@ import {
   DONEM_YOK_YENI_OKUL_ACIKLAMASI,
   DONEMLER_BASLIGI,
   DONEMLER_OKUNAMADI,
+  DUGME_DEFTERLERI_AC,
   DUGME_DONEMI_IPTAL,
   DUGME_GECISI_AC,
   DUGME_GENEL_KURULU_AC,
@@ -83,6 +87,9 @@ import {
 
 /** Geçiş Kurulumu ekranının adresi. */
 export const GECIS_ADRESI = "/birlik-donemi/gecis-kurulumu";
+
+/** Defterler ekranının adresi. */
+const DEFTERLER_ADRESI = "/birlik-donemi/defterler";
 
 /** Genel Kurul ekranının adresi (ve bir genel kurulun ayrıntısı). */
 const GENEL_KURUL_ADRESI = "/genel-kurul";
@@ -382,6 +389,19 @@ export default function BirlikDonemiPage() {
             </Card>
           )}
         </>
+      )}
+
+      {!loading && (
+        <Card elevation={0} className="space-y-3 p-[var(--od-panel-padding)]">
+          <h2 className="text-title-medium text-on-surface">{DEFTERLER_KARTI_BASLIGI}</h2>
+          <p className="text-body-medium text-on-surface-variant">{DEFTERLER_KARTI_ACIKLAMASI}</p>
+          <Link
+            to={DEFTERLER_ADRESI}
+            className="inline-flex text-label-large text-primary underline underline-offset-2"
+          >
+            {DUGME_DEFTERLERI_AC}
+          </Link>
+        </Card>
       )}
 
       {iptalAcik && secili !== undefined && (

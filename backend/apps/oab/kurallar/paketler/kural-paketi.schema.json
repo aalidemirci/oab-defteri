@@ -49,6 +49,12 @@
           "uniqueItems": true,
           "items": { "$ref": "#/$defs/belirtec" }
         },
+        {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "integer" }
+        },
         { "type": "object", "additionalProperties": { "$ref": "#/$defs/tablo_degeri" } }
       ]
     },
@@ -63,7 +69,7 @@
     },
     "kimlik": {
       "type": "string",
-      "pattern": "^(genel_kurul|yonetim_kurulu|denetleme_kurulu|uyelik|temsilci|bagis|gelir|etkinlik|makbuz|harcama|bildirim|duyuru|vergi|denetim|arz_bedeli|pay_dagitimi|kira|kantin|servis|personel)\\.[a-z][a-z0-9_]*$"
+      "pattern": "^(genel_kurul|yonetim_kurulu|denetleme_kurulu|uyelik|temsilci|bagis|gelir|etkinlik|makbuz|harcama|bildirim|duyuru|vergi|denetim|arz_bedeli|pay_dagitimi|kira|kantin|servis|personel|defter)\\.[a-z][a-z0-9_]*$"
     },
     "madde": {
       "type": "object",
@@ -161,6 +167,7 @@
             "parametre",
             "liste_icinde",
             "hepsi",
+            "aralik",
             "tablo"
           ]
         },
@@ -222,6 +229,27 @@
         {
           "if": { "properties": { "karsilastirma": { "enum": ["hepsi", "liste_icinde"] } } },
           "then": { "properties": { "deger": { "type": "array" } } }
+        },
+        {
+          "if": { "not": { "properties": { "karsilastirma": { "const": "liste_icinde" } } } },
+          "then": {
+            "properties": {
+              "deger": { "not": { "type": "array", "items": { "type": "integer" } } }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "karsilastirma": { "const": "aralik" } } },
+          "then": {
+            "properties": {
+              "deger": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["ilk", "son"],
+                "properties": { "ilk": { "type": "integer" }, "son": { "type": "integer" } }
+              }
+            }
+          }
         },
         {
           "if": {

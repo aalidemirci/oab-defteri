@@ -81,11 +81,13 @@ from apps.oab.services import evrak as evrak_servisi
 from apps.oab.services import genel_kurul as gk
 from apps.oab.services import genel_kurul_evraki as gke
 from apps.oab.services import gorev_evraki, kisiler, kurullar, temsilciler, uyelikler
+from apps.oab.services import yonetim_kurulu_evraki as yke
 from apps.oab.tests import genel_kurul_evraki_ortak as gke_ortak
 from apps.oab.tests import genel_kurul_ortak as gko
 from apps.oab.tests import uyelik_ortak as o
 from apps.oab.tests.kurallar import faz_ortak
 from apps.oab.tests.kurallar import gorev_evraki_ortak as ge_ortak
+from apps.oab.tests.kurallar import yk_evraki_ortak as yk_ortak
 from apps.okul import denetim_izi, rol_izinleri
 from apps.okul.models import (
     DATA_CONTROLLER_TEXT_MAX,
@@ -315,17 +317,23 @@ KATALOG_KABUL_KODLARI = (
     "E12",
     "E13",
     "E14",
+    "E15",
+    "E16",
+    "E23",
     "E63",
     "E64",
+    "E65",
 )
 
 
 @pytest.mark.parametrize("kod", KATALOG_KABUL_KODLARI)
 def test_katalog_kabul(kod: str, yakalanan: list[evrak.Belge]) -> None:
     """Tasarım §9.6 "Kabul örneği" sütunu, kod başına (E01-E03: F1c 10. adım; E63: F1b; E05-E08 ve
-    E64: F2 9. adım; E09-E14 ve E04: F2 10. adım)."""
+    E64: F2 9. adım; E09-E14 ve E04: F2 10. adım; E15, E16, E23 ve E65: F3a-4a, `yk_evraki_ortak`)."""
     if kod == e63.KOD:
         _kabul_e63(yakalanan)
+    elif kod in yk_ortak.KABULLER:
+        yk_ortak.KABULLER[kod]()
     elif kod in GENEL_KURUL_EVRAKI_KABULLERI:
         GENEL_KURUL_EVRAKI_KABULLERI[kod]()
     else:
@@ -372,6 +380,7 @@ def _kabul_e63(yakalanan: list[evrak.Belge]) -> None:
     assert [s[0] for s in isler.satirlar] == [
         "Kişiler, Organlar, Temsilciler: birlik kişileri, üyelik ve temsilci kaydı",
         "Genel Kurul: dosya ekleri",
+        "Yönetim Kurulu Toplantıları: toplantı, katılım, karar taslağı ve sonucu",
         "Genel Bakış: son oturumun kontrolü (“Kontrol ettim”)",
         "Gelen-Giden Evrak: defter, gelen ve giden kayıt, ek, programın hazırladığı resmî yazının "
         "kaydı",
@@ -432,7 +441,13 @@ def test_sayfa_butcesi(kod: str) -> None:
     satırları) `GOREV_EVRAKI_SAYFA_SINIRI`.
 
     E05-E14, E64 (F2 9. ve 10. adım): `_gk_sayfa_butcesi` (gerçek uzunlukta uydurma veri, kalabalık
-    sınıflar; `GENEL_KURUL_EVRAKI_SAYFA_SINIRI`, bölümlü belgede bölüm başına `BOLUM_SAYFA_SINIRI`)."""
+    sınıflar; `GENEL_KURUL_EVRAKI_SAYFA_SINIRI`, bölümlü belgede bölüm başına `BOLUM_SAYFA_SINIRI`).
+
+    E15, E16, E23, E65 (F3a-4a): `yk_evraki_ortak.SAYFA_SINIRI` (gerçek uzunlukta uydurma veri)."""
+    if kod in yke.KODLAR:
+        sayfa = len(PdfReader(io.BytesIO(evrak.pdf_ciz(yk_ortak.belge(kod, uzun=True)))).pages)
+        assert 1 <= sayfa <= yk_ortak.SAYFA_SINIRI[kod], (kod, sayfa)
+        return
     if kod in gke.KODLAR:
         _gk_sayfa_butcesi(kod)
         return
@@ -534,6 +549,9 @@ def test_tckn_hicbir_belgede_yok(
         return
     if belge_adi in gorev_evraki.KODLAR:
         _gorev_evraki_tckn(belge_adi, tckn)
+        return
+    if belge_adi in yke.KODLAR:
+        _yk_evraki_tckn(belge_adi, tckn)
         return
     _okul(principal_name=f"Uydurma Müdür {tckn}")
     if belge_adi == "E63":
@@ -863,7 +881,8 @@ def test_e63_bugunku_isler_yalniz_etkin_satirlardadir() -> None:
     kod ve kullanılmaz kısaltma (YK, DK, M1…) yoktur; her rolün işleri `etkin_hucreler`
     sırasıyladır. Uçları bağlı ama ekranı henüz olmayan satır (`EKRANSIZ_SATIRLAR`) basılmaz, adı
     yazılmaz; liste bayatlamaz (her biri etkin bir satırdır, gerekçesi vardır). F2 11a'da Genel Kurul
-    ve Gelen-Giden Evrak buradaydı, 11b'de ekranlarıyla çıktı; bugün liste boştur."""
+    ve Gelen-Giden Evrak, F3a-2'de yönetim kurulu toplantıları (M4) buradaydı; ekranlarıyla (F2 11b,
+    F3a-4b) çıktılar, bugün liste boştur."""
     etkin = {satir for rol in ROLLER for satir in etkin_hucreler(rol)}
     ekransiz = set(e63.EKRANSIZ_SATIRLAR)
     assert ekransiz <= etkin
@@ -948,9 +967,11 @@ def test_e63_her_rolun_pusulasi_bugunku_islerdir() -> None:
     yöneticisi ve yönetim kurulu rolleri), dönem geçişinin onayı, yıllık iş takviminin basımı, kural
     sürümü güncellemesi ve veli adlı çıktılar (program yöneticisi), Denetleme Kurulunun olağanüstü
     çağrısı. F2 12. adım: Genel Bakış'ta takvim işinin "Yapıldı" işareti (program yöneticisi ve
-    sekreter). F2 kapısı (kullanıcı kararı S7 (a)): yeni birlik döneminde yönetim kurulunun ilk görev
-    bölümü program yöneticisi ve sekreterin, sonraki görev bölümleri ve yedek çağrısı yalnız
-    sekreterin. Sonraki fazların işleri hiçbir pusulada yoktur."""
+    sekreter). Yönetim kurulunun görev bölümü sekreterin, sekreter görevi boşken program
+    yöneticisinin de (kullanıcı kararı 23.12.2026); yedek çağrısı yalnız sekreterin. F3a-4b: Yönetim Kurulu Toplantıları (program yöneticisi ve yönetim kurulu rolleri; "deftere
+    işlendi" işareti, karar defterinin kaydı ve belgeler sekreterin), karar bağları (sekreter), yedeğin çağrı
+    yazısı (çağrıyı yapan rol) ve deftere geçirilecek kayıtların dökümü (program yöneticisi ve sekreter).
+    Sonraki fazların işleri hiçbir pusulada yoktur."""
     kendi = "Kendi parolanızı değiştirme, Kilitle, Çık"
     son_oturum = "Genel Bakış: son oturumun kontrolü (“Kontrol ettim”)"
     birlik_kisileri = "Kişiler, Organlar, Temsilciler: birlik kişileri, üyelik ve temsilci kaydı"
@@ -961,18 +982,22 @@ def test_e63_her_rolun_pusulasi_bugunku_islerdir() -> None:
         "Gelen-Giden Evrak: defter, gelen ve giden kayıt, ek, programın hazırladığı resmî yazının "
         "kaydı"
     )
+    dokum = "deftere geçirilecek kayıtların dökümü"
+    yk_toplantilari = "Yönetim Kurulu Toplantıları: toplantı, katılım, karar taslağı ve sonucu"
     beklenen = {
         AccountRole.YONETICI: (
             "Okul bilgileri, ders yılı ve dönemler, kapalı günler, birlik dönemi ve geçiş kurulumu, "
             "genel kuruldan sonra yeni birlik döneminin onayı, kişisel veri aydınlatma metni (Hakkında)",
             "Kişiler, Organlar, Temsilciler: öğretmen ve diğer personel kaydı, e-Okul aktarımı, "
             "ayrılış havuzu, birlik kişileri, veli listesinden birlik kişisi ekleme, üyelik ve "
-            "temsilci kaydı, yeni birlik döneminde yönetim kurulunun ilk görev bölümü, Denetleme "
-            "Kurulu yedeğinin çağrısı, üyeliğin düşmesi, görev bölümü evrakı ve temsilci çizelgesi",
+            "temsilci kaydı, yönetim kurulunun görev bölümü (program yöneticisi yalnız sekreter "
+            "görevi boşken), Denetleme "
+            "Kurulu yedeğinin çağrısı ve çağrı yazısı, üyeliğin düşmesi, görev bölümü evrakı ve temsilci çizelgesi",
             f"Genel Kurul: {sihirbaz}, çağrı, iptal ve üyelerin başvuru yazısının bağı, dosya "
             "ekleri, belgelerin üretimi",
+            yk_toplantilari,
             f"{son_oturum}, yıllık iş takviminin basımı, takvim işinin “Yapıldı” işareti",
-            gelen_giden,
+            f"{gelen_giden}, {dokum}",
             "Kullanıcılar: hesap açma, kapama, askıdan çıkarma, parola sıfırlama, hesap teslim "
             "pusulası",
             "Güvenlik: kurtarma anahtarı, şifreli yedek, yedekten geri yükleme, yedek raporu, "
@@ -986,6 +1011,7 @@ def test_e63_her_rolun_pusulasi_bugunku_islerdir() -> None:
         AccountRole.BASKAN: (
             birlik_kisileri,
             "Genel Kurul: çağrı, dosya ekleri, belgelerin üretimi",
+            yk_toplantilari,
             son_oturum,
             gelen_giden,
             kendi,
@@ -993,6 +1019,7 @@ def test_e63_her_rolun_pusulasi_bugunku_islerdir() -> None:
         AccountRole.BASKAN_YARDIMCISI: (
             birlik_kisileri,
             "Genel Kurul: dosya ekleri",
+            yk_toplantilari,
             son_oturum,
             gelen_giden,
             kendi,
@@ -1000,17 +1027,21 @@ def test_e63_her_rolun_pusulasi_bugunku_islerdir() -> None:
         AccountRole.MUHASIP: (
             birlik_kisileri,
             "Genel Kurul: dosya ekleri",
+            yk_toplantilari,
             son_oturum,
             gelen_giden,
             kendi,
         ),
         AccountRole.SEKRETER: (
-            "Kişiler, Organlar, Temsilciler: birlik kişileri, üyelik ve temsilci kaydı, yeni birlik "
-            "döneminde yönetim kurulunun ilk görev bölümü, sonraki görev bölümleri ve yedek "
-            "çağrısı, üyeliğin düşmesi, görev bölümü evrakı ve temsilci çizelgesi",
-            f"Genel Kurul: {sihirbaz}, çağrı, dosya ekleri, belgelerin üretimi",
+            "Kişiler, Organlar, Temsilciler: birlik kişileri, üyelik ve temsilci kaydı, yönetim "
+            "kurulunun görev bölümü (program yöneticisi yalnız sekreter görevi boşken), yedek "
+            "çağrısı ve çağrı yazısı, yedek çağrısı ve temsilci kararının bağlanması, üyeliğin düşmesi, görev bölümü evrakı ve temsilci çizelgesi",
+            f"Genel Kurul: {sihirbaz}, çağrı, çağrı kararının bağlanması, dosya ekleri, belgelerin "
+            "üretimi",
+            f"{yk_toplantilari}, kararın “deftere işlendi” işareti, karar defterinin kaydı "
+            "(Defterler), belgelerin üretimi",
             f"{son_oturum}, takvim işinin “Yapıldı” işareti",
-            gelen_giden,
+            f"{gelen_giden}, {dokum}",
             kendi,
         ),
         AccountRole.DENETLEME_KURULU: (
@@ -1028,10 +1059,11 @@ def test_e63_her_rolun_pusulasi_bugunku_islerdir() -> None:
     assert set(beklenen) == set(ROLLER)
     # Organlar ve temsilciler F1c 11. adımın ikinci parçasında ekranlarıyla geldi: "organ" ve
     # "temsilci" gelecek işler arasından çıktı. F2 11b: genel kurul, kural sürümü güncellemesi ve
-    # yıllık iş takvimi ekranlarıyla geldi; "genel kurul", "kural sürümü" ve "takvim" çıktı.
+    # yıllık iş takvimi ekranlarıyla geldi; "genel kurul", "kural sürümü" ve "takvim" çıktı. F3a-4b: yönetim kurulu
+    # kararı ekranıyla geldi; "karar" çıktı.
     gelecek = re.compile(
         r"(?i)hesap geçişi|anahtarının yenilenmesi|küçük alım|"
-        r"bağışçı|uyum kaydı|karar|gelir-gider|harcama|bütçe|kantin|servis|"
+        r"bağışçı|uyum kaydı|gelir-gider|harcama|bütçe|kantin|servis|"
         r"denetim planı|müdür yazısı|devir-teslim|öğrenci"
     )
     for rol, isler in beklenen.items():
@@ -1289,8 +1321,12 @@ KATALOG_ADLARI = {
     "E12": "İbra edilmediğine dair il/ilçe MEM'e resmî yazı",
     "E13": "Genel kurul sonuç bildirimi (okul müdürlüğüne)",
     "E14": "Yıllık iş takvimi",
+    "E15": "YK toplantı gündemi ve karar taslağı",
+    "E16": "YK toplantı ve katılım izleme çizelgesi",
+    "E23": "Gelen-giden evrak defterine geçirilecek kayıtlar",
     "E63": "Hesap teslim pusulası",
     "E64": "Genel kurul yeter sayı tespit tutanağı (sağlandı / sağlanamadı)",
+    "E65": "Yedek üyenin asıl üyeliğe çağrı yazısı",
 }
 #: Katalog dışı program belgeleri (tasarım §9.7): E-kodu almazlar.
 PROGRAM_BELGELERI = (
@@ -1373,8 +1409,8 @@ def test_gecerli_fazin_evraklari_f2_kapisidir() -> None:
 def test_karar_taslagi_varsayilan() -> None:
     """AYNEN (tasarım §12.A, §10.5): karar "taslak" doğar (görev bölümü kaydının ürettiği karar da;
     program karar defterinin yerine geçmez, md. 13/5); "deftere işlendi" işareti yalnız kabul
-    edilmiş karardan ve defter, sıra no ve sayfayla konur. Durum servisi F1c'de yalnız taslağı
-    iptal eder; kabul, ret ve deftere işleme F3'ün karar defteri akışındadır."""
+    edilmiş karardan ve defter, sıra no ve sayfayla konur. `karar_durumu_yaz` yalnız taslağı
+    iptal eder; kabul, ret ve deftere işleme `kararlar` servisindedir (F3a-3)."""
     donem = o.donem()
     uyeler = o.yk_kurulu(donem)
     karar = o.yk_gorev_bolumu(donem, {"SEKRETER": uyeler[0]}, gun=date(2026, 10, 20)).karar
@@ -1394,7 +1430,7 @@ def test_karar_taslagi_varsayilan() -> None:
     assert BoardDecision.objects.get(pk=karar.pk).status == DecisionStatus.DEFTERE_ISLENDI
     toplanti = kurullar.toplanti_olustur(donem=donem, organ="YK", kind=MeetingKind.AYLIK)
     yeni = kurullar.karar_taslagi_olustur(toplanti, kind=DecisionKind.YEDEK_CAGIRMA)
-    with pytest.raises(KararDurumuGecersiz, match="karar defteri ekranıyla"):
+    with pytest.raises(KararDurumuGecersiz, match="yalnız taslağı iptal eder"):
         kurullar.karar_durumu_yaz(yeni, DecisionStatus.KABUL_EDILDI)
     iptal = kurullar.karar_durumu_yaz(yeni, DecisionStatus.IPTAL)
     assert iptal.status == DecisionStatus.IPTAL
@@ -1714,12 +1750,36 @@ def _gorev_evraki_tckn(kod: str, tckn: str) -> None:
     assert tckn.encode() not in pdf
 
 
+def _yk_evraki_tckn(kod: str, tckn: str) -> None:
+    """`test_tckn_hicbir_belgede_yok`'un F3a-4a kolu: numara belgelerin basmadığı serbest metinlerdedir
+    (üyeliklerin dayanak notu, düşme ve sıra dışı çağrının gerekçesi)."""
+    gizli = f"Uydurma dayanak {tckn}"
+    k = yk_ortak.kurulum(gizli=gizli)
+    for uyelik in (k.temel.yk_asillar[0], k.yedek):
+        uyelikler.update_membership(uyelik, evidence_note=gizli)
+    kayit, _ = yk_ortak.uret(kod, k)
+    metinler = [kayit.content_json]
+    for bicim in kayit.formats:
+        bayt = _indir(f"/api/v1/oab/documents/{kayit.pk}/{str(bicim).lower()}/")
+        assert tckn.encode() not in bayt
+        metinler.append(" ".join(yk_ortak.metin_akisi(bayt, bicim)))
+    for satir in AuditTrail.objects.filter(action=AuditAction.BASIM):
+        assert set(satir.values) == {"kod", "sha256"}
+        metinler.append(satir.object_id)
+    for parca in metinler:
+        assert not _ONBIR_HANE.search(parca)
+        assert not _ONBIR_HANE.search(_duz(parca))
+
+
 @pytest.mark.parametrize("kod", [k for k in KATALOG_KABUL_KODLARI if k != "E63"])
 def test_docx_pdf_icerik_esdegerligi(kod: str) -> None:
     """Tasarım §10.5: kaydedilen iki dosyadan aynı kanonik metin akışı çıkar (gövde blokları belge
     sırasıyla, tablo hücreleri satır satır; PDF'te altlık ayıklanır; boşluk normalleştirilir);
     Word'de `w:caps` yok. Türkçe büyük harf: başlık `tr_upper`'dandır ("İ"), çıplak `.upper()` biçimi
-    çıktıda yoktur. Genel kurul belgeleri (F2 9. adım): `_gk_docx_pdf_esdegerligi`."""
+    çıktıda yoktur. Genel kurul belgeleri (F2 9. adım): `_gk_docx_pdf_esdegerligi`; F3a-4a: `_yk_bicim_esdegerligi`."""
+    if kod in yke.KODLAR:
+        _yk_bicim_esdegerligi(kod)
+        return
     if kod in gke.KODLAR:
         _gk_docx_pdf_esdegerligi(kod)
         return
@@ -1740,14 +1800,39 @@ def test_docx_pdf_icerik_esdegerligi(kod: str) -> None:
     assert "İ" in tr_upper(ad) and _duz(ad.upper()) not in _duz(pdf_metni)
 
 
-@pytest.mark.parametrize("kod", ["E01", "E03"])
+def _yk_bicim_esdegerligi(kod: str) -> None:
+    """Belgenin bütün biçimleri (PDF, varsa Word ve Excel) aynı metin akışını taşır. Word dosyası
+    saklanır, Excel saklanmaz; ikisi de basım ucundan alınır."""
+    kayit, _ = yk_ortak.uret(kod, yk_ortak.kurulum())
+    belge = evrak_servisi.yeniden_ciz(kayit)
+    beklenen = _duz("".join(evrak.metin_akisi(belge)))
+    pdf_metni = _metin(_dosya(kayit, "PDF"))
+    assert re.search(rf"OAB Defteri · {kod} · Sayfa 1\s*/\s*\d", pdf_metni)
+    pdf_akisi = _duz(_ALTLIK.sub("", pdf_metni))
+    assert _yinelenen_basliklari_ayikla(pdf_akisi, beklenen, belge) == beklenen
+    assert set(kayit.formats) == set(yke.BICIMLER[kod])
+    for bicim in kayit.formats:
+        if bicim != "PDF":
+            bayt = _indir(f"/api/v1/oab/documents/{kayit.pk}/{str(bicim).lower()}/")
+            assert _duz("".join(yk_ortak.metin_akisi(bayt, bicim))) == beklenen, bicim
+    assert {ek.mime for ek in kayit.ekler()} == {
+        evrak_servisi.BICIM_TURLERI[b] for b in kayit.formats if b in gke.SAKLANAN_BICIMLER
+    }
+    if kod != "E65":
+        assert _duz(tr_upper(yke.BELGE_ADLARI[kod])) in _duz(pdf_metni)
+
+
+@pytest.mark.parametrize("kod", ["E01", "E03", "E15"])
 def test_konum_kdt(kod: str) -> None:
     """§9.2: KDT gövdede, imza bloğunun hemen üstünde, 9 punto; başlıkta taslak ibaresi; altlıkta
     konum cümlesi yok."""
     from shared.tests.test_evrak import pdf_yazi_boyutlari
 
-    kurulum = ge_ortak.tam_kurulum()
-    belge, _ = gorev_evraki.KURUCULAR[kod](kurulum.donem)
+    if kod == "E15":
+        # Kararı deftere işlenmiş toplantıda da ibare ve konum cümlesi kalkmaz (plan F3 §4.1).
+        belge = yk_ortak.belge(kod)
+    else:
+        belge, _ = gorev_evraki.KURUCULAR[kod](ge_ortak.tam_kurulum().donem)
     (konum,) = [i for i, b in enumerate(belge.bloklar) if isinstance(b, evrak.KonumCumlesi)]
     assert belge.bloklar[konum] == evrak.KonumCumlesi(evrak.KDT)
     assert isinstance(belge.bloklar[konum + 1], evrak.Imza)
@@ -1759,6 +1844,37 @@ def test_konum_kdt(kod: str) -> None:
     assert konum_satirlari == {float(cizici_.KONUM_PUNTO)}
     altlik = [m for _s, m, _b in parcalar if m.startswith("OAB Defteri ·")]
     assert altlik and all(_ALTLIK.fullmatch(m) for m in altlik)
+
+
+@pytest.mark.parametrize("kod", ["E23"])
+def test_konum_dft(kod: str) -> None:
+    """Tasarım §9.2 DFT (md. 23/1, 23/2): konum cümlesi gövdede, imza bloğunun hemen üstünde, 9 punto;
+    metni BİREBİR; altlıkta konum cümlesi yok. Taslak ibaresi yoktur."""
+    from shared.tests.test_evrak import pdf_yazi_boyutlari
+
+    belge = yk_ortak.belge(kod)
+    (konum,) = [i for i, b in enumerate(belge.bloklar) if isinstance(b, evrak.KonumCumlesi)]
+    assert belge.bloklar[konum] == evrak.KonumCumlesi(evrak.DFT)
+    assert isinstance(belge.bloklar[konum + 1], evrak.Imza)
+    assert f'| **DFT** | "{evrak.DFT}" |' in _bolum("### 9.2 ", "### 9.3 ")
+    assert evrak.TASLAK_IBARESI not in _akis(belge)
+    parcalar = pdf_yazi_boyutlari(evrak.pdf_ciz(belge))
+    konum_satirlari = {b for _s, m, b in parcalar if len(m) > 30 and m in evrak.DFT}
+    assert konum_satirlari == {float(cizici_.KONUM_PUNTO)}
+    altlik = [m for _s, m, _b in parcalar if m.startswith("OAB Defteri ·")]
+    assert altlik and all(_ALTLIK.fullmatch(m) for m in altlik)
+
+
+def test_yk_evrakinin_konum_cumlesi_ve_dipnotu() -> None:
+    """Plan F3 §4.1: KDT yalnız E15'te, DFT yalnız E23'te; E16 ve E65'te konum cümlesi yok. Kişisel veri
+    dipnotu dördünde de var."""
+    k = yk_ortak.kurulum()
+    beklenen = {"E15": [evrak.KDT], "E16": [], "E23": [evrak.DFT], "E65": []}
+    for kod in yke.KODLAR:
+        belge = yk_ortak.belge(kod, k)
+        konumlar = [b.metin for b in belge.bloklar if isinstance(b, evrak.KonumCumlesi)]
+        assert konumlar == beklenen[kod], kod
+        assert belge.bloklar[-1] == evrak.Dipnot(evrak.KISISEL_VERI_DIPNOTU), kod
 
 
 def test_konum_kdt_e02_de_yok() -> None:
@@ -1792,6 +1908,10 @@ def test_konum_kdt_e02_de_yok() -> None:
         "E12",
         "E13",
         "E14",
+        "E15",
+        "E16",
+        "E23",
+        "E65",
     ],
 )
 def test_mudur_bloklari_yalniz_93_tablosunda(kod: str) -> None:
@@ -1803,6 +1923,12 @@ def test_mudur_bloklari_yalniz_93_tablosunda(kod: str) -> None:
     yoktur (`_e04_mudur_bloklari`)."""
     if kod == "E04":
         _e04_mudur_bloklari()
+        return
+    if kod in yke.KODLAR:
+        # Birliğin iç belgeleri ve kendi yazısı: müdür imza sahibi değildir.
+        belge = yk_ortak.belge(kod)
+        assert [g for _ad_, g in _imza_sahipleri(belge) if "Müdür" in g] == []
+        assert "örüldü" not in _akis(belge)
         return
     if kod[:3] in GENEL_KURUL_EVRAKI_II:
         _gk_ii_mudur_bloklari(kod)
@@ -1846,6 +1972,23 @@ def _indir(yol: str) -> bytes:
     yanit: Any = APIClient().get(yol)
     assert yanit.status_code == 200
     return b"".join(yanit.streaming_content)
+
+
+@pytest.mark.parametrize("kod", yke.KODLAR)
+def test_yk_evraki_yeniden_basim_icerik_ozeti_ayni(kod: str) -> None:
+    """`test_yeniden_basim_icerik_ozeti_ayni`'nin F3a-4a kolu: içerik JSON'dan geri kurulan belge aynı
+    özeti ve aynı nesneyi verir (E65'in gerçek kişi muhatabı dahil), sonradan değişen ad girmez."""
+    k = yk_ortak.kurulum()
+    kayit, _ = yk_ortak.uret(kod, k)
+    kisiler.update_person(k.yedek.person, first_name="Değişnur", ayni_kisi_degil=True)
+    geri = evrak_servisi.yeniden_ciz(kayit)
+    assert evrak.icerik_ozeti(geri) == kayit.content_sha256
+    assert evrak.belge_coz(evrak.kanonik_json(geri)) == geri
+    assert "Değişnur" not in _akis(geri)
+    yeni, _ = yk_ortak.uret(kod, k)
+    assert (yeni.version, yeni.status) == (2, DocumentStatus.GECERLI)
+    kayit.refresh_from_db()
+    assert kayit.status == DocumentStatus.YERINI_ALDI
 
 
 def test_yeniden_basim_icerik_ozeti_ayni() -> None:
@@ -1970,6 +2113,35 @@ def test_ilk_uc_evrak_pilot_esdegerligi() -> None:
                 assert karsilik in akis, (kod, sablon, karsilik)
         for ibare in PILOT_ALINMAYANLAR[kod]:
             assert ibare not in akis, (kod, ibare)
+
+
+def test_yk_evraki_pilot_esdegerligi() -> None:
+    """Pilot eşdeğerlik (tasarım §10.5; plan F3 §4.1): GNL-OAB-FR-007 ve 008'in bölüm ve alanları
+    `yk_evraki_ortak.PILOT`'ta ELLE yazılıdır; karşılığı belgededir ya da alınmama gerekçesi yazılıdır."""
+    k = yk_ortak.kurulum()
+    for kod, satirlar in yk_ortak.PILOT.items():
+        belge = yk_ortak.belge(kod, k)
+        akis = _akis(belge)
+        bolumler = [m for _s, m, _n in satirlar if m is not None and m[1:3] == ". "]
+        assert _alt_basliklar(belge) == bolumler, kod
+        for sablon, karsilik, gerekce in satirlar:
+            if karsilik is None:
+                assert gerekce.strip(), (kod, sablon)
+            else:
+                assert karsilik in akis, (kod, sablon, karsilik)
+        for ibare in yk_ortak.PILOT_ALINMAYANLAR[kod]:
+            assert ibare not in akis, (kod, ibare)
+
+
+def test_yk_evraki_metinleri_sozlukte_yazilidir() -> None:
+    """Sözlük §1 "Yönetim kurulu evrakı (F3)"; kaydedilen dosya adlarının kalıbı da oradadır."""
+    sozluk = _depo_dosyasi("docs/sozluk.md")
+    eksik = [m for m in yk_ortak.kullanici_metinleri() if f'**"{m}"**' not in sozluk]
+    assert eksik == []
+    for kod in yke.KODLAR:
+        donem = "-yyyy" if kod == "E23" else ""
+        assert f"`{yke.DOSYA_ADI_KOKLERI[kod]}{donem}_gg.aa.yyyy.pdf`" in sozluk, kod
+    assert evrak.DFT in sozluk
 
 
 def _gorev_evraki_metinleri() -> Iterator[str]:
@@ -3233,6 +3405,33 @@ def test_resmi_yazi_ryue_unsurlari(kod: str) -> None:
     son_tablo = [t for t in docx.tables if "Okul Müdürü" in t.rows[0].cells[-1].text][-1]
     sol, sag = son_tablo.rows[0].cells
     assert gke_ortak.MUDUR_IMZASI in sag.text and gke.UNVAN_YK_ADINA_BASKAN in sol.text
+
+
+def test_resmi_yazi_ryue_unsurlari_kisiye() -> None:
+    """E65 (birliğin gerçek kişiye yazısı): birlik antedi, sayı, tarih, konu (sonunda noktalama yok, md.
+    13/1), muhatap "Sayın Ad SOYAD" (md. 14/3; adres yok), bitiş "Bilgilerinize sunulur." (md. 16/12-e),
+    üst unvan (Birlik Başkanı) sağda (md. 17/11). Word'de paragraf girintisi 1,25 cm (md. 16/4)."""
+    k = yk_ortak.kurulum()
+    kayit, _ = yk_ortak.uret("E65", k)
+    belge = evrak_servisi.yeniden_ciz(kayit)
+    okul = SchoolConfig.load()
+    assert belge.antet == evrak.birlik_anteti(okul_adi=okul.school_name, ilce=okul.district)
+    bas = belge.bloklar[0]
+    assert type(bas) is evrak.KisiyeResmiYazi
+    assert bas.sayi and re.fullmatch(r"\d{2}\.\d{2}\.\d{4}", bas.tarih)
+    assert bas.konu[-1] not in ".,;:!?…" and bas.birim == ""
+    assert bas.muhatap == f"Sayın {_ad(k.yedek)}"
+    metinler = yk_ortak.paragraflar(belge)
+    assert metinler[-1] == "Bilgilerinize sunulur."
+    (imza,) = [b for b in belge.bloklar if isinstance(b, evrak.ResmiImza)]
+    hucreler = evrak.resmi_imza_hucreleri(imza)
+    assert [s.gorev if s is not None else "" for s in hucreler] == ["Sekreter", "Birlik Başkanı"]
+    docx = cizici_.ac(_dosya(kayit, "DOCX"))
+    girintiler = [
+        p.paragraph_format.first_line_indent for p in docx.paragraphs if p.text in set(metinler)
+    ]
+    assert len(girintiler) == len(metinler)
+    assert all(g is not None and round(g.cm, 2) == evrak.METIN_GIRINTISI_CM for g in girintiler)
 
 
 @pytest.mark.parametrize("kod", ["E12"])

@@ -671,7 +671,7 @@ def test_devralinan_iptali_genel_uctan_da_yalniz_yoneticinin() -> None:
 def test_karar_defteri_makami_noter_degilse_defter_basina_gerekce() -> None:
     """Md. 23/2 (karar defteri noterce, öteki defterler il/ilçe millî eğitim müdürlüğünce tasdik
     edilir); tasarım `OfficialBook`: "yanlış makamla kullanım — uyarı (defter başına bir toplu
-    gerekçe, O3)". F3'ün "deftere işlendi" işareti aynı defteri aynı kuralla yeniden denetler:
+    gerekçe, O3)". "Deftere işlendi" işareti (`kararlar.deftere_isle`) aynı defteri aynı kuralla yeniden denetler:
     açık satır ve gerekçe yerinde kalır, gerekçe yeniden sorulmaz."""
     donem = _ac()
 

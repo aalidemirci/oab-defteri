@@ -69,8 +69,8 @@ def toplanti_gunu_yaz(donem: OabTerm, metin: str) -> OabTerm:
     "YK aylık toplantı günü kuralı, ör. 'her ayın ilk salısı'"; plan F1c 10. adım notları: E01'in D
     bölümünün ilk satırı, "Aylık toplantı günü (md. 13/3)").
 
-    Serbest metindir, program bir kural koymaz ve denetlemez: md. 13/3 yalnız "ayda bir toplanır" der,
-    günü kurul belirler (doğrulanamayan hüküm koda girmez, altın kural 1). Boş metin kuralı siler (E01'de
+    Serbest metindir, program güne bir kural koymaz ve günü denetlemez: md. 13/3 yalnız "ayda bir
+    toplanır" der (ayın toplantısı `yk_toplantilari.aylik_toplantilar`'dadır), günü kurul belirler (doğrulanamayan hüküm koda girmez, altın kural 1). Boş metin kuralı siler (E01'de
     "………"). Dönem kilidi denetlenir (kapanmış, iptal ya da kural kopyası doğrulanamayan dönem yazılmaz).
     Aynı değer yazılırsa satır yazılmaz. Rolü uç kuralı daraltır (E01'i üretenler: program yöneticisi ve
     sekreter, `rol_izinleri`).

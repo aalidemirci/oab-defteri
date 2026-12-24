@@ -255,6 +255,7 @@ def test_secenekler_rolleri_nedenleri_ve_ikinci_yonetici_bilgisini_verir() -> No
         "uyelik_gerekli": False,
         "uyelikler": [],
         "organlara_yonlendir": False,
+        "gorev_bolumu_ac": False,
     }
     # Sınır engelinde (tek hesaplı rolde açık hesap) Organlar ekranına yönlendirilmez: çözüm hesabı
     # kapatmaktır, üye girmek değil.

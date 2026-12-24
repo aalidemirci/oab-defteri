@@ -5,7 +5,9 @@
 // çağrı, ¹) ve Denetleme Kurulunun md. 14/5 çağrısı (`audit-board-call`, ⁵; denetim raporu aynı istekte,
 // Yönetmeliğin 6. maddesine aykırılık işareti zorunlu — S6 (ii), sert). Olağanüstü genel kurulda çağrı
 // nedeni ve gündem girilir (md. 9/6); üyelerin başvurusunda başvuran ve üye sayısı (U12) ve başvuru
-// yazısının gelen evrak kaydı. Organlar → Denetleme Kurulu sekmesi aynı pencereyi kullanır.
+// yazısının gelen evrak kaydı. Yönetim kurulunun çağrısında kabul edilmiş genel kurul çağrısı kararı
+// seçilir; seçilmezse sunucu olağan genel kurulda gerekçe ister, karar sonradan bağlanır (F3 U34).
+// Organlar → Denetleme Kurulu sekmesi aynı pencereyi kullanır.
 
 import { useEffect, useState } from "react";
 
@@ -14,6 +16,8 @@ import TextField from "../../ui/TextField";
 import { gelenGidenApi } from "../gelen-giden-evrak/api";
 import type { EvrakKaydi } from "../gelen-giden-evrak/api";
 import { formatDate } from "../../lib/format";
+import { KARARSIZ_CAGRI_NOTU } from "../organlar/metinler";
+import { KararSecimi, useBaglanabilirKararlar } from "../organlar/ortak";
 import { genelKurulApi } from "./api";
 import type {
   Cagiran,
@@ -29,6 +33,7 @@ import {
   ALAN_BASVURU_YAZISI,
   ALAN_CAGIRAN,
   ALAN_CAGRI_GUNDEMI,
+  ALAN_CAGRI_KARARI,
   ALAN_CAGRI_NEDENI,
   ALAN_GUNDEM_MADDESI,
   ALAN_MD6_AYKIRILIK,
@@ -39,6 +44,7 @@ import {
   ALAN_UYE_SAYISI,
   BASVURU_YAZISI_YOK,
   CAGIRAN_TR,
+  CAGRI_KARARI_YOK,
   CAGRI_KAYDEDILDI,
   CAGRI_KAYDEDILEMEDI,
   CAGRI_NEDENI_GEREKLI,
@@ -108,6 +114,10 @@ export default function CagriPenceresi({
   const olaganustu = kurul.kind === "OLAGANUSTU";
   const dk = secenek?.yol === "dk";
   const basvuru = cagiran === "UYE_BASVURUSU";
+  // Yönetim kurulunun çağrısı bir karara dayanır; kararlar yalnız bu çağrıda okunur.
+  const ykCagrisi = cagiran === "YONETIM_KURULU" && kurul.term !== null;
+  const kararlar = useBaglanabilirKararlar(ykCagrisi ? kurul.term : null, "GK_CAGRISI");
+  const [karar, setKarar] = useState("");
 
   useEffect(() => {
     if (!basvuru) return;
@@ -179,6 +189,7 @@ export default function CagriPenceresi({
         called_by: olaganustu ? secenek.called_by : "",
         ...ortak,
         ...sayilar,
+        ...(ykCagrisi && karar ? { call_decision: Number(karar) } : {}),
         ...ek,
       });
     }
@@ -220,6 +231,17 @@ export default function CagriPenceresi({
             {ALAN_CAGIRAN}: {CAGIRAN_TR[secenek.called_by]}
           </p>
         )
+      )}
+
+      {ykCagrisi && (
+        <KararSecimi
+          etiket={ALAN_CAGRI_KARARI}
+          liste={kararlar}
+          deger={karar}
+          onDegis={setKarar}
+          bosMetin={CAGRI_KARARI_YOK}
+          yardim={olaganustu ? undefined : KARARSIZ_CAGRI_NOTU}
+        />
       )}
 
       {olaganustu && (

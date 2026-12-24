@@ -34,6 +34,7 @@ import {
   ADIM_SONRASI,
   ADIM_TOPLANTI,
   ADIM_TUTANAK,
+  ALAN_CAGRI_KARARI,
   ADLI_CIKTI_ACIKLAMASI,
   ADLI_CIKTI_BASLIGI,
   BIRLIK_DONEMI_YOK,
@@ -135,7 +136,13 @@ import {
   UYE_SAYISI_YARDIMI,
   YETER_SAYI_YOK_NOTU,
 } from "../../genel-kurul/metinler";
-import { SEKME_DK, SEKME_YK } from "../../organlar/metinler";
+import {
+  DUGME_CAGRI_KARARI_BAGLA,
+  KARAR_BAGLI,
+  KARAR_BAGSIZ,
+  SEKME_DK,
+  SEKME_YK,
+} from "../../organlar/metinler";
 import { useYetki } from "../../oturum/yetki";
 import {
   DONEM_ONAYI_BASLIGI,
@@ -314,6 +321,18 @@ export default function GenelKurul(bolum: BolumProps) {
         <strong>{MUDUR_YAZISI_BASLIGI}</strong> işi çıkar. Denetleme Kurulunun çağrısı Organlar
         ekranından yazılır (<Ekran to="/kilavuz#organlar">Organlar</Ekran>). Çağrı seçeneği olmayan
         hesapta düğme görünmez.
+      </p>
+      <p>
+        Genel kurulu yönetim kurulu çağırıyorsa çağrı penceresindeki{" "}
+        <strong>{ALAN_CAGRI_KARARI}</strong> alanında yönetim kurulunun çağrı kararı seçilir.
+        Kararın taslağı ve sonucu{" "}
+        <Ekran to="/kilavuz#yk-toplantilari">Yönetim Kurulu Toplantıları</Ekran> ekranında girilir;
+        yalnız kabul edilmiş ya da deftere işlenmiş çağrı kararı listeye gelir. Olağan genel kurulun
+        çağrısı karar bağlanmadan kaydedilirse program gerekçe ister. Ayrıntıda kararın durumu “
+        {KARAR_BAGLI}” ya da “{KARAR_BAGSIZ}” diye yazar.{" "}
+        {yetki.acik("karar_bagi_yazma")
+          ? `Bağlanmamış karar “${DUGME_CAGRI_KARARI_BAGLA}” düğmesiyle sonradan bağlanır; birlik dönemi açıkken tutanaktan sonra da bağlanabilir. Karar bir kez bağlanır.`
+          : "Bağlanmamış kararı sekreter sonradan bağlar."}
       </p>
       <p>
         Üyelerin başvurusunda {UYE_SAYISI_YARDIMI} {CAGRI_YAZISI_ACIKLAMASI} Bağlamayı program

@@ -47,6 +47,8 @@ import { YetkiSaglayici } from "./modules/oturum/yetki";
 import OrganlarPage from "./modules/organlar/OrganlarPage";
 import PanelPage from "./modules/pano/PanelPage";
 import TemsilcilerPage from "./modules/temsilciler/TemsilcilerPage";
+import DefterlerPage from "./modules/defterler/DefterlerPage";
+import YkToplantilariPage from "./modules/yonetim-kurulu/YkToplantilariPage";
 
 export default function App() {
   return (
@@ -87,11 +89,17 @@ export default function App() {
                   denetimleri `birlik_donemi_yazma`'ya bağlıdır. Geçiş Kurulumu gezinmede yoktur. */}
               <Route path="/birlik-donemi" element={<BirlikDonemiPage />} />
               <Route path="/birlik-donemi/gecis-kurulumu" element={<GecisKurulumuPage />} />
+              {/* Defterler (F3a-4b): karar defteri ve gelen-giden evrak defteri; her role okumaya açık,
+                  yazma `karar_defteri_yazma` ve `evrak_kaydi` yeteneklerinde. Gezinmede yoktur. */}
+              <Route path="/birlik-donemi/defterler" element={<DefterlerPage />} />
               {/* Genel Kurul ve Gelen-Giden Evrak (F2 11b): her role okumaya açık (M3, M10); yazma
                   denetimleri yeteneklere bağlıdır (genel kurul yazma, çağrı, evrak, dosya eki, müdürün
                   ve Denetleme Kurulunun yazıları, evrak kaydı). */}
               <Route path="/genel-kurul" element={<GenelKurulPage />} />
               <Route path="/gelen-giden-evrak" element={<GelenGidenEvrakPage />} />
+              {/* Yönetim kurulunun toplantıları ve kararları (F3a-4b; M4): her role okumaya açık; yazma
+                  `yk_toplanti_yazma`, `karar_defteri_yazma` ve `yk_toplanti_evraki` yeteneklerinde. */}
+              <Route path="/yk-toplantilari" element={<YkToplantilariPage />} />
               {/* Öğretmen ve diğer personel sicili, e-Okul içe aktarma, birlik kişileri. */}
               <Route path="/kisiler" element={<KisilerPage />} />
               {/* Organlar ve Temsilciler (F1c 11. adım): her role okumaya açık (M2; Denetleme Kurulunun

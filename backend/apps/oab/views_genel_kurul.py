@@ -42,6 +42,7 @@ from apps.oab.models import (
     AssemblyMeeting,
     AssemblyMinutes,
     AssemblyStatus,
+    BoardDecision,
     BookKind,
     DocumentDirection,
     DocumentFormat,
@@ -53,7 +54,12 @@ from apps.oab.models import (
     OrganType,
     TermStatus,
 )
-from apps.oab.serializers import IptalSerializer, OabTermSerializer, OrganMembershipSerializer
+from apps.oab.serializers import (
+    CagriKarariBagiSerializer,
+    IptalSerializer,
+    OabTermSerializer,
+    OrganMembershipSerializer,
+)
 from apps.oab.serializers_genel_kurul import (
     TUTANAK_ALANLARI,
     AdaySerializer,
@@ -92,9 +98,11 @@ from apps.oab.services import (
     gelen_giden_evrak,
     genel_kurul,
     genel_kurul_evraki,
+    kararlar,
     uyum,
+    yonetim_kurulu_evraki,
 )
-from apps.oab.views import _donemler, _hizmet_hatalari
+from apps.oab.views import _defter_durumu, _defteri_duzelt, _donemler, _hizmet_hatalari
 from apps.okul import denetim_izi, rol_izinleri
 from apps.okul.models import Attachment, SchoolConfig
 from apps.okul.oturum import yazar
@@ -109,6 +117,7 @@ _EK_SAHIPLERI: dict[str, rol_izinleri.Satir] = {
     denetim_izi.model_etiketi(AgendaItem): rol_izinleri.Satir.M3,
     denetim_izi.model_etiketi(Announcement): rol_izinleri.Satir.M3,
     denetim_izi.model_etiketi(DocumentRecord): rol_izinleri.Satir.M10,
+    denetim_izi.model_etiketi(BoardDecision): rol_izinleri.Satir.M4,
 }
 #: İndirilen ekin dosya adının kökü (sözlük §3 "Kaydedilen dosya adı": belge adı + kapsam + tarih).
 #: Özgün ad kişi adı taşıyabilir (`Attachment.original_name`, şifreli): yalnız ekin üst bilgisinde
@@ -120,6 +129,7 @@ _EK_DOSYA_ADI_KOKLERI: dict[str, str] = {
 }
 _GENEL_KURUL_EKI_KOKU = "Genel-Kurul-Dosya-Eki"
 _ILAN_KANITI_KOKU = "İlan-Kanıtı"
+_KARAR_SAYFASI_KOKU = "Karar-Defteri-Sayfası"
 _EVRAK_EKI_KOKU = "Gelen-Giden-Evrak-Eki"
 #: Kullanıcı ekinin türünden uzantı (kabul edilen türler PDF, JPEG, PNG; `dosya_sifreleme`).
 _EK_UZANTILARI: dict[str, str] = {
@@ -497,7 +507,7 @@ def _gundem(veri: dict[str, Any]) -> list[genel_kurul.GundemMaddesi]:
 
 
 class AssemblyCallView(APIView):
-    """Çağrı: yönetim kurulu (sekreter; S1: karar bağı F3'e dek uyarı + gerekçe), başkanın md. 13/8
+    """Çağrı: yönetim kurulu (sekreter; S1, U34: karar bağının yokluğu uyarı + gerekçe), başkanın md. 13/8
     çağrısı, üyelerin yazılı başvurusu (program yöneticisi; başvuran ve üye sayısı, gelen evrak bağı).
     Rol çağırana göre serviste daraltılır (`genel_kurul.CAGIRAN_ROLLERI`)."""
 
@@ -555,6 +565,20 @@ class AssemblyAuditBoardCallView(APIView):
                 gerekce=gerekce,
                 **veri,
             )
+        return _sonuc(sonuc)
+
+
+class AssemblyCallDecisionView(APIView):
+    """Kararsız çağrılmış genel kurula yönetim kurulunun çağrı kararının bağlanması (sekreter; plan F3 U34)."""
+
+    def post(self, request: Request, pk: int) -> Response:
+        kurul = _kurul(pk)
+        govde = CagriKarariBagiSerializer(data=request.data)
+        govde.is_valid(raise_exception=True)
+        veri = dict(govde.validated_data)
+        gerekce = _gerekce(veri)
+        with _hizmet_hatalari():
+            sonuc = genel_kurul.cagri_kararini_bagla(kurul, **veri, gerekce=gerekce)
         return _sonuc(sonuc)
 
 
@@ -1221,6 +1245,7 @@ def _defter(defter: OfficialBook) -> dict[str, Any]:
         "certification_no": defter.certification_no,
         "page_count": defter.page_count,
         "opened_on": _gun(defter.opened_on),
+        "closed_on": _gun(defter.closed_on),
         "last_no_before_program": defter.last_no_before_program,
         "siradaki_no": gelen_giden_evrak.beklenen_kayit_no(defter, bugun.year),
     }
@@ -1269,9 +1294,25 @@ class DocumentBookListView(APIView):
     def post(self, request: Request) -> Response:
         govde = EvrakDefteriSerializer(data=request.data)
         govde.is_valid(raise_exception=True)
+        veri = dict(govde.validated_data)
+        gerekce = _gerekce(veri)
         with _hizmet_hatalari():
-            defter = gelen_giden_evrak.evrak_defteri_olustur(**dict(govde.validated_data))
+            defter = gelen_giden_evrak.evrak_defteri_olustur(**veri, gerekce=gerekce)
         return Response(_defter(defter), status=status.HTTP_201_CREATED)
+
+
+class DocumentBookDetailView(APIView):
+    """Gelen-giden evrak defterinin tasdik bilgisi, sayfa sayısı ve açılış günü (F3a-3)."""
+
+    def patch(self, request: Request, pk: int) -> Response:
+        return Response(_defter(_defteri_duzelt(request, pk, BookKind.GELEN_GIDEN_EVRAK_DEFTERI)))
+
+
+class DocumentBookStatusView(APIView):
+    """Gelen-giden evrak defterinin durumu: doldu, arşivde ya da iptal (F3a-3)."""
+
+    def post(self, request: Request, pk: int) -> Response:
+        return Response(_defter(_defter_durumu(request, pk, BookKind.GELEN_GIDEN_EVRAK_DEFTERI)))
 
 
 class DocumentRecordListView(APIView):
@@ -1325,12 +1366,14 @@ class DocumentRecordAttachmentsView(APIView):
 
 
 class DocumentOutgoingRecordView(APIView):
-    """Programın ürettiği giden yazının (E12) evrak kaydı: GET öneri (yazmaz), POST kullanıcının onayıyla
-    kayıt (plan F2 §7 U20; E12 kendiliğinden kaydedilmez). İkinci kayıt uyarı + gerekçedir (AS-49)."""
+    """Programın ürettiği giden yazının (E12, E65) evrak kaydı: GET öneri (yazmaz), POST kullanıcının
+    onayıyla kayıt (plan F2 §7 U20, F3 §7 U39; kendiliğinden kaydedilmez). İkinci kayıt uyarı + gerekçedir (AS-49)."""
 
     def get(self, request: Request, pk: int) -> Response:
         kayit = get_object_or_404(GeneratedDocument.objects.all(), pk=pk)
         with _hizmet_hatalari():
+            if kayit.doc_type == yonetim_kurulu_evraki.E65:
+                return Response(yonetim_kurulu_evraki.giden_kayit_onerisi(kayit))
             return Response(genel_kurul_evraki.giden_kayit_onerisi(kayit))
 
     def post(self, request: Request, pk: int) -> Response:
@@ -1356,6 +1399,13 @@ def _ek_indirme_adi(ek: Attachment) -> str:
     if sahip == denetim_izi.model_etiketi(AgendaItem):
         tur = AgendaItem.objects.filter(pk=int(ek.owner_id)).values_list("kind", flat=True).first()
         kok = _EK_DOSYA_ADI_KOKLERI.get(str(tur), _GENEL_KURUL_EKI_KOKU)
+    elif sahip == denetim_izi.model_etiketi(BoardDecision):
+        no = (
+            BoardDecision.objects.filter(pk=int(ek.owner_id))
+            .values_list("decision_no", flat=True)
+            .first()
+        )
+        kok = _KARAR_SAYFASI_KOKU if no is None else f"{_KARAR_SAYFASI_KOKU}-{no}"
     elif sahip == denetim_izi.model_etiketi(DocumentRecord):
         kayit = (
             DocumentRecord.objects.filter(pk=int(ek.owner_id)).values("year", "record_no").first()
@@ -1370,8 +1420,23 @@ def _ek_indirme_adi(ek: Attachment) -> str:
     return f"{ad}.{uzanti}" if uzanti else ad
 
 
+class DecisionPagePhotoView(APIView):
+    """Defterde yazılı kararın sayfa fotoğrafı (isteğe bağlı; sekreter, ²; F3a-3)."""
+
+    permission_classes = [RequiresAdminPassword]
+
+    def post(self, request: Request, pk: int) -> Response:
+        karar = get_object_or_404(BoardDecision.objects.all(), pk=pk)
+        govde = DosyaSerializer(data=request.data)
+        govde.is_valid(raise_exception=True)
+        dosya = govde.validated_data["file"]
+        with _hizmet_hatalari(), _ek_yazma_hatalari():
+            ek = kararlar.sayfa_fotografi_ekle(karar, dosya.read(), dosya_adi=dosya.name or "")
+        return Response(_ek(ek), status=status.HTTP_201_CREATED)
+
+
 class AttachmentDownloadView(APIView):
-    """Genel kurulun dosya eki, ilanın kanıtı ya da evrak kaydının eki: sahibin satırını okuyan rol
+    """Genel kurulun dosya eki, ilanın kanıtı, kararın sayfa fotoğrafı ya da evrak kaydının eki: sahibin satırını okuyan rol
     indirir. Başka sahibin eki (üretilen evrak dahil; o basım yolundadır) 404. HEAD dosya vermez (405)."""
 
     def get(self, request: Request, pk: int) -> Any:

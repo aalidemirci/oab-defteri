@@ -22,6 +22,10 @@ alanla genişler; F1c belgeleri ikisini boş yazar, davranışları değişmez. 
 başınadır (`uq_generateddocument_surum` değişmez). Evrak kodu kip eki almaz (`EVRAK_KODU`). Adlı kip
 veli adı taşır: `personal_list` doğrudur (kısıt).
 
+DÖNEM ANAHTARI (`period_key`; plan F3 §7 U22; F3a-4a): konusu dönemden bağımsız olup takvim yılı ya da
+ayı başına üretilen belgeleri ayırır (E23: defter + `yyyy`; E19: banka hesabı + `yyyy-aa`). Aynı kısıta
+ve aynı süzgece girer; öteki belgelerde boştur.
+
 VELİ ADI TAŞIYAN BELGE (R9; `personal_list`): program dosyasını ve içerik JSON'unu saklamaz —
 `content_json` boştur (veritabanı kısıtı), dosya deposu bu sahibe ek yazmaz; satırda tür, tarih, satır
 sayısı ve özet durur. Hesap teslim pusulasının (E63) dosyası saklanmaz, yalnız içerik JSON'u.
@@ -56,6 +60,8 @@ from shared.crypto import EncryptedTextField
 
 #: Evrak kataloğu kodu (tasarım §9.5: E01…E79); denetim izinin `BASIM` deseniyle aynı biçim.
 EVRAK_KODU = re.compile(r"E\d{2}")
+#: Dönem anahtarının biçimi: takvim yılı ya da ayı (modül başlığı "DÖNEM ANAHTARI").
+DONEM_ANAHTARI = re.compile(r"[0-9]{4}(-(0[1-9]|1[0-2]))?")
 #: Yazıldıktan sonra değişebilen alanlar (modül başlığı "DEĞİŞMEZLİK").
 DEGISEBILEN_ALANLAR: frozenset[str] = frozenset(
     {"status", "wet_signed_on", "updated_at", "updated_by"}
@@ -85,6 +91,7 @@ class GeneratedDocument(OabBaseModel):
         "subject_id",
         "variant",
         "meeting",
+        "period_key",
         "term",
         "version",
         "formats",
@@ -107,6 +114,7 @@ class GeneratedDocument(OabBaseModel):
         "subject_id",
         "variant",
         "meeting",
+        "period_key",
         "term",
         "version",
         "formats",
@@ -135,6 +143,8 @@ class GeneratedDocument(OabBaseModel):
     meeting = models.CharField(
         "toplantı", max_length=8, choices=AssemblyMeeting.choices, blank=True, default=""
     )
+    #: Dönem anahtarı (modül başlığı "Dönem anahtarı"); dönemi olmayan belgelerde boş.
+    period_key = models.CharField("dönem anahtarı", max_length=7, blank=True, default="")
     term = models.ForeignKey(
         "oab.OabTerm",
         on_delete=models.PROTECT,
@@ -223,10 +233,17 @@ class GeneratedDocument(OabBaseModel):
                 fields=["doc_type", "subject_type", "subject_id", "version"],
                 name="uq_generateddocument_surum",
             ),
-            # Aynı konunun aynı evrakında, kip ve toplantı başına tek geçerli kayıt (yeniden üretim
-            # öncekinin yerini alır; U34).
+            # Aynı konunun aynı evrakında, kip, toplantı ve dönem anahtarı başına tek geçerli kayıt
+            # (yeniden üretim öncekinin yerini alır; F2 U34, F3 U22).
             models.UniqueConstraint(
-                fields=["doc_type", "subject_type", "subject_id", "variant", "meeting"],
+                fields=[
+                    "doc_type",
+                    "subject_type",
+                    "subject_id",
+                    "variant",
+                    "meeting",
+                    "period_key",
+                ],
                 condition=Q(status=DocumentStatus.GECERLI),
                 name="uq_generateddocument_gecerli",
             ),
@@ -251,6 +268,8 @@ class GeneratedDocument(OabBaseModel):
             *AssemblyMeeting.values,
         ):
             raise EvrakKaydiGecersiz("Evrakın kipi ya da toplantısı geçersiz.")
+        if self.period_key and not DONEM_ANAHTARI.fullmatch(self.period_key):
+            raise EvrakKaydiGecersiz("Evrakın dönem anahtarı geçersiz.")
         bicimler = self.formats
         if (
             not isinstance(bicimler, list)
