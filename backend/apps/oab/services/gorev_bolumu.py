@@ -415,6 +415,9 @@ def yk_gorev_bolumu(
         katilim=katilim,
         gerekce=gerekce,
     )
+    kurullar.gorev_bolumundeki_gorevleri_sakla(
+        toplanti, atamalar, butun_gorevler=set(atamalar) == YK_GOREVLERI
+    )
     yazilanlar = _gorevleri_dagit(donem, OrganType.YONETIM_KURULU, atamalar)
     hesap_baglari.onceki_donem_hesaplarini_askiya_al(donem, OrganType.YONETIM_KURULU)
     karar = kurullar.karar_taslagi_olustur(
@@ -495,6 +498,7 @@ def dk_gorev_bolumu(
         katilim=katilim,
         gerekce=gerekce,
     )
+    kurullar.gorev_bolumundeki_gorevleri_sakla(toplanti, atamalar, butun_gorevler=True)
     yazilanlar = _gorevleri_dagit(donem, OrganType.DENETLEME_KURULU, atamalar)
     hesap_baglari.onceki_donem_hesaplarini_askiya_al(donem, OrganType.DENETLEME_KURULU)
     # Başkan tekilliği (hesap bütünlüğü; md. 14/1 "bir başkan"): önceki başkan üye oldu, sayım teyittir.

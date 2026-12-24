@@ -31,7 +31,15 @@ from apps.oab.models import (
     SeatType,
 )
 from apps.oab.services import evrak as evrak_servisi
-from apps.oab.services import gelen_giden_evrak, kararlar, kisiler, kurullar, uyelik_gecisleri, uyum
+from apps.oab.services import (
+    gelen_giden_evrak,
+    gorev_bolumu,
+    kararlar,
+    kisiler,
+    kurullar,
+    uyelik_gecisleri,
+    uyum,
+)
 from apps.oab.services import yonetim_kurulu_evraki as yke
 from apps.oab.services.gorev_evraki import BOS, UYARI_GOREV_BOS
 from apps.oab.tests import uyelik_ortak as o
@@ -152,6 +160,127 @@ def test_e15_uyeler_gorev_sirasindadir() -> None:
     assert [gorev for _ad, gorev in yk.imzalar(b)] == beklenen
 
 
+def _ikinci_gorev_bolumu(k: ge_ortak.Kurulum, gun: date) -> None:
+    """Muhasip sekreter, sekreter muhasip olur; başkan ve yardımcısı değişmez."""
+    a = k.yk_asillar
+    o.yk_gorev_bolumu(
+        k.donem,
+        {
+            MembershipRole.BASKAN: a[0],
+            MembershipRole.BASKAN_YARDIMCISI: a[1],
+            MembershipRole.MUHASIP: a[3],
+            MembershipRole.SEKRETER: a[2],
+        },
+        gun=gun,
+        gerekce="Uydurma gerekçe.",
+    )
+
+
+def _e15_gorevleri(
+    toplanti: BoardMeeting,
+) -> tuple[dict[str, str], dict[str, str], tuple[str, ...]]:
+    """Katılım tablosunun ve imza alanının (kişi → görev) eşlemi ile basım uyarıları."""
+    b, uyarilar = _sekreterle(yke.E15, toplanti)
+    tablo = {s[1]: s[0] for s in yk.tablolar(b)[1].satirlar}
+    return tablo, dict(yk.imzalar(b)), uyarilar
+
+
+def test_e15_gorevi_toplantidaki_gorevdir() -> None:
+    """Sonraki görev bölümü önceki toplantının belgesini değiştirmez; görev bölümü toplantısının kendi
+    belgesinde o toplantıda verilen görev basılır. Katılım düzeltmesi saklanan görevi ezmez."""
+    k = ge_ortak.tam_kurulum()
+    a = k.yk_asillar
+    toplanti = yk.aylik_toplanti(k, a, date(2026, 11, 3), {})
+    yk.karar(toplanti, DecisionKind.OLAGAN, "Uydurma karar.")
+    _ikinci_gorev_bolumu(k, date(2026, 11, 10))
+    kurullar.katilim_yaz(toplanti, a[2], present=False, excused=True)
+    kurullar.katilim_yaz(toplanti, a[2], present=True)
+
+    tablo, imza, uyarilar = _e15_gorevleri(toplanti)
+    assert (tablo[yk.ad(a[2])], tablo[yk.ad(a[3])]) == ("Muhasip", "Sekreter")
+    assert (imza[yk.ad(a[2])], imza[yk.ad(a[3])]) == ("Muhasip", "Sekreter")
+    assert uyarilar == ()
+
+    bolum = BoardMeeting.objects.get(
+        term=k.donem, organ="YK", kind=MeetingKind.GOREV_BOLUMU, held_at=o.saat(date(2026, 11, 10))
+    )
+    tablo, _imza, uyarilar = _e15_gorevleri(bolum)
+    assert (tablo[yk.ad(a[2])], tablo[yk.ad(a[3])]) == ("Sekreter", "Muhasip")
+    assert yke.UYARI_GOREV_BILINMIYOR not in uyarilar
+
+
+def test_e15_gorevi_saklanmamis_eski_toplanti() -> None:
+    """Alan eklenmeden önceki kayıt: sonra görev bölümü yapılmadıysa üyelikteki görev basılır, yapıldıysa
+    "………" basılır ve uyarılır."""
+    k = ge_ortak.tam_kurulum()
+    a = k.yk_asillar
+    toplanti = yk.aylik_toplanti(k, a, date(2026, 11, 3), {})
+    yk.karar(toplanti, DecisionKind.OLAGAN, "Uydurma karar.")
+    toplanti.attendances.update(role="")
+    tablo, _imza, uyarilar = _e15_gorevleri(toplanti)
+    assert tablo[yk.ad(a[0])] == "Başkan" and uyarilar == ()
+
+    _ikinci_gorev_bolumu(k, date(2026, 11, 10))
+    tablo, imza, uyarilar = _e15_gorevleri(toplanti)
+    assert set(tablo.values()) == set(imza.values()) == {BOS}
+    assert uyarilar == (yke.UYARI_GOREV_BILINMIYOR,)
+
+
+def test_gec_girilen_toplanti_ve_gec_girilen_gorev_bolumu() -> None:
+    """Görev bölümünden sonra girilen eski toplantının görevi bilinmez; geç girilen görev bölümü
+    kendisinden sonra yapılmış toplantının görevlerini yeniler, öncekine dokunmaz."""
+    k = ge_ortak.tam_kurulum()
+    a = k.yk_asillar
+    once = yk.aylik_toplanti(k, a, date(2026, 11, 3), {})
+    sonra = yk.aylik_toplanti(k, a, date(2026, 11, 20), {})
+    _ikinci_gorev_bolumu(k, date(2026, 11, 10))
+    gec = yk.aylik_toplanti(k, a, date(2026, 11, 5), {})
+
+    def gorev(toplanti: BoardMeeting) -> str:
+        return str(toplanti.attendances.get(membership=a[2]).role)
+
+    assert (gorev(once), gorev(sonra), gorev(gec)) == ("MUHASIP", "SEKRETER", "")
+
+
+def _gorevler(toplanti: BoardMeeting) -> list[str]:
+    return [str(s.role) for s in toplanti.attendances.order_by("membership_id")]
+
+
+def _baskani_degistir(k: ge_ortak.Kurulum, uye: OrganMembership, gun: date) -> BoardMeeting:
+    """Yalnız başkanın değiştiği görev bölümü; toplantıya o gün görevdeki bütün asıllar katılır."""
+    with o.rol_olarak(AccountRole.SEKRETER):
+        return gorev_bolumu.yk_gorev_bolumu(
+            term=k.donem,
+            held_at=o.saat(gun),
+            gorevler={MembershipRole.BASKAN: uye},
+            katilim=[kurullar.KatilimSatiri(uyelik=u, present=True) for u in k.yk_asillar],
+            gerekce=GEREKCE,
+        ).toplanti
+
+
+def test_gec_girilen_kismi_gorev_bolumu_sonraki_gorevleri_tasimaz() -> None:
+    """Sonraki görev bölümü kayıtlıyken geç girilen, yalnız başkanı değiştiren görev bölümü: aradaki
+    toplantıda öteki üyeler o günkü görevinde kalır; kendi satırında bilinmeyen görev boştur."""
+    k = ge_ortak.tam_kurulum()
+    a = k.yk_asillar
+    ara = yk.aylik_toplanti(k, a, date(2026, 11, 20), {})
+    _ikinci_gorev_bolumu(k, date(2026, 12, 1))
+    bolum = _baskani_degistir(k, a[4], date(2026, 11, 10))
+    assert _gorevler(ara) == ["UYE", "BASKAN_YARDIMCISI", "MUHASIP", "SEKRETER", "BASKAN"]
+    assert _gorevler(bolum) == ["", "", "", "", "BASKAN"]
+
+
+def test_gec_girilen_gorev_bolumunde_onceki_baskan_dusmus() -> None:
+    """Görevi devreden üye bu arada düşmüşse de toplantıda tek başkan vardır."""
+    k = ge_ortak.tam_kurulum()
+    a = k.yk_asillar
+    ara = yk.aylik_toplanti(k, a, date(2026, 11, 20), {})
+    _dusur(a[0], DropKind.ISTIFA, date(2026, 11, 25))
+    bolum = _baskani_degistir(k, a[4], date(2026, 11, 10))
+    beklenen = ["UYE", "BASKAN_YARDIMCISI", "MUHASIP", "SEKRETER", "BASKAN"]
+    assert _gorevler(ara) == _gorevler(bolum) == beklenen
+
+
 def test_e15_duzeltme_serh_ve_sakat_karar() -> None:
     k = yk.kurulum()
     ikinci = yk.aylik_toplanti(
@@ -255,6 +384,29 @@ def test_e16_gorevde_olmayanin_satiri_kalir_sayilmaz() -> None:
     adlar = [s[1] for s in yk.tablolar(b)[1].satirlar]
     assert yke.GOREVDE_DEGIL.format(ad=yk.ad(k.yk_asillar[4])) in adlar
     assert yk.ad(k.yk_asillar[4]) not in {ad for ad, _g in yk.imzalar(b)}
+
+
+def test_e16_yeniden_secilen_kisi_tek_satirdir() -> None:
+    """Olağanüstü seçimle düşüp aynı seçimde yeniden seçilen kişinin iki üyeliği tek satırda birleşir."""
+    k = ge_ortak.tam_kurulum()
+    secim = date(2026, 11, 20)
+    yk.aylik_toplanti(k, k.yk_asillar, date(2026, 11, 3), {})
+    OrganMembership.objects.filter(pk__in=[u.pk for u in (*k.yk_asillar, *k.yk_yedekler)]).update(
+        status="DUSTU", end_date=secim, drop_kind=DropKind.OLAGANUSTU_GK_SECIMI
+    )
+    yeni = [o.secilmis(k.donem, start_date=secim) for _ in range(5)]
+    # Yeniden seçilme genel kurul akışındandır; burada kişi ORM'le bağlanır.
+    OrganMembership.objects.filter(pk=yeni[0].pk).update(
+        person=k.yk_asillar[0].person, assembly=o.olaganustu_genel_kurul(k.donem)
+    )
+    yeni[0] = OrganMembership.objects.get(pk=yeni[0].pk)
+    yk.aylik_toplanti(k, yeni, date(2026, 12, 1), {})
+    b, uyarilar = _sekreterle(yke.E16, k.donem)
+    satirlar = yk.tablolar(b)[1].satirlar
+    (satir,) = [s for s in satirlar if s[0] == yk.ad(yeni[0])]
+    assert satir[-2:] == (yke.KATILDI, yke.KATILDI)
+    assert len(satirlar) == 9
+    assert yke.UYARI_KATILIM_EKSIK not in uyarilar
 
 
 def test_e16_toplantisi_olmayan_donem_ve_md_13_8() -> None:

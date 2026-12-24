@@ -46,6 +46,7 @@ from apps.oab.models._base import (
     DecisionStatus,
     MeetingKind,
     MeetingStatus,
+    MembershipRole,
     OabBaseModel,
     OrganType,
 )
@@ -331,9 +332,20 @@ class BoardMeeting(OabBaseModel):
 
 
 class BoardMeetingAttendance(OabBaseModel):
-    """Bir üyenin bir toplantıdaki katılımı (tasarım §5.2.4; §12.A AYNEN). Özrün nedeni tutulmaz."""
+    """Bir üyenin bir toplantıdaki katılımı (tasarım §5.2.4; §12.A AYNEN). Özrün nedeni tutulmaz.
 
-    IZ_DEGER_ALANLARI: ClassVar[tuple[str, ...]] = ("meeting", "membership", "present", "excused")
+    `role` üyenin o toplantıdaki görevidir: üyelikteki görev sonraki görev bölümünde değişir, toplantının
+    belgesi (E15) değişmez. Toplantının sonucu yazılırken konur (`services.kurullar`); boş, görevin
+    bilinmediğidir (alan eklenmeden önceki kayıt; toplantıdan sonraki bir görev bölümünün ardından girilen
+    sonuç)."""
+
+    IZ_DEGER_ALANLARI: ClassVar[tuple[str, ...]] = (
+        "meeting",
+        "membership",
+        "present",
+        "excused",
+        "role",
+    )
     IZ_OZET_ALANLARI: ClassVar[tuple[str, ...]] = (
         "created_at",
         "created_by",
@@ -343,6 +355,7 @@ class BoardMeetingAttendance(OabBaseModel):
         "membership",
         "present",
         "excused",
+        "role",
     )
     IZ_DURUM_ALANLARI: ClassVar[tuple[str, ...]] = ()
     #: Dönemi toplantısındandır (`AuditTrail.term`).
@@ -363,6 +376,14 @@ class BoardMeetingAttendance(OabBaseModel):
     present = models.BooleanField("katıldı")
     #: Katılmayanda anlamlıdır: yalnız özürsüz devamsızlık sayılır (md. 13/6; F3).
     excused = models.BooleanField("özürlü", default=False)
+    #: Toplantı günündeki görev; boş dize "bilinmiyor"dur (sınıf notu).
+    role = models.CharField(
+        "toplantıdaki görevi",
+        max_length=20,
+        choices=MembershipRole.choices,
+        blank=True,
+        default="",
+    )
 
     class Meta:
         verbose_name = "toplantı katılımı"

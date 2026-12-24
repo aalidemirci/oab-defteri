@@ -201,6 +201,7 @@ from apps.oab.models import (
     GeneralAssembly,
     GeneratedDocument,
     MeetingStatus,
+    MembershipStatus,
     OabPerson,
     OabTerm,
     OfficialBook,
@@ -1340,11 +1341,27 @@ def _kural_aciklamasi(kural_id: str, donem: OabTerm, gun: date) -> str:
         return ""
 
 
+def _biten_uyeligin_satirlarini_at(satirlar: list[ComplianceItem]) -> list[ComplianceItem]:
+    """Düşmüş ya da iptal edilmiş üyeliğin eksik bilgisi tamamlanacak iş değildir: satır kayıtta kalır,
+    listede ve sayımda görünmez."""
+    uyelik = denetim_izi.model_etiketi(OrganMembership)
+    biten = {
+        str(pk)
+        for pk in OrganMembership.objects.filter(
+            pk__in=_sayilar(s.subject_id for s in satirlar if s.subject_type == uyelik),
+            status__in=(MembershipStatus.DUSTU, MembershipStatus.IPTAL),
+        ).values_list("pk", flat=True)
+    }
+    return [s for s in satirlar if s.subject_type != uyelik or s.subject_id not in biten]
+
+
 def _tamamlanacaklar(donem: OabTerm, rol: str | None, gun: date) -> list[dict[str, Any]]:
-    satirlar = list(
-        ComplianceItem.objects.filter(
-            term=donem, kind=ComplianceKind.EKSIK, resolved_at__isnull=True
-        ).order_by("pk")
+    satirlar = _biten_uyeligin_satirlarini_at(
+        list(
+            ComplianceItem.objects.filter(
+                term=donem, kind=ComplianceKind.EKSIK, resolved_at__isnull=True
+            ).order_by("pk")
+        )
     )
     organlar = _konu_organlari(satirlar)
     kurullar = _konu_kurullari(satirlar)

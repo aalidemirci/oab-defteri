@@ -18,9 +18,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "./api";
 import {
   KILIT_KAPISI_OLAYI,
+  kilitDurumunuSifirla,
   kilitlendi,
   oturumAcikSan,
   oturumAcikSaniliyor,
+  oturumHesabiniYaz,
   pencereIcerigi,
   yenidenYuklemeIstendi,
 } from "./kilit";
@@ -185,6 +187,92 @@ describe("kilit ekranından açılış pencereyi yeniden yükler", () => {
     fetchHep(status, govde);
     await expect(kilidiAc({ hesap: "h-1", parola: "yanlis" })).rejects.toBeTruthy();
     expect(yuklemeSayisi()).toBe(0);
+  });
+});
+
+describe("hesap değişince Genel Bakış açılır", () => {
+  const AC = { hesap: "h-1", parola: "Deneme-Parola-1" };
+
+  /** Kilitlenmeden sonra gerçek yeniden yüklemeyi taklit eder: modül belleği gider, geçmiş kalır. */
+  function kilitle(hesapId: string | null) {
+    window.history.replaceState({ idx: 3 }, "", "/organlar?sekme=dk");
+    kilitDurumunuSifirla();
+    oturumHesabiniYaz(hesapId);
+    kilitlendi("elle");
+    kilitDurumunuSifirla();
+  }
+  const adres = () => window.location.pathname + window.location.search;
+
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("aynı hesap kaldığı ekrana döner; yönlendiricinin durumu korunur", async () => {
+    kilitle("h-1");
+    expect(window.history.state).toMatchObject({ idx: 3 });
+    fetchHep(200, ACIK);
+    await kilidiAc(AC);
+    expect(adres()).toBe("/organlar?sekme=dk");
+  });
+
+  it.each([["h-2"], [null]])("kilitleyen hesap %s ise adres Genel Bakış olur", async (onceki) => {
+    kilitle(onceki);
+    fetchHep(200, ACIK);
+    await kilidiAc(AC);
+    expect(adres()).toBe("/");
+    expect(yuklemeSayisi()).toBe(2);
+  });
+
+  it("kilit ekranında gezinmek işareti düşürmez", async () => {
+    kilitle("h-1");
+    window.history.pushState({ idx: 4 }, "", "/kisiler");
+    fetchHep(200, ACIK);
+    await kilidiAc(AC);
+    expect(adres()).toBe("/kisiler");
+    kilitle("h-2");
+    window.history.pushState({ idx: 4 }, "", "/kisiler");
+    await kilidiAc(AC);
+    expect(adres()).toBe("/");
+  });
+
+  it("program yeni açıldıysa (işaret yok) adres korunur", async () => {
+    window.history.replaceState(null, "", "/kisiler");
+    kilitDurumunuSifirla();
+    fetchHep(200, ACIK);
+    await kilidiAc(AC);
+    expect(adres()).toBe("/kisiler");
+  });
+
+  it("başarısız açılış adresi değiştirmez", async () => {
+    kilitle("h-2");
+    fetchHep(400, { code: "parola_yanlis", message: "Parola hatalı.", fields: {} });
+    await expect(kilidiAc(AC)).rejects.toBeTruthy();
+    expect(adres()).toBe("/organlar?sekme=dk");
+  });
+
+  it("kurtarma anahtarıyla başka hesap da Genel Bakış'ta açılır", async () => {
+    kilitle("h-2");
+    fetchHep(200, ACIK);
+    await kurtarmaAnahtariylaAc({
+      kurtarma_anahtari: "AAAA-BBBB",
+      hesap: "h-1",
+      yeni_parola: "Yeni-Parola-22",
+    });
+    expect(adres()).toBe("/");
+  });
+
+  it("yoklama açık oturumun hesabını öğrenir", async () => {
+    window.history.replaceState(null, "", "/kisiler");
+    fetchHep(200, ACIK);
+    const istemci = new QueryClient();
+    const { unmount } = renderHook(() => useOturum(), {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(QueryClientProvider, { client: istemci }, children),
+    });
+    await waitFor(() => expect(oturumAcikSaniliyor()).toBe(true));
+    kilitlendi("yoklama");
+    unmount();
+    kilitDurumunuSifirla();
+    await kilidiAc(AC);
+    expect(adres()).toBe("/kisiler");
   });
 });
 

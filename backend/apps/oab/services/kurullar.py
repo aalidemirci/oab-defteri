@@ -66,6 +66,7 @@ from apps.oab.models import (
     KararDurumuGecersiz,
     MeetingKind,
     MeetingStatus,
+    MembershipRole,
     MembershipStatus,
     OabTerm,
     OfficialBook,
@@ -358,6 +359,88 @@ def _oylar_sigiyor_mu(toplanti: BoardMeeting, gun: date) -> bool:
     )
 
 
+def _toplanti_ani(toplanti: BoardMeeting) -> datetime:
+    return toplanti.held_at or toplanti.scheduled_at or timezone.now()
+
+
+def _sonraki_gorev_bolumu_ani(toplanti: BoardMeeting) -> datetime | None:
+    """Aynı kurulun bu toplantıdan sonra yapılmış ilk görev bölümünün anı."""
+    return (
+        BoardMeeting.objects.filter(
+            term=toplanti.term_id,
+            organ=toplanti.organ,
+            kind=MeetingKind.GOREV_BOLUMU,
+            status=MeetingStatus.YAPILDI,
+            held_at__gt=_toplanti_ani(toplanti),
+        )
+        .exclude(pk=toplanti.pk)
+        .order_by("held_at")
+        .values_list("held_at", flat=True)
+        .first()
+    )
+
+
+def toplantidaki_gorev(
+    toplanti: BoardMeeting, uye: OrganMembership, satir: BoardMeetingAttendance | None
+) -> str:
+    """Üyenin toplantıdaki görevi; bilinmiyorsa boş dize. Katılım satırında saklanan görev esastır.
+    Saklanmamışsa üyelikteki görev, ancak toplantıdan sonra görev bölümü yapılmadıysa o günkü görevdir."""
+    if satir is not None and satir.role:
+        return str(satir.role)
+    return "" if _sonraki_gorev_bolumu_ani(toplanti) is not None else str(uye.role)
+
+
+def _katilim_gorevini_yaz(satir: BoardMeetingAttendance, gorev: str) -> None:
+    if satir.role == gorev:
+        return
+    onceki = denetim_izi.anlik(satir)
+    satir.role = gorev
+    satir.updated_by_id = iz.yazar_hesabi()
+    satir.save(update_fields=["role", "updated_at", "updated_by"])
+    denetim_izi.degisiklik(satir, onceki=onceki)
+
+
+def _gorevleri_sakla(toplanti: BoardMeeting) -> None:
+    """Sonucu yazılan toplantının katılım satırlarına üyelerin görevini koyar. Görev bölümü toplantısında
+    görevler sonuçtan sonra verilir: orada `gorev_bolumundeki_gorevleri_sakla` yazar."""
+    if toplanti.kind == MeetingKind.GOREV_BOLUMU:
+        return
+    for satir in toplanti.attendances.select_related("membership").order_by("pk"):
+        _katilim_gorevini_yaz(satir, toplantidaki_gorev(toplanti, satir.membership, satir))
+
+
+def gorev_bolumundeki_gorevleri_sakla(
+    gorev_bolumu: BoardMeeting, atamalar: Mapping[str, OrganMembership], *, butun_gorevler: bool
+) -> None:
+    """Görev bölümünün verdiği görevleri katılım satırlarına işler; görevler üyeliklere dağıtılmadan ÖNCE
+    çağrılır. Görev bölümü geç girildiyse ondan sonra (varsa sonraki görev bölümünden önce) yapılmış
+    toplantıların satırları da yenilenir.
+
+    Yalnız verilen görevler değişir: görev verilen üye görevi alır, o görevin önceki sahibi (bu arada
+    düşmüş olsa da) üye olur, öteki satır kendi görevinde kalır. Üyelikteki görev kopyalanmaz: sonraki bir
+    görev bölümünün görevi olabilir. `butun_gorevler`: kurulun bütün görevleri verildi; önceki görevi
+    bilinmeyen öteki üyeler de üyedir."""
+    toplantilar = BoardMeeting.objects.filter(
+        term=gorev_bolumu.term_id,
+        organ=gorev_bolumu.organ,
+        status__in=(MeetingStatus.YAPILDI, MeetingStatus.YETER_SAYI_YOK),
+        held_at__gt=_toplanti_ani(gorev_bolumu),
+    ).exclude(pk=gorev_bolumu.pk)
+    sonraki = _sonraki_gorev_bolumu_ani(gorev_bolumu)
+    if sonraki is not None:
+        toplantilar = toplantilar.filter(held_at__lt=sonraki)
+    yeni_gorevler = {uye.pk: str(gorev) for gorev, uye in atamalar.items()}
+    verilen = set(yeni_gorevler.values())
+    for toplanti in (gorev_bolumu, *toplantilar.order_by("held_at", "pk")):
+        for satir in toplanti.attendances.select_related("membership").order_by("pk"):
+            gorev = toplantidaki_gorev(toplanti, satir.membership, satir)
+            if satir.membership_id in yeni_gorevler:
+                gorev = yeni_gorevler[satir.membership_id]
+            elif gorev in verilen or (butun_gorevler and not gorev):
+                gorev = str(MembershipRole.UYE)
+            _katilim_gorevini_yaz(satir, gorev)
+
+
 def _yeter_sayi_var_mi(toplanti: BoardMeeting, gun: date) -> bool:
     esik = int(kural("yonetim_kurulu.toplanti_yeter_sayi", tarih=gun, donem=toplanti.term))
     return _katilan_sayisi(toplanti, gun) >= esik
@@ -431,7 +514,9 @@ def toplanti_yapildi(
     _katilim_kadrosunu_ara(guncel, gun)
     _yeter_sayiyi_ara(guncel, gun)
     _gun_denetimi(guncel, gun, gerekce)
-    return _durumu_yaz(guncel, MeetingStatus.YAPILDI, {"held_at": held_at})
+    guncel = _durumu_yaz(guncel, MeetingStatus.YAPILDI, {"held_at": held_at})
+    _gorevleri_sakla(guncel)
+    return guncel
 
 
 @transaction.atomic
@@ -450,6 +535,7 @@ def toplanti_yeter_sayi_yok(
         raise ValueError(YETER_SAYI_VAR)
     _gun_denetimi(guncel, gun, gerekce)
     guncel = _durumu_yaz(guncel, MeetingStatus.YETER_SAYI_YOK, {"held_at": held_at})
+    _gorevleri_sakla(guncel)
     _taslaklari_iptal_et(guncel)
     return guncel
 
@@ -496,6 +582,12 @@ def _katilim_satirini_yaz(
             membership=uye,
             present=present,
             excused=excused,
+            # Sonucu yazılmamış toplantıda görev sonuçla birlikte konur (`_gorevleri_sakla`).
+            role=(
+                ""
+                if toplanti.status == MeetingStatus.PLANLANDI
+                else toplantidaki_gorev(toplanti, uye, None)
+            ),
             created_by_id=hesap,
             updated_by_id=hesap,
         )

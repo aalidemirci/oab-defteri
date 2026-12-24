@@ -12,11 +12,14 @@ no'su yalnız deftere işlenmiş kararda basılır. Yeter sayısı sağlanamayan
 "toplantı yapılamadı" satırı vardır (U17); reddedilen karar "alınmadı"dır (kabul oyu karar yeter sayısının
 altındaysa karar kabul edilemez, `kararlar.karar_sonucu_yaz`). Harcama kararında bütçe kalemi ve alım
 komisyonu üyeleri "………"dır (model F4'tedir). İptal edilen karar basılmaz; defterdeki sakat karar
-taslak metni olmadığından basılmaz, uyarısı yanıttadır. İmza: toplantıya katılan üyeler.
+taslak metni olmadığından basılmaz, uyarısı yanıttadır. Üyenin görevi toplantıdaki görevidir
+(`kurullar.toplantidaki_gorev`); bilinmiyorsa "………" basılır, uyarısı yanıttadır. İmza: toplantıya katılan
+üyeler.
 
 E16 — YÖNETİM KURULU TOPLANTI VE KATILIM İZLEME ÇİZELGESİ (GNL-OAB-FR-008; md. 7/2, 12/3, 13/3, 13/6,
 13/8). Konu birlik dönemidir. Satırlar gerçek toplantılardandır (ay iskeleti yoktur). A. Toplantılar ·
-B. Üyelerin katılımı (satır üye, sütun toplantı; tablo başına `TOPLANTI_SUTUNU` toplantı, U16) ·
+B. Üyelerin katılımı (satır kişi, sütun toplantı; tablo başına `TOPLANTI_SUTUNU` toplantı, U16;
+düşüp yeniden seçilen kişi tek satırdır) ·
 C. Devamsızlık ve üyelik değişiklikleri. O gün görevde olmayan üyenin satırı kalır, sayılmaz. Aylık
 yazılı bildirimin tarihi "………"dır (E31 F4'tedir).
 
@@ -336,6 +339,10 @@ UYARI_HARCAMA: Final = (
 )
 UYARI_SAKAT_KARAR: Final = "Defterde sakat olarak kayıtlı karar taslak metnine alınmadı."
 UYARI_KATILIM_EKSIK: Final = "Katılım satırı girilmemiş üye var; yeri boş ya da ……… basıldı."
+UYARI_GOREV_BILINMIYOR: Final = (
+    "Bazı üyelerin bu toplantıdaki görevi kayıtta yok; yeri ……… basıldı. Toplantıdan sonra yeni görev "
+    "bölümü yapılmış."
+)
 UYARI_AYLIK_BILDIRIM: Final = (
     "Okul müdürüne aylık yazılı bildirimin tarihi programda henüz tutulmuyor; yeri ……… basıldı."
 )
@@ -435,6 +442,8 @@ class _KadroSatiri:
     uyelik: OrganMembership
     katilim: BoardMeetingAttendance | None
     gorevde: bool
+    #: Toplantıdaki görevi; boş dize "bilinmiyor".
+    gorev: str
 
 
 def _kadro_degisim_gunu_mu(uyelik: OrganMembership, gun: date) -> bool:
@@ -460,13 +469,15 @@ def _toplanti_kadrosu(toplanti: BoardMeeting) -> list[_KadroSatiri]:
             or (katilim and _kadro_degisim_gunu_mu(uyelik, gun))
         ):
             continue
-        satirlar.append(_KadroSatiri(uyelik, satir, gorevde))
+        satirlar.append(
+            _KadroSatiri(
+                uyelik, satir, gorevde, kurullar.toplantidaki_gorev(toplanti, uyelik, satir)
+            )
+        )
     return sorted(
         satirlar,
         key=lambda s: (
-            GOREV_SIRASI.index(s.uyelik.role)
-            if s.uyelik.role in GOREV_SIRASI
-            else len(GOREV_SIRASI)
+            GOREV_SIRASI.index(s.gorev) if s.gorev in GOREV_SIRASI else len(GOREV_SIRASI)
         ),
     )
 
@@ -568,7 +579,9 @@ def e15_belgesi(toplanti: BoardMeeting) -> tuple[evrak.Belge, tuple[str, ...]]:
     imzalar: list[evrak.ImzaSahibi] = []
     for satir in _toplanti_kadrosu(toplanti):
         ad = _ad(satir.uyelik.person, uyarilar)
-        gorev = str(MembershipRole(satir.uyelik.role or MembershipRole.UYE).label)
+        if not satir.gorev:
+            uyarilar.ekle(UYARI_GOREV_BILINMIYOR)
+        gorev = str(MembershipRole(satir.gorev).label) if satir.gorev else BOS
         k = satir.katilim
         if k is None and not planli:
             uyarilar.ekle(UYARI_KATILIM_EKSIK)
@@ -714,26 +727,49 @@ def _katilim_hucresi(
     return durum if gorevde else SAYILMAZ.format(durum=durum)
 
 
+def _hucrenin_uyeligi(
+    uyelikleri: list[OrganMembership],
+    toplanti: BoardMeeting,
+    satirlar: dict[tuple[int, int], BoardMeetingAttendance],
+) -> OrganMembership:
+    """Kişinin, hücresi basılacak üyeliği: o gün görevde olup katılım satırı yazılmış olan, yoksa o gün
+    görevde olan (kadronun değiştiği gün dışında), yoksa satırı yazılmış olan."""
+    gun = kurullar.toplanti_gunu(toplanti)
+
+    def oncelik(uyelik: OrganMembership) -> tuple[bool, bool, bool]:
+        gorevde = kurullar.o_gun_gorevde_mi(uyelik, gun)
+        yazili = (toplanti.pk, uyelik.pk) in satirlar
+        return gorevde and yazili, gorevde and not _kadro_degisim_gunu_mu(uyelik, gun), yazili
+
+    return max(uyelikleri, key=oncelik)
+
+
 def _katilim_tablolari(
     toplantilar: list[BoardMeeting], uyelikler: list[OrganMembership], uyarilar: _Uyarilar
 ) -> list[evrak.Tablo]:
     """B bölümü: tablo başına en çok `TOPLANTI_SUTUNU` toplantı; o toplantıların hiçbirinde satırı
-    olmayan ve görevde bulunmayan üye o tabloda yoktur."""
+    olmayan ve görevde bulunmayan üye o tabloda yoktur. Satır kişinindir: dönem içinde düşüp yeniden
+    seçilen kişinin üyelikleri tek satırda birleşir."""
     satirlar = {
         (k.meeting_id, k.membership_id): k
         for k in BoardMeetingAttendance.objects.filter(meeting__in=toplantilar)
     }
+    kisiler: dict[int, list[OrganMembership]] = {}
+    for uyelik in uyelikler:
+        kisiler.setdefault(uyelik.person_id, []).append(uyelik)
     tablolar: list[evrak.Tablo] = []
     for bas in range(0, len(toplantilar), TOPLANTI_SUTUNU):
         dilim = toplantilar[bas : bas + TOPLANTI_SUTUNU]
         govde: list[tuple[str, ...]] = []
-        for uyelik in uyelikler:
-            hucreler = [
-                _katilim_hucresi(uyelik, t, satirlar.get((t.pk, uyelik.pk)), uyarilar)
-                for t in dilim
-            ]
+        for uyelikleri in kisiler.values():
+            hucreler = []
+            for t in dilim:
+                secilen = _hucrenin_uyeligi(uyelikleri, t, satirlar)
+                hucreler.append(
+                    _katilim_hucresi(secilen, t, satirlar.get((t.pk, secilen.pk)), uyarilar)
+                )
             if any(hucre != YOK for hucre in hucreler):
-                govde.append((_ad(uyelik.person, uyarilar), *hucreler))
+                govde.append((_ad(uyelikleri[0].person, uyarilar), *hucreler))
         gunler = [
             TOPLANTI_SUTUN_ADI.format(no=t.meeting_no, gun=_gun(kurullar.toplanti_gunu(t)))
             for t in dilim

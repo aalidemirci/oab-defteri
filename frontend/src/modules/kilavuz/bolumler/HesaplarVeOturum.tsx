@@ -222,7 +222,8 @@ export default function HesaplarVeOturum(bolum: BolumProps) {
         </li>
         <li>
           Başka bir hesaba geçmek için ayrı bir düğme yoktur: <strong>Kilitle</strong> düğmesine
-          basıp kilit ekranında o hesabı seçin. Programı kapatmak ayrı bir iştir;{" "}
+          basıp kilit ekranında o hesabı seçin. Başka hesapla açınca Genel Bakış gelir; aynı hesapla
+          açarsanız kaldığınız ekrana dönersiniz. Programı kapatmak ayrı bir iştir;{" "}
           <Ekran to="/kilavuz#cikis-ve-kapanis">Çıkış ve Kapanış</Ekran> bölümüne bakın.
         </li>
       </ul>

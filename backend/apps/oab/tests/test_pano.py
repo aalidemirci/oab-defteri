@@ -407,6 +407,24 @@ def test_tamamlanacaklar_ayni_kuralin_satirlarini_toplar() -> None:
     assert all(u.person.full_name not in str(kalem) for u in uyeler)
 
 
+def test_tamamlanacaklar_biten_uyeligi_saymaz() -> None:
+    """Düşmüş ve iptal edilmiş üyeliğin eksik bilgisi listede ve sayımda yoktur; satırı kayıtta kalır."""
+    donem = o.donem()
+    kural = "yonetim_kurulu.tek_birlik"
+    uyeler = [o.secilmis(donem) for _ in range(4)]
+    for uyelik in uyeler:
+        _eksik(donem, uyelik, kural)
+    OrganMembership.objects.filter(pk=uyeler[0].pk).update(
+        status="DUSTU", end_date=o.SECIM_GUNU, drop_kind="DIGER"
+    )
+    OrganMembership.objects.filter(pk=uyeler[1].pk).update(status="IPTAL")
+    (kalem,) = _pano()["tamamlanacaklar"]
+    assert kalem["ek"] == {"sayi": 2}
+    assert ComplianceItem.objects.filter(rule_id=kural, resolved_at__isnull=True).count() == 4
+    OrganMembership.objects.filter(pk__in=[u.pk for u in uyeler[1:]]).update(status="IPTAL")
+    assert _pano()["tamamlanacaklar"] == []
+
+
 def test_yarim_taslak_yalniz_kendi_hesabinda_ve_metinsiz() -> None:
     """Yarım metin kalemi oturumdaki hesabındır; metin dönmez, kutunun ekranına götürür. Bilinmeyen
     bağlam kalem üretmez."""
