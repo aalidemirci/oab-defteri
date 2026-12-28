@@ -89,6 +89,7 @@ from apps.oab.models import (
     TermStatus,
 )
 from apps.oab.services import (
+    defterler,
     donem_kilidi,
     donemler,
     iz,
@@ -578,6 +579,7 @@ def karar_defterini_iptal_et(defter: OfficialBook, *, cancel_reason: str) -> Off
     guncel = OfficialBook.objects.get(pk=defter.pk)
     if guncel.status != BookStatus.KULLANIMDA or guncel.last_no_before_program is None:
         raise ValueError(DEFTER_GECIS_KAYDI_DEGIL)
+    defterler.iptal_edilebilirligi_ara(guncel)
     with denetim_izi.etiketle(AuditLabel.GECIS):
         onceki = denetim_izi.anlik(guncel)
         guncel.status = BookStatus.IPTAL
@@ -586,6 +588,7 @@ def karar_defterini_iptal_et(defter: OfficialBook, *, cancel_reason: str) -> Off
         guncel.save(update_fields=["status", "cancel_reason", "updated_at", "updated_by"])
         denetim_izi.degisiklik(guncel, onceki=onceki)
         uyum.acik_satiri_kapat(kurullar.TASDIK_KURALI, donem=donem, konu=guncel)
+        defterler.ikinci_defter_satirlarini_kapat()
     return guncel
 
 

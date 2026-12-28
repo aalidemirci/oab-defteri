@@ -290,10 +290,11 @@ def test_donem_ici_a_b_a_donusunde_a_iki_kez_sayilir() -> None:
 
 
 @pytest.mark.kural_davranis(f"{DK}.baskan_secilme_siniri")
-def test_gorevdeki_baskanin_yeniden_secilmesi_sayilmaz() -> None:
+def test_gorevdeki_baskanin_yeniden_secilmesi_sayilmaz(monkeypatch: pytest.MonkeyPatch) -> None:
     """Görevdeki başkanın yeni görev bölümünde yeniden başkan seçilmesi (A → A) yeni seçilme değildir:
     dönem içinde başka bir görev için yapılan görev bölümü süren başkanlığı sınıra yaklaştırmaz (plan
     F1c 6. adım notları). Sınırdaki başkan bu yüzden gerekçe istenmeden yeniden seçilir."""
+    o.bugunu_sabitle(monkeypatch, date(2027, 6, 1))
     donem = o.donem()
     a = o.ogretmen(external_dk_chair_terms=2)
     a_uyelik = _baskan_secer(o.dk_ogretmeni(donem, a))  # üçüncü başkanlık: uyarısız
@@ -563,9 +564,12 @@ def test_dk_gorev_bolumu_8_gun_uyari() -> None:
 
 
 @pytest.mark.kural_davranis(f"{DK}.gorev_bolumu_gun")
-def test_dk_yedek_cagrisindan_sonraki_gorev_bolumu_sureye_bagli_degil() -> None:
+def test_dk_yedek_cagrisindan_sonraki_gorev_bolumu_sureye_bagli_degil(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """md. 14/1 süreyi yalnız genel kuruldan sonraki ilk görev bölümüne koyar; md. 14/6 yedek
     çağrısından sonra süre öngörmez: yeniden görev bölümü uyarı ve gerekçe istemez."""
+    o.bugunu_sabitle(monkeypatch, date(2027, 6, 1))
     donem = o.donem()
     veli, ogretmen1, _ = o.dk_kurulu(donem)
     o.dk_gorev_bolumu(donem, veli, gun=date(2026, 10, 16))
@@ -582,7 +586,7 @@ def test_dk_yedek_cagrisindan_sonraki_gorev_bolumu_sureye_bagli_degil() -> None:
 @pytest.mark.kural_davranis(f"{DK}.gorev_bolumu_gun")
 @pytest.mark.parametrize(("gun", "uyari"), [(date(2027, 3, 8), False), (date(2027, 3, 9), True)])
 def test_olaganustu_genel_kurulla_yenilenen_dk_suresi_o_genel_kuruldan(
-    gun: date, uyari: bool
+    monkeypatch: pytest.MonkeyPatch, gun: date, uyari: bool
 ) -> None:
     """Süre kurulu seçen genel kuruldan sayılır (md. 14/1; kullanıcı kararı 12.12.2026, AS-86):
     olağanüstü genel kurul (01.03.2027) Denetleme Kurulunun veli koltuğunu yenilediyse ilk görev
@@ -591,6 +595,7 @@ def test_olaganustu_genel_kurulla_yenilenen_dk_suresi_o_genel_kuruldan(
     olağanüstü genel kurul Denetleme Kuruluna seçim yapmaz, programın seçim akışı bu kaydı üretmez
     (`gk::test_olaganustu_genel_kurul_dk_secimi_yapmaz`); burada alt düzey üyelik yolunun yazdığı
     kaydın gün hesabı sınanır."""
+    o.bugunu_sabitle(monkeypatch, date(2027, 6, 1))
     donem = o.donem()
     veli, *_ = o.dk_kurulu(donem)
     o.dk_gorev_bolumu(donem, veli, gun=date(2026, 10, 16))

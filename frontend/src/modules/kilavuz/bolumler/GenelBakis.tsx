@@ -13,7 +13,8 @@
 // işi tek role ait F2 kalemlerinde rol anılır — müdürün bekleyen yazısı (okul müdürü), dönem onayı ve
 // TEFBİS işareti (program yöneticisi), ibra edilmedi bildiriminin işareti (program yöneticisi, sekreter);
 // kaynağı `pano.KALEM_ROLLERI` ve `uyum.TAKVIM_ISARETLEYENLERI`dir, matris değişirse bu cümleler de
-// değişir. F1c kalemleri için yukarıdaki kural sürer.
+// değişir. F1c kalemleri için yukarıdaki kural sürer. F3a kalemlerinde rol yalnız deftere işlenecek
+// kararda (sekreter) ve olağanüstü genel kurul çağrısında (müdürde de çıkar) anılır.
 
 import {
   DEGISTIRILMIS_HESAP_KARTI_BASLIGI,
@@ -32,6 +33,8 @@ import { GENEL_KURUL_MADDESI, YOL_HARITASI_MADDELERI } from "../../pano/Baslangi
 import {
   ALAN_YAPILDIGI_GUN,
   AY_BASLIGI,
+  DEFTERE_ISLENECEK_BASLIGI,
+  DEFTER_ADI,
   DK_GOREV_BOLUMU_BASLIGI,
   DK_KADRO_BASLIGI,
   DK_YEDEK_BASLIGI,
@@ -60,13 +63,19 @@ import {
   TARIHSIZ_ISLER,
   TEFBIS_BASLIKLARI,
   TEFBIS_KONUMU,
+  TOPLANTI_GUNU_ETIKETI,
   VERI_SORUMLUSU_TAMAMLANACAK,
   YAPILDI_ACIKLAMASI,
   YAPILDI_DUGMESI,
   YAPILDI_PENCERESI_BASLIGI,
   YARIM_TASLAK_BASLIGI,
+  YK_AYLIK_TOPLANTI_BASLIGI,
+  YK_DEVAMSIZLIK_BASLIGI,
   YK_GOREV_BOLUMU_BASLIGI,
   YK_KADRO_BASLIGI,
+  YK_OLAGANUSTU_CAGRI_BASLIGI,
+  YK_SONUC_BEKLIYOR_BASLIGI,
+  YK_TOPLANTISI_BASLIGI,
   YK_YEDEK_BASLIGI,
 } from "../../pano/metinler";
 import { OKUNAMAYAN_ALANLAR_BASLIGI } from "../../pano/OkunamayanAlanlarKarti";
@@ -129,8 +138,9 @@ export default function GenelBakis(bolum: BolumProps) {
           açma önerisi (<Ekran to="/kilavuz#kullanicilar">Kullanıcılar</Ekran>).
         </li>
         <li>
-          <strong>{YARIM_TASLAK_BASLIGI}</strong>: bir gerekçe kutusunda yazıp kaydetmediğiniz metin
-          var. Yalnız kendi hesabınızın yarım metni görünür; metnin kendisi listede yazmaz.
+          <strong>{YARIM_TASLAK_BASLIGI}</strong>: bir gerekçe kutusunda ya da karar metninde yazıp
+          kaydetmediğiniz metin var. Yalnız kendi hesabınızın yarım metni görünür; metnin kendisi
+          listede yazmaz.
         </li>
         <li>
           <strong>{KURAL_SURUMU_BASLIGI}</strong>: programla yeni bir kural sürümü geldi; açık
@@ -138,6 +148,38 @@ export default function GenelBakis(bolum: BolumProps) {
           <Ekran to="/kilavuz#birlik-donemi">Birlik Dönemi</Ekran>).
         </li>
       </ul>
+      <p>Yönetim kurulunun toplantı ve kararlarından şu işler çıkar:</p>
+      <ul className="list-disc space-y-1 pl-5">
+        <li>
+          <strong>{YK_AYLIK_TOPLANTI_BASLIGI}</strong>: içinde bulunulan ders ayında toplantı kaydı
+          yok (md. 13/3); son gün ayın son günüdür. O ay için toplantı planlanınca iş düşer.
+        </li>
+        <li>
+          <strong>{YK_TOPLANTISI_BASLIGI}</strong>: planlanmış toplantı; altında “
+          {TOPLANTI_GUNU_ETIKETI}” yazar, gündemin yazılıp yazılmadığını söyler.
+        </li>
+        <li>
+          <strong>{YK_SONUC_BEKLIYOR_BASLIGI}</strong>: toplantının günü geçti, yapılıp yapılmadığı
+          kaydedilmedi.
+        </li>
+        <li>
+          <strong>{DEFTERE_ISLENECEK_BASLIGI}</strong>: yalnız sekreterin hesabında; kabul edilen
+          karar deftere el ile yazılıp (md. 13/5) programda işaretlenmeyi bekliyor.
+        </li>
+        <li>
+          <strong>{YK_DEVAMSIZLIK_BASLIGI}</strong>: bir üye üst üste özürsüz devamsızlık sınırına
+          geldi (md. 13/6). Üyelik kendiliğinden düşmez.
+        </li>
+        <li>
+          <strong>{YK_OLAGANUSTU_CAGRI_BASLIGI}</strong>: üye sayısı yedeklerle birlikte karar yeter
+          sayısının altına düştü (md. 13/8); okul müdürünün hesabında da çıkar ve çağrı kaydedilince
+          düşer.
+        </li>
+      </ul>
+      <p>
+        Ayrıntı <Ekran to="/kilavuz#yk-toplantilari">Yönetim Kurulu Toplantıları</Ekran>{" "}
+        bölümündedir.
+      </p>
       <p>Genel kurulun süreleri de bu listededir (md. 9/1, 9/2, 9/3):</p>
       <ul className="list-disc space-y-1 pl-5">
         <li>
@@ -200,9 +242,12 @@ export default function GenelBakis(bolum: BolumProps) {
         {EKSIK_ROZETI}” rozetiyle sayar. Bilgi girilince satır kendiliğinden kapanır; gerekçe
         istemez. Program yöneticisinin hesabında şu satır da çıkabilir: “
         {VERI_SORUMLUSU_TAMAMLANACAK}” (<Ekran to="/kilavuz#okul-karti">Okul Bilgileri</Ekran>).
-        Birlik dönemi açılmadıysa ya da birlik döneminin kural kopyası doğrulanamadıysa listenin
-        yerinde bir bilgi bandı çıkar ve Birlik Dönemi ekranına götürür (
-        <Ekran to="/kilavuz#birlik-donemi">Birlik Dönemi</Ekran>).
+        Tasdik bilgisi eksik defter de burada adıyla yazar (“{DEFTER_ADI.KARAR_DEFTERI}”, “
+        {DEFTER_ADI.GELEN_GIDEN_EVRAK_DEFTERI}”; md. 23/2): sekreterin, muhasibin ve program
+        yöneticisinin hesabında görünür, gerekçe yazılmış olsa da tasdik girilene dek durur (
+        <Ekran to="/kilavuz#defterler">Defterler</Ekran>). Birlik dönemi açılmadıysa ya da birlik
+        döneminin kural kopyası doğrulanamadıysa listenin yerinde bir bilgi bandı çıkar ve Birlik
+        Dönemi ekranına götürür (<Ekran to="/kilavuz#birlik-donemi">Birlik Dönemi</Ekran>).
       </p>
 
       <AltBaslik>{SEKME_TAKVIM}</AltBaslik>

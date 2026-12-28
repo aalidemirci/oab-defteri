@@ -76,6 +76,9 @@ DOSYALAR = (
     "frontend/src/modules/gecis-kurulumu/metinler.ts",
     # F1c 11. adım (ikinci parça): Organlar, Temsilciler ve görev bölümü ve temsilci evrakının kartı.
     "frontend/src/modules/organlar/metinler.ts",
+    # F3a-4b: Yönetim Kurulu Toplantıları ve Defterler.
+    "frontend/src/modules/yonetim-kurulu/metinler.ts",
+    "frontend/src/modules/defterler/metinler.ts",
     "frontend/src/modules/temsilciler/metinler.ts",
     "frontend/src/modules/evrak/metinler.ts",
     # F1c 12. adım: Genel Bakış'ın pano kalemleri (F2 11b: Genel Bakış'ın sekmeleri ve Yıllık İş Takvimi).

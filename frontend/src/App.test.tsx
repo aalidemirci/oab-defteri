@@ -416,7 +416,7 @@ describe("App — kurulum kapısı", () => {
 });
 
 describe("App — kabuk gezinmesi", () => {
-  it("program yöneticisinin gezinmesi Genel Bakış, Birlik Dönemi, Genel Kurul, Kişiler, Organlar, Temsilciler, Gelen-Giden Evrak, Kullanıcılar, Erişim Günlüğü, Ayarlar ve Kılavuz'dur (bu sırayla)", async () => {
+  it("program yöneticisinin gezinmesi Genel Bakış, Birlik Dönemi, Genel Kurul, Yönetim Kurulu, Kişiler, Organlar, Temsilciler, Gelen-Giden Evrak, Kullanıcılar, Erişim Günlüğü, Ayarlar ve Kılavuz'dur (bu sırayla)", async () => {
     ekranaBas("/");
     await screen.findByRole("heading", { name: "Genel Bakış" });
     // Kullanıcılar yeteneğe bağlıdır: özet okunduktan sonra bakılır.
@@ -427,6 +427,7 @@ describe("App — kabuk gezinmesi", () => {
       ["Genel Bakış", "/"],
       ["Birlik Dönemi", "/birlik-donemi"],
       ["Genel Kurul", "/genel-kurul"],
+      ["Yönetim Kurulu", "/yk-toplantilari"],
       ["Kişiler", "/kisiler"],
       ["Organlar", "/organlar"],
       ["Temsilciler", "/temsilciler"],
@@ -487,6 +488,8 @@ describe("App — kabuk gezinmesi", () => {
     ["/", "Genel Bakış"],
     ["/birlik-donemi", "Birlik Dönemi"],
     ["/birlik-donemi/gecis-kurulumu", "Geçiş Kurulumu"],
+    ["/birlik-donemi/defterler", "Defterler"],
+    ["/yk-toplantilari", "Yönetim Kurulu Toplantıları"],
     ["/kisiler", "Kişiler"],
     ["/organlar", "Organlar"],
     ["/temsilciler", "Temsilciler"],
@@ -733,6 +736,7 @@ describe("App — rol süzmesi", () => {
       "Genel Bakış",
       "Birlik Dönemi",
       "Genel Kurul",
+      "Yönetim Kurulu",
       "Kişiler",
       "Organlar",
       "Temsilciler",
@@ -780,6 +784,7 @@ describe("App — rol süzmesi", () => {
       "Genel Bakış",
       "Birlik Dönemi",
       "Genel Kurul",
+      "Yönetim Kurulu",
       "Kişiler",
       "Organlar",
       "Temsilciler",

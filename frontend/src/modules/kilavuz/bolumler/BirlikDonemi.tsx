@@ -8,6 +8,7 @@
 // genel kurulun planlanmasıyla hazırlık dönemi, tutanaktan sonra program yöneticisinin onayı — plan F2 §7
 // U3, U32; sözlük §1 "Birlik Dönemi ekranı — genel kurul ve kural sürümü güncellemesi (F2)"), yeni açılan
 // okulun ilk genel kurulu (md. 9/1) ve kural sürümü güncellemesi (yalnız `kural_surumu_guncelleme`).
+// F3a: Defterler kartı (dönemsizdir, birlik dönemi yokken de çizilir).
 
 import {
   ACILIS_GECIS,
@@ -22,6 +23,8 @@ import {
   BAG_GENEL_KURUL_EKRANI,
   BIRLIK_DONEMI_BASLIGI,
   BITIS_YOK,
+  DEFTERLER_KARTI_BASLIGI,
+  DUGME_DEFTERLERI_AC,
   DONEM_AYRINTISI_BASLIGI,
   DONEM_DURUMU_TR,
   DONEM_IPTAL_METNI,
@@ -114,6 +117,15 @@ export default function BirlikDonemi(bolum: BolumProps) {
       <p>
         Hiç birlik dönemi yokken Organlar ve Temsilciler ekranları boş görünür. Organlar ekranından
         kayıt yalnız açık birlik dönemine yazılır.
+      </p>
+
+      <AltBaslik>{DEFTERLER_KARTI_BASLIGI} kartı</AltBaslik>
+      <p>
+        Karar defterinin ve gelen-giden evrak defterinin tasdiki, sayfa sayısı ve durumu bu ekranın{" "}
+        <strong>{DEFTERLER_KARTI_BASLIGI}</strong> kartından açılır: “{DUGME_DEFTERLERI_AC}”
+        düğmesine basın. Defterler birlik dönemine bağlı olmadığından kart, birlik dönemi
+        açılmamışken de durur. Program bu defterlerin yerine geçmez (
+        <Ekran to="/kilavuz#defterler">Defterler</Ekran>).
       </p>
 
       <AltBaslik>Kural sürümü</AltBaslik>

@@ -302,7 +302,7 @@ def test_temsilci_kaydi_ve_karar_bagi() -> None:
     kisi = o.kisi()
     toplanti = kurullar.toplanti_olustur(donem=donem, organ="YK", kind=MeetingKind.GOREV_BOLUMU)
     karar = kurullar.karar_taslagi_olustur(toplanti, kind=DecisionKind.GOREV_BOLUMU)
-    # Kabul F3'ün karar defteri akışındadır; burada ORM'le yazılır.
+    # Kabulün akışı `test_kararlar`dadır; burada ORM'le yazılır.
     BoardDecision.objects.filter(pk=karar.pk).update(status=DecisionStatus.KABUL_EDILDI)
     sosyal = _ekle(
         donem, Representation.SOSYAL_ETKINLIKLER_KURULU, kisi, representative_decision=karar

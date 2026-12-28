@@ -428,9 +428,9 @@ ROL_TABLOSU: dict[str, dict[str, str]] = {
     "oab-membership-eligibility-basis": {"GET": "Y+YK", "HEAD": "Y+YK", "PUT": "Y+YK"},
     "oab-membership-list": {"GET": "H", "HEAD": "H", "POST": "Y+YK"},
     # F1c 6. adım: tasarım §7.2'nin "Kim" sütunu (görev bölümü ve YK yedeği sekreter, DK yedeği
-    # program yöneticisi, düşme ikisi); DK görev bölümü M8 ⁵. F2 kapısı (kullanıcı kararı S7 (a)): YK
-    # görev bölümünün ucu program yöneticisine de açılır, servis onu yeni dönemin ilk görev bölümüne
-    # daraltır (`gorev_bolumu.yk_gorev_bolumu_kapisi`).
+    # program yöneticisi, düşme ikisi); DK görev bölümü M8 ⁵. YK görev bölümünün
+    # ucu program yöneticisine de açıktır, servis onu sekreter görevinin boş olduğu hâle (kullanıcı kararı
+    # 23.12.2026) daraltır (`gorev_bolumu.yk_gorev_bolumu_kapisi`).
     "oab-yk-duty-assignment": {"POST": "Y+SEK"},
     "oab-dk-duty-assignment": {"POST": "DK"},
     "oab-membership-substitute-call-yk": {"POST": "SEK"},
@@ -462,6 +462,33 @@ ROL_TABLOSU: dict[str, dict[str, str]] = {
     # bağlanabilecek kararların listesi her role açıktır (M4 okuması).
     "oab-term-meeting-day": {"PUT": "Y+SEK"},
     "oab-term-linkable-decisions": {"GET": "H", "HEAD": "H"},
+    # F3a-2: yönetim kurulu toplantıları (M4): her rol okur, program yöneticisi ve kurul rolleri yazar.
+    "oab-yk-meeting-list": {"GET": "H", "HEAD": "H", "POST": "Y+YK"},
+    "oab-yk-meeting-attendance": {"PUT": "Y+YK"},
+    "oab-yk-meeting-result": {"POST": "Y+YK"},
+    "oab-yk-meeting-cancel": {"POST": "Y+YK"},
+    # F3a-4a: yönetim kurulu evrakı (tasarım §9.6 "Üreten"; E65'i servis yedeğin kuruluna göre daraltır).
+    "oab-document-e15": {"GET": "H", "HEAD": "H", "POST": "SEK"},
+    "oab-document-e16": {"POST": "SEK"},
+    "oab-document-e23": {"GET": "H", "HEAD": "H", "POST": "Y+SEK"},
+    "oab-document-e65": {"GET": "H", "HEAD": "H", "POST": "Y+SEK"},
+    # F3a-3: karar taslağı, sonucu ve düzeltilmesi (M4 yazarları); "deftere işlendi", sakat karar, sayfa
+    # fotoğrafı, karar defteri ve karar bağının sonradan kurulması yalnız sekreter (², U34).
+    "oab-yk-meeting-decisions": {"POST": "Y+YK"},
+    "oab-decision-detail": {"PATCH": "Y+YK"},
+    "oab-decision-result": {"POST": "Y+YK"},
+    "oab-decision-cancel": {"POST": "Y+YK"},
+    "oab-yk-meeting-defective-decision": {"POST": "SEK"},
+    "oab-decision-book-entry": {"POST": "SEK", "PATCH": "SEK"},
+    "oab-decision-page-photo": {"POST": "SEK"},
+    "oab-decision-book-list": {"GET": "H", "HEAD": "H", "POST": "SEK"},
+    "oab-decision-book-detail": {"PATCH": "SEK"},
+    "oab-decision-book-status": {"POST": "SEK"},
+    "oab-membership-call-decision": {"POST": "SEK"},
+    "oab-membership-representative-decision": {"POST": "SEK"},
+    "oab-assembly-call-decision": {"POST": "SEK"},
+    "oab-document-book-detail": {"PATCH": "Y+YK"},
+    "oab-document-book-status": {"POST": "Y+YK"},
     # F2 2. adım: kural sürümü güncellemesi (Ayarlar satırının kural sürümü seçimi; okuma da yalnız
     # program yöneticisine daraltıldı, tasarım §6.2-5, plan F2 §6.1).
     "oab-term-rule-revision": {"GET": "Y", "HEAD": "Y", "POST": "Y"},
@@ -560,7 +587,8 @@ def test_rol_tablosu_anlik_goruntusu() -> None:
 BEKLEYEN_HUCRE_GORUNTUSU: dict[str, dict[str, set[str]]] = {
     # "F1c": M2 × YK rolleri birlik kişilerinin uçlarıyla bağlandı (F1c 4. adım). "F2": M3 (müdürün ¹
     # yazıları dahil) ve M10 F2'nin 11. adımında uçlarıyla bağlandı (`test_f2_fazli_bekleyen_kalmadi`).
-    "F3": {"M4": set(Y_YK), "M5": {"muhasip"}},
+    # M4 yönetim kurulu toplantılarının uçlarıyla bağlandı (F3a-2).
+    "F3": {"M5": {"muhasip"}},
     "F4": {
         "M6": {*Y_YK, "mudur"},
         "M7": set(Y_YK),
@@ -612,6 +640,7 @@ def test_etkin_hucreler_bekleyende_olmayan_y_hucreleridir() -> None:
         "M1",
         "M2",
         "M3",
+        "M4",
         "M9",
         "M10",
         "KULLANICILAR",
@@ -624,7 +653,7 @@ def test_etkin_hucreler_bekleyende_olmayan_y_hucreleridir() -> None:
     # YK rollerinin M2 hücresi birlik kişilerinin uçlarıyla bağlandı (F1c 4. adım); M3 ve M10 genel
     # kurul ve gelen-giden evrak uçlarıyla (F2 11. adım).
     for rol in YK_ROLLERI:
-        assert [s.value for s in etkin_hucreler(rol)] == ["M2", "M3", "M9", "M10", "KENDI"]
+        assert [s.value for s in etkin_hucreler(rol)] == ["M2", "M3", "M4", "M9", "M10", "KENDI"]
     # DK'nin M8 hücresi geri yükleme kartının "Gördüm"üyle bağlandı (F1b-2 (c)).
     assert [s.value for s in etkin_hucreler("denetleme_kurulu")] == ["M8", "KENDI"]
     # Müdürün M3 ¹ hücresi kendi yazısının (yeni okul daveti, olağanüstü çağrı) ucuyla (F2 11. adım).
@@ -638,9 +667,9 @@ def test_etkin_hucreler_bekleyende_olmayan_y_hucreleridir() -> None:
 def test_bekleyen_dipnotlar_anlik_goruntusu() -> None:
     """Gerçek servisi olmayan dipnotlar, fazlarıyla (yalnız küçülebilir). Her dipnot (1-10) ya
     bağlı bir eylemle gerçek serviste sınanır ya da burada bekler; ikisi birden olamaz."""
+    # ² F3a-3'te bağlandı: kararın "deftere işlendi" işareti ve sakat karar.
     # ⁷ F2 7. adımda bağlandı: gelen-giden evrak (`EVRAK_KAYDI`) ve müdür yazısının programca kaydı.
     assert dict(BEKLEYEN_DIPNOTLAR) == {
-        2: "F3",
         3: "F4",
         4: "F4",
         6: "F4",
@@ -857,6 +886,9 @@ def test_eylem_baglama_anlik_goruntusu() -> None:
         Eylem.OLAGANUSTU_GENEL_KURUL_CAGRISI_MUDUR,
         Eylem.DK_GENEL_KURUL_YAZMA,
         Eylem.EVRAK_KAYDI,
+        # F3a-3: kararın "deftere işlendi" işareti ve sakat karar (², `kararlar` servisi).
+        Eylem.ISARET_KARAR_DEFTERE_ISLENDI,
+        Eylem.KARAR_DEFTERDE_SAKAT,
     }
 
 
@@ -913,6 +945,7 @@ def test_yetenek_adlari_ve_rollerin_yetenekleri_anlik_goruntusu() -> None:
         "donem_gecisi_onayi",
         "eokul_aktarimi",
         "erisim_gunlugu",
+        "evrak_dokumu_uretme",
         "evrak_kaydi",
         "genel_kurul_cagri",
         "genel_kurul_dosya_eki",
@@ -925,8 +958,9 @@ def test_yetenek_adlari_ve_rollerin_yetenekleri_anlik_goruntusu() -> None:
         "guncelleme",
         "guvenlik",
         "iki_depo",
-        "ilk_gorev_bolumu_yazma",
         "kapali_gun_yazma",
+        "karar_bagi_yazma",
+        "karar_defteri_yazma",
         "karar_taslagi_uretme",
         "kisi_yazma",
         "kisisel_veri_ciktisi",
@@ -936,18 +970,22 @@ def test_yetenek_adlari_ve_rollerin_yetenekleri_anlik_goruntusu() -> None:
         "mudur_genel_kurul_yazisi",
         "okul_karti_yazma",
         "organ_yazma",
+        "sekretersiz_gorev_bolumu_yazma",
         "son_oturum_onay",
         "takvim_isareti",
         "temsilci_yazma",
         "toplanti_gunu_yazma",
         "uyelik_dusurme",
         "veli_listesi",
+        "yedek_cagri_yazisi",
         "yillik_is_takvimi_uretme",
+        "yk_toplanti_evraki",
+        "yk_toplanti_yazma",
         "yol_haritasi",
     ]
     # "Gördüm" ve Denetleme Kurulunun görev bölümü ve genel kurul işi yalnız Denetleme Kurulunundur;
     # yönetim kurulunun görev bölümünü ve yedek çağrısını yalnız sekreter yazar (tasarım §7.2 "Kim");
-    # yeni dönemin ilk görev bölümünü program yöneticisi de yazar (`ilk_gorev_bolumu_yazma`, S7 (a));
+    # sekreter görevi boşken görev bölümünü program yöneticisi de yazar (`sekretersiz_gorev_bolumu_yazma`);
     # müdürün yazısı yalnız müdürün (¹).
     yalniz_baskalari = {
         "geri_yukleme_gordum",
@@ -955,6 +993,10 @@ def test_yetenek_adlari_ve_rollerin_yetenekleri_anlik_goruntusu() -> None:
         "dk_genel_kurul_yazma",
         "gorev_bolumu_yazma",
         "mudur_genel_kurul_yazisi",
+        # F3a-4b: karar defterini, sakat kararı, karar bağını ve toplantı evrakını yalnız sekreter yazar.
+        "karar_defteri_yazma",
+        "karar_bagi_yazma",
+        "yk_toplanti_evraki",
     }
     assert yetenekler("yonetici") == [ad for ad in tum if ad not in yalniz_baskalari]
     # Görev alma engelini yönetim kurulu rolleri de yazar ve dayanağını okur (tasarım §4.4.2 ¹¹); düşme,
@@ -970,6 +1012,7 @@ def test_yetenek_adlari_ve_rollerin_yetenekleri_anlik_goruntusu() -> None:
         "organ_yazma",
         "son_oturum_onay",
         "temsilci_yazma",
+        "yk_toplanti_yazma",
     ]
     for rol in YK_ROLLERI - {"sekreter", "baskan"}:
         assert yetenekler(rol) == yk_ortak
@@ -977,15 +1020,20 @@ def test_yetenek_adlari_ve_rollerin_yetenekleri_anlik_goruntusu() -> None:
     assert yetenekler("sekreter") == sorted(
         [
             *yk_ortak,
+            "evrak_dokumu_uretme",
             "genel_kurul_cagri",
             "genel_kurul_evraki",
             "genel_kurul_yazma",
             "gorev_bolumu_yazma",
-            "ilk_gorev_bolumu_yazma",
+            "karar_bagi_yazma",
+            "karar_defteri_yazma",
             "karar_taslagi_uretme",
+            "sekretersiz_gorev_bolumu_yazma",
             "takvim_isareti",
             "toplanti_gunu_yazma",
             "uyelik_dusurme",
+            "yedek_cagri_yazisi",
+            "yk_toplanti_evraki",
         ]
     )
     assert yetenekler("denetleme_kurulu") == [

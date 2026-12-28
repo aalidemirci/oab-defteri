@@ -23,12 +23,15 @@ from django.utils import timezone
 from apps.oab.models import (
     AssemblyMeeting,
     GeneralAssembly,
+    MembershipRole,
     MembershipStatus,
     OabPerson,
     OabTerm,
     OrganMembership,
+    OrganType,
     PersonStatus,
     SeatType,
+    TermStatus,
 )
 from apps.okul import normalize
 from apps.okul.excel_ortak import normalize_header
@@ -158,6 +161,16 @@ def gorevdeki_asillar(term: OabTerm, organ: str) -> list[OrganMembership]:
     return memberships_sorted(
         _uyelikler(term, organ).filter(GOREVDEKI_ASIL, status=MembershipStatus.SECILDI)
     )
+
+
+def yk_sekreter_gorevi_bos_mu(term: OabTerm) -> bool:
+    """Açık dönemde yönetim kurulunun görevdeki asılı var ama sekreteri yok mu? Görev bölümünü program
+    yöneticisi yalnız bu hâlde yazar (kullanıcı kararı 23.12.2026; `gorev_bolumu` modül başlığı). Tek
+    tanımdır; üyesi hiç girilmemiş kurulda görev verilecek kimse yoktur, yanlıştır."""
+    if term.status != TermStatus.ACIK:
+        return False
+    asillar = gorevdeki_asillar(term, OrganType.YONETIM_KURULU)
+    return bool(asillar) and all(u.role != MembershipRole.SEKRETER for u in asillar)
 
 
 def gundeki_asillar(term: OabTerm, organ: str, gun: date) -> list[OrganMembership]:

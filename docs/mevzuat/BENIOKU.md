@@ -77,11 +77,12 @@ Kaynak korpusun alanlarına ek olarak her dosyada (Aydınlatma Tebliği hariç; 
 | `5510-sosyal-sigortalar-ve-genel-saglik-sigortasi-kanunu.md` | kısmi: md. 11, 12, 86 | MG | birlik işveren sayılır; SGK belgeleri on yıl saklanır (personel, sürüm 2) |
 | `4857-is-kanunu.md` | kısmi: md. 2, 17, 53-60, 120 | MG | yıllık izin kaydı, ihbar ve kıdem karşılığı (personel, sürüm 2) |
 | `is-sagligi-ve-guvenligi-kanunu-6331.md` | kısmi: md. 2-4 | MG | birlik personel çalıştırırsa işveren yükümlülüğü |
-| `ortaogretim-kurumlari-yonetmeligi.md` | kısmi: md. 25, 78, 105, 185, 186 | MG | temsilciler: kontenjan komisyonu (25), ödül ve disiplin kurulu (185-186); müdürün OAB sorumluluğu (78/4-ü); kantin (105) |
+| `ortaogretim-kurumlari-yonetmeligi.md` | kısmi: md. 4 (f, g, p bentleri), 25, 78, 105, 185, 186 | MG; md. 4 22.12.2026'da aynı yöntemle | ders yılı, dönem ve eğitim-öğretim yılı tanımları (md. 4; YK'nin aylık toplantısı); temsilciler: kontenjan komisyonu (25), ödül ve disiplin kurulu (185-186); müdürün OAB sorumluluğu (78/4-ü); kantin (105) |
 | `meb-okul-oncesi-egitim-ve-ilkogretim-kurumlari-yonetmeligi.md` | kısmi: md. 57 | 31.10.2026, doğrudan aktarım | temsilciler: ortaokulda öğrenci davranışlarını değerlendirme kurulu |
 | `meb-egitim-kurumlari-sosyal-etkinlikler-yonetmeligi.md` | kısmi: md. 5, 6 | MG | etkinlik gelir-gideri birlikçe yürütülür (5/8); sosyal etkinlikler kurulunda veli (6/1) |
 | `meb-rehberlik-ve-psikolojik-danisma-hizmetleri-yonetmeligi.md` | kısmi: md. 16 | MG | temsilciler: RPD yürütme komisyonu (16/2-e) |
 | `3065-katma-deger-vergisi-kanunu.md` | kısmi: md. 17/4-d | 31.10.2026, doğrudan aktarım | kantin kirasında KDV hesaplanmaz |
+| `2429-ulusal-bayram-ve-genel-tatiller-hakkinda-kanun.md` | kısmi: md. 1, 2 | 22.12.2026, mevzuat.gov.tr konsolide metniyle madde madde karşılaştırıldı, fark yok | elden bağışın beş iş gününde sayılmayan genel tatiller (OAB Yön. md. 16/3) |
 | `193-gelir-vergisi-kanunu.md` | kısmi: md. 89/1-4-5, 94 (bentler) | 31.10.2026, doğrudan aktarım | **yalnız bilgi metni:** bağışçıya vergi indirimi, tevkifat sorumluluğu |
 | `2886-devlet-ihale-kanunu.md` | kısmi: md. 51/g, 75, 83, 84 | 31.10.2026, doğrudan aktarım | kantin kiralamasında pazarlık usulü, tahliye, yasaklama (OAB Yön. md. 20/2, 22) |
 
@@ -96,6 +97,8 @@ Mevzuat metinlerine dokunulmadan yalnız şu korpus notları değiştirildi:
 | Genelge 2024/35 | Kaynak PDF'in yerel dosya yolu silindi (indirme adresi `kaynak` alanında) |
 | Okul Servis Araçları Yön. | Şoför yaş sınırı geçici düzenlemesinin ilçe yazışma zincirine ve korpustaki dosyasına yapılan atıf, "korpusa alınmadı" notuyla değiştirildi |
 | Genelge 2011/40 | "korpustaki" → "kaynak korpustaki" (atıf yapılan denetim rehberleri bu korpusta yok) |
+
+2429 sayılı Kanun ve OKY md. 4, 22.12.2026'da aynı kaynak korpusun `6155910` commit'inden alındı (F3 0. adım; plan F3 §9 S7, S8).
 
 Kısmi dosyalar kaynak tam metinden betikle kesildi; frontmatter'ları yeniden yazıldı, madde gövdeleri birebirdir.
 

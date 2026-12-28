@@ -10,7 +10,8 @@
 // `donem_salt_okur`) ortak bantla, dosya deposu iletileri (409 `evrak_dosyasi_yazilamadi`,
 // `evrak_dosyasi_acilamadi`) ve parola kapısı hata bandıyla gösterilir (ileti sunucunundur).
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 
 import { DOSYA_YAZILAMADI_ILETISI } from "../../lib/metinler";
 import { saveBlob } from "../../lib/download";
@@ -25,7 +26,7 @@ import { UyumHataBandi } from "../uyum/UyariGerekce";
 import { uyumHatasiOku } from "../uyum/hatalar";
 import type { UyumHatasi } from "../uyum/hatalar";
 import { evrakApi, evrakYedekDosyaAdi } from "./api";
-import type { EvrakBicimi, EvrakKaydi, EvrakKodu } from "./api";
+import type { EvrakBicimi, EvrakKaydi, EvrakKaynagi, EvrakKodu } from "./api";
 import {
   DUGME_EXCEL,
   DUGME_OLUSTUR,
@@ -55,19 +56,26 @@ function hataSinifla(e: unknown, yedek: string): Hata {
 }
 
 export default function EvrakKarti({
-  donem,
+  donem = 0,
+  kaynak,
   kod,
   baslik,
   aciklama,
   uretebilir,
+  children,
 }: {
-  donem: number;
+  /** Belgenin konusu olan birlik dönemi; `kaynak` verilince okunmaz. */
+  donem?: number;
+  /** Konusu birlik dönemi olmayan belgenin kaynağı (E15 toplantı, E23 defter ve yıl, E65 üyelik). */
+  kaynak?: EvrakKaynagi;
   kod: EvrakKodu;
   /** Belgenin adı (sözlük; kodu yüzeye çıkmaz). */
   baslik: string;
   aciklama?: string;
   /** "Belgeyi oluştur" çizilsin mi? (Üreten rol ve yazılabilir birlik dönemi.) */
   uretebilir: boolean;
+  /** Kartın belgeye özgü eki (ör. giden evrak kaydı); geçerli kayıtla çizilir, kayıt yoksa null alır. */
+  children?: (kayit: EvrakKaydi | null) => ReactNode;
 }) {
   const snackbar = useSnackbar();
   // undefined: liste henüz okunmadı (durum satırı boş, "Belgeyi oluştur" çizilmez); null: kayıt yok.
@@ -77,15 +85,29 @@ export default function EvrakKarti({
   const [calisan, setCalisan] = useState<"uret" | EvrakBicimi | null>(null);
   const [hata, setHata] = useState<Hata | null>(null);
 
+  // Kaynak her çizimde yeni nesne olabilir: yeniden okumayı nesne değil anahtarı tetikler.
+  const kaynakRef = useRef(kaynak);
+  kaynakRef.current = kaynak;
+  const anahtar = kaynak?.anahtar;
+
   const oku = useCallback(() => {
-    evrakApi
-      .liste(donem)
+    let iptal = false;
+    const k = anahtar === undefined ? undefined : kaynakRef.current;
+    setKayit(undefined);
+    setOkunamadi(false);
+    setUyarilar([]);
+    setHata(null);
+    (k ? k.liste() : evrakApi.liste(donem))
       .then((liste) => {
-        setKayit(liste.find((k) => k.kod === kod) ?? null);
-        setOkunamadi(false);
+        if (!iptal) setKayit(liste.find((x) => x.kod === kod) ?? null);
       })
-      .catch(() => setOkunamadi(true));
-  }, [donem, kod]);
+      .catch(() => {
+        if (!iptal) setOkunamadi(true);
+      });
+    return () => {
+      iptal = true;
+    };
+  }, [donem, kod, anahtar]);
 
   useEffect(oku, [oku]);
 
@@ -93,7 +115,7 @@ export default function EvrakKarti({
     setCalisan("uret");
     setHata(null);
     try {
-      const sonuc = await evrakApi.uret(donem, kod);
+      const sonuc = await (kaynak ? kaynak.uret() : evrakApi.uret(donem, kod));
       setKayit(sonuc.evrak);
       setUyarilar(sonuc.uyarilar);
       snackbar.success(EVRAK_OLUSTURULDU);
@@ -206,6 +228,7 @@ export default function EvrakKarti({
           </Button>
         )}
       </div>
+      {children !== undefined && kayit !== undefined && !okunamadi && children(kayit)}
     </Card>
   );
 }

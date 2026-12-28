@@ -3,10 +3,10 @@ mevzuat-adi: "Millî Eğitim Bakanlığı Ortaöğretim Kurumları Yönetmeliği
 belge-turu: "yönetmelik"
 resmi-gazete: "07.09.2013 / 28758"
 kaynak: "https://www.mevzuat.gov.tr/mevzuat?MevzuatNo=18812&MevzuatTur=7&MevzuatTertip=5"
-kapsam: "kısmi — md. 25, 78, 105, 185, 186 (programın dayandığı maddeler; gerekçe gövdedeki korpus notunda)"
-son-guncelleme: 2026-10-31
-oab-kaynak: "evrakmotoru mevzuat/ortaogretim-kurumlari-yonetmeligi.md @ d5b9806 — 31.10.2026'da alındı"
-oab-teyit: "31.10.2026 — mevzuat.gov.tr konsolide metniyle (MevzuatNo 18812, Tür 7, Tertip 5) madde madde karşılaştırıldı; madde metinlerinde fark yok"
+kapsam: "kısmi — md. 4 (f, g, p bentleri), 25, 78, 105, 185, 186 (programın dayandığı maddeler; gerekçe gövdedeki korpus notunda)"
+son-guncelleme: 2026-12-22
+oab-kaynak: "evrakmotoru mevzuat/ortaogretim-kurumlari-yonetmeligi.md @ d5b9806 — 31.10.2026'da alındı; md. 4 @ 6155910 — 22.12.2026'da alındı"
+oab-teyit: "31.10.2026 — mevzuat.gov.tr konsolide metniyle (MevzuatNo 18812, Tür 7, Tertip 5) madde madde karşılaştırıldı; madde metinlerinde fark yok; 22.12.2026 — md. 4 aynı yöntemle karşılaştırıldı, fark yok"
 ---
 
 > **Korpus notu (31.10.2026):** Bu dosya, kaynak korpustaki tam metinden yalnız OAB Defteri'nin dayandığı
@@ -14,6 +14,28 @@ oab-teyit: "31.10.2026 — mevzuat.gov.tr konsolide metniyle (MevzuatNo 18812, T
 > kantin (md. 105), ödül ve disiplin kurulu (md. 185-186). Madde metinleri birebirdir; şerhler korunmuş,
 > mevzuat.gov.tr'deki dipnot imleri kaynak korpustaki gibi atılmıştır. Çapalar kaynak korpusla aynıdır. Diğer
 > maddeler için `kaynak` alanındaki konsolide metne bakınız.
+>
+> **Ek (22.12.2026):** md. 4'ten yalnız "ders yılı", "dönem" ve "öğretim yılı/eğitim ve öğretim yılı" tanımları
+> alındı (plan F3 §9 S7, S8): yönetim kurulunun aylık toplantı uyarısı ders yılının aylarına bakar. Alınmayan
+> bentler `(…)` ile gösterilmiştir. Buradaki "dönem" ders yılının yarısıdır, birlik dönemi değildir.
+
+### Tanımlar
+
+<a id="madde-4"></a>
+MADDE 4- (1) Bu Yönetmelikte geçen;
+
+(…)
+
+f) Ders yılı: Derslerin başladığı tarihten kesildiği tarihe kadar geçen süreyi,
+g) Dönem: Ders yılının başladığı tarihten yarıyıl tatiline, yarıyıl tatili bitiminden ders kesimine
+kadar geçen süreyi,
+
+(…)
+
+p)(Değişik:RG-13/9/2014-29118) Öğretim  yılı/eğitim  ve  öğretim  yılı:  Ders  yılının  başladığı
+tarihten ertesi ders yılının başladığı tarihe kadar geçen süreyi,
+
+(…)
 
 ### Kontenjan belirleme (Değişik başlık:RG-13/9/2014-29118)
 

@@ -341,6 +341,10 @@ _YALNIZ_YONETICI: Final = frozenset({YONETICI})
 _YONETICI_VE_DK: Final = frozenset({YONETICI, DENETLEME_KURULU})
 _YONETICI_VE_YK: Final = YK_ROLLERI | {YONETICI}
 _YALNIZ_SEKRETER: Final = frozenset({AccountRole.SEKRETER.value})
+_DAYANAK_KARAR_DEFTERI: Final = (
+    "tasarım §4.4.2 dipnot ²; §7.2: karar defterini ve kararın deftere işlenmesini sekreter yazar"
+)
+_DAYANAK_KARAR_BAGI: Final = "plan F3 §7 U34: karar bağını sonradan sekreter kurar"
 _YONETICI_VE_SEKRETER: Final = frozenset({YONETICI, AccountRole.SEKRETER.value})
 
 _DAYANAK_PERSONEL = (
@@ -362,9 +366,9 @@ _DAYANAK_ENGEL_DAYANAGI = (
     "adım notları, kullanıcı kararı 10.11.2026)."
 )
 _DAYANAK_YK_GOREV_BOLUMU = (
-    "Tasarım §7.2 'YK görev bölümü' satırı: kaydı ve karar taslağını sekreter yazar; yeni dönemin "
-    "ilk görev bölümünü program yöneticisi de yazar (kullanıcı kararı S7 (a), 15.11.2026; plan F2 "
-    "§9). Servis program yöneticisini ilk görev bölümüne daraltır "
+    "Tasarım §7.2 'YK görev bölümü' satırı: kaydı ve karar taslağını sekreter yazar; sekreter görevi "
+    "boşken program yöneticisi de yazar (kullanıcı kararı 23.12.2026; S7 (a) ve AS-108 (a)'yı "
+    "kapsar). Servis program yöneticisini bu hâle daraltır "
     "(`gorev_bolumu.yk_gorev_bolumu_kapisi`); plan F1c 6. adım."
 )
 _DAYANAK_YK_YEDEK = (
@@ -389,6 +393,12 @@ _DAYANAK_EVRAK_URETEN = (
     "Tasarım §9.6 E01 ve E03 'Üreten' sütunu: sekreter ve program yöneticisi; başkan ve başkan "
     "yardımcısı bu belgeleri okur, basar ve imzalar, oluşturmaz (§9.6 'YK rolleri arasında "
     "Üreten…'; md. 13/4: yazışmayı sekreter yürütür); plan F1c 10. adım."
+)
+_DAYANAK_YK_EVRAKI = (
+    "Tasarım §9.6 'Üreten' sütunu (matrisi daraltır): E15 ve E16'yı sekreter, E23'ü sekreter ve program "
+    "yöneticisi, E65'i yönetim kurulu yedeğinde sekreter, Denetleme Kurulu yedeğinde program yöneticisi "
+    "üretir (servis yedeğin kuruluna göre yeniden daraltır: `yonetim_kurulu_evraki.E65_URETENLER`); plan "
+    "F3 §4.1, F3a-4a."
 )
 _DAYANAK_E02 = (
     "Tasarım §4.4.2 ⁵ ve §9.6 E02 'Üreten' sütunu: Denetleme Kurulu kendi görev bölümü tutanağını "
@@ -690,6 +700,21 @@ KURALLAR: Final[tuple[RolKurali, ...]] = (
         dayanak=_DAYANAK_DUSME,
     ),
     _yaz("oab-membership-cancel", "POST", Satir.M2),
+    # Karar bağının sonradan kurulması (plan F3 U34).
+    _yaz(
+        "oab-membership-call-decision",
+        "POST",
+        Satir.M2,
+        yalniz=_YALNIZ_SEKRETER,
+        dayanak=_DAYANAK_KARAR_BAGI,
+    ),
+    _yaz(
+        "oab-membership-representative-decision",
+        "POST",
+        Satir.M2,
+        yalniz=_YALNIZ_SEKRETER,
+        dayanak=_DAYANAK_KARAR_BAGI,
+    ),
     # Görev alma engelinin yazımı: dayanağı okuyabilen roller yazar (satırın Y hücreleri).
     _yaz("oab-membership-eligibility-basis", "PUT", Satir.M2),
     _oku("oab-representative-list", Satir.M2),
@@ -713,6 +738,15 @@ KURALLAR: Final[tuple[RolKurali, ...]] = (
         yalniz=_YONETICI_VE_SEKRETER,
         dayanak=_DAYANAK_EVRAK_URETEN,
     ),
+    # Yedek üyenin çağrı yazısı (E65; F3a-4a): üyelik kaydının evrakı.
+    _oku("oab-document-e65", Satir.M2),
+    _yaz(
+        "oab-document-e65",
+        "POST",
+        Satir.M2,
+        yalniz=_YONETICI_VE_SEKRETER,
+        dayanak=_DAYANAK_YK_EVRAKI,
+    ),
     # Yönetim kurulunun aylık toplantı günü kuralı (dönem ayarı; E01'in D bölümü; F1c 11. adım).
     _yaz(
         "oab-term-meeting-day",
@@ -724,6 +758,44 @@ KURALLAR: Final[tuple[RolKurali, ...]] = (
     # Bağlanabilecek yönetim kurulu kararları (temsilci ve yedek çağrısının karar bağı; kişisiz
     # okuma). Karar verisi M4'ündür (YK toplantı, katılım, karar taslağı); her rol okur.
     _oku("oab-term-linkable-decisions", Satir.M4),
+    # Yönetim kurulu toplantıları (F3a-2): satırın bütün yazarları yazar (plan F3 §6.1).
+    _oku("oab-yk-meeting-list", Satir.M4),
+    _yaz("oab-yk-meeting-list", "POST", Satir.M4),
+    _yaz("oab-yk-meeting-attendance", "PUT", Satir.M4),
+    _yaz("oab-yk-meeting-result", "POST", Satir.M4),
+    _yaz("oab-yk-meeting-cancel", "POST", Satir.M4),
+    # Toplantı gündemi ve karar taslağı, toplantı izleme çizelgesi (F3a-4a); E16'nın kaydı dönemin evrak
+    # listesindedir.
+    _oku("oab-document-e15", Satir.M4),
+    *(
+        _yaz(ad, "POST", Satir.M4, yalniz=_YALNIZ_SEKRETER, dayanak=_DAYANAK_YK_EVRAKI)
+        for ad in ("oab-document-e15", "oab-document-e16")
+    ),
+    # Karar taslağı, sonucu ve düzeltilmesi satırın bütün yazarlarınındır; "deftere işlendi", sakat
+    # karar, sayfa fotoğrafı ve karar defteri yalnız sekreterindir (²; tasarım §7.2; plan F3 §6.1; F3a-3).
+    _yaz("oab-yk-meeting-decisions", "POST", Satir.M4),
+    _yaz("oab-decision-detail", "PATCH", Satir.M4),
+    _yaz("oab-decision-result", "POST", Satir.M4),
+    _yaz("oab-decision-cancel", "POST", Satir.M4),
+    *(
+        _yaz(
+            ad,
+            yontem,
+            Satir.M4,
+            yalniz=_YALNIZ_SEKRETER,
+            dayanak=_DAYANAK_KARAR_DEFTERI,
+        )
+        for ad, yontem in (
+            ("oab-yk-meeting-defective-decision", "POST"),
+            ("oab-decision-book-entry", "POST"),
+            ("oab-decision-book-entry", "PATCH"),
+            ("oab-decision-page-photo", "POST"),
+            ("oab-decision-book-list", "POST"),
+            ("oab-decision-book-detail", "PATCH"),
+            ("oab-decision-book-status", "POST"),
+        )
+    ),
+    _oku("oab-decision-book-list", Satir.M4),
     _oku("oab-term-documents", Satir.M2),
     _oku("oab-document-download", Satir.M2),
     # ------------------------------------------------ M3: genel kurul (plan F2 §6.1, 11. adım)
@@ -764,6 +836,13 @@ KURALLAR: Final[tuple[RolKurali, ...]] = (
         dipnot=1,
         yalniz=_YALNIZ_MUDUR,
         dayanak=_DAYANAK_GK_MUDUR,
+    ),
+    _yaz(
+        "oab-assembly-call-decision",
+        "POST",
+        Satir.M3,
+        yalniz=_YALNIZ_SEKRETER,
+        dayanak=_DAYANAK_KARAR_BAGI,
     ),
     _yaz(
         "oab-assembly-call-document",
@@ -871,11 +950,22 @@ KURALLAR: Final[tuple[RolKurali, ...]] = (
     # onaylayınca kaydedilir (plan F2 §7 U20).
     _oku("oab-document-book-list", Satir.M10),
     _yaz("oab-document-book-list", "POST", Satir.M10),
+    _yaz("oab-document-book-detail", "PATCH", Satir.M10),
+    _yaz("oab-document-book-status", "POST", Satir.M10),
     _oku("oab-document-record-list", Satir.M10),
     _yaz("oab-document-record-list", "POST", Satir.M10),
     _yaz("oab-document-record-attachments", "POST", Satir.M10),
     _oku("oab-document-outgoing-record", Satir.M10),
     _yaz("oab-document-outgoing-record", "POST", Satir.M10),
+    # Deftere geçirilecek kayıtların dökümü (E23; F3a-4a).
+    _oku("oab-document-e23", Satir.M10),
+    _yaz(
+        "oab-document-e23",
+        "POST",
+        Satir.M10,
+        yalniz=_YONETICI_VE_SEKRETER,
+        dayanak=_DAYANAK_YK_EVRAKI,
+    ),
     # ------------------------------------------------ Kişisel veri: veli listesi (T5; ¹⁰)
     # Özet (sınıf başına sayı) ve şablon okumadır; satırın tek okuru program yöneticisidir.
     _oku("parent-roster", Satir.KISISEL_VERI),
@@ -1030,8 +1120,8 @@ BEKLEYEN_HUCRELER: Final[Mapping[tuple[Satir, str], str]] = {
     # görev bölümü ve yedek çağrısı uçları F1c'nin 5. ve 6. adımlarında aynı satıra eklendi.
     # Genel kurul (müdürün ¹ yazıları dahil) ve gelen-giden evrak F2'nin 11. adımında uçlarıyla bağlandı
     # (M3: genel kurul uçları, müdürün çağrısı ve dosya ekleri; M10: defter ve kayıt uçları).
-    # YK toplantı ve karar; gelir-gider (mali kayıtları yalnız muhasip girer).
-    **_bekleyen(Satir.M4, (YONETICI, *sorted(YK_ROLLERI)), "F3"),
+    # YK toplantı ve karar (M4) toplantı uçlarıyla bağlandı (F3a-2).
+    # Gelir-gider (mali kayıtları yalnız muhasip girer).
     **_bekleyen(Satir.M5, (AccountRole.MUHASIP.value,), "F3"),
     # Harcama zinciri (müdürün ⁴ talebi dahil), bütçe-ilan-bildirim, müdürün md. 27/3 yazısı,
     # devir-teslim ve dönem kapanışı.
@@ -1058,7 +1148,9 @@ BEKLEYEN_HUCRELER: Final[Mapping[tuple[Satir, str], str]] = {
 BEKLEYEN_DIPNOTLAR: Final[Mapping[int, str]] = {
     # 1: bağlı — genel kurul yazma kapısı (`Eylem.GENEL_KURUL_YAZMA`, `genel_kurul` servisi; F2 4.
     # adım) ve müdür kolu (yeni okul daveti, olağanüstü çağrı; sahiplik; F2 7. adım).
-    2: "F3",
+    # 2: bağlı — kararın "deftere işlendi" işareti ve sakat karar (`Eylem.ISARET_KARAR_DEFTERE_ISLENDI`,
+    # `Eylem.KARAR_DEFTERDE_SAKAT`; `kararlar` servisi, F3a-3). Mali kolu (deftere geçirme, TEFBİS
+    # girişi) `BAGLANMAMIS_EYLEMLER`'dedir (F3b, F3c).
     3: "F4",
     4: "F4",
     # 5: bağlı — DK'nin "Gördüm"ü (`Eylem.GERI_YUKLEME_GORDUM`, `hesaplar.acknowledge_restore`).
@@ -1212,10 +1304,10 @@ YETENEKLER: Final[Mapping[str, frozenset[tuple[str, str]]]] = {
     "gorev_bolumu_yazma": _ciftler(
         ("oab-yk-duty-assignment", "POST"), ("oab-membership-substitute-call-yk", "POST")
     ),
-    # Yeni dönemin ya da olağanüstü genel kurulun seçiminin ardından ilk yönetim kurulu görev bölümü
-    # (kullanıcı kararları S7 (a) ve AS-108 (a), 12.12.2026; sekreter ve program yöneticisi). Yetenek rolü söyler, "ilk"i sunucu söyler (kadro okumasının `ilk_gorev_bolumu`'u,
-    # `gorev_bolumu.yk_ilk_gorev_bolumu_mu`); servis program yöneticisini ilk görev bölümüne daraltır.
-    "ilk_gorev_bolumu_yazma": _ciftler(("oab-yk-duty-assignment", "POST")),
+    # Sekreter görevi boşken yönetim kurulunun görev bölümü (kullanıcı kararı 23.12.2026; sekreter ve
+    # program yöneticisi). Yetenek rolü söyler, görevin boş olduğunu sunucu (kadro okumasının
+    # `sekreter_gorevi_bos`'u); servis program yöneticisini bu hâle daraltır.
+    "sekretersiz_gorev_bolumu_yazma": _ciftler(("oab-yk-duty-assignment", "POST")),
     # E01 ve E03 karar taslağı ve çizelgesinin üretimi (tasarım §9.6 "Üreten": sekreter, program
     # yöneticisi).
     "karar_taslagi_uretme": _ciftler(("oab-document-e01", "POST"), ("oab-document-e03", "POST")),
@@ -1290,6 +1382,8 @@ YETENEKLER: Final[Mapping[str, frozenset[tuple[str, str]]]] = {
     # Gelen-Giden Evrak: defter, kayıt, ek ve E12'nin kaydı (M10; müdür ve Denetleme Kurulu okur).
     "evrak_kaydi": _ciftler(
         ("oab-document-book-list", "POST"),
+        ("oab-document-book-detail", "PATCH"),
+        ("oab-document-book-status", "POST"),
         ("oab-document-record-list", "POST"),
         ("oab-document-record-attachments", "POST"),
         ("oab-document-outgoing-record", "POST"),
@@ -1302,6 +1396,39 @@ YETENEKLER: Final[Mapping[str, frozenset[tuple[str, str]]]] = {
     "aydinlatma_metni_uretme": _ciftler(("oab-document-e04", "POST")),
     # Birlik Dönemi → Kural sürümü güncellemesi (Ayarlar satırı; program yöneticisi; F2 2. adım).
     "kural_surumu_guncelleme": _ciftler(("oab-term-rule-revision", ("GET", "POST"))),
+    # F3a-4b (plan F3 §6.1, §6.2). Yönetim Kurulu Toplantıları: planlama, katılım, sonuç, iptal, karar
+    # taslağı, karar sonucu, düzeltmesi ve iptali (M4; program yöneticisi ve yönetim kurulu rolleri).
+    "yk_toplanti_yazma": _ciftler(
+        ("oab-yk-meeting-list", "POST"),
+        ("oab-yk-meeting-attendance", "PUT"),
+        ("oab-yk-meeting-result", "POST"),
+        ("oab-yk-meeting-cancel", "POST"),
+        ("oab-yk-meeting-decisions", "POST"),
+        ("oab-decision-detail", "PATCH"),
+        ("oab-decision-result", "POST"),
+        ("oab-decision-cancel", "POST"),
+    ),
+    # Kararın "deftere işlendi"si, defterde sakat karar, sayfa fotoğrafı ve karar defterinin kaydı (²;
+    # yalnız sekreter).
+    "karar_defteri_yazma": _ciftler(
+        ("oab-decision-book-entry", ("POST", "PATCH")),
+        ("oab-yk-meeting-defective-decision", "POST"),
+        ("oab-decision-page-photo", "POST"),
+        ("oab-decision-book-list", "POST"),
+        ("oab-decision-book-detail", "PATCH"),
+        ("oab-decision-book-status", "POST"),
+    ),
+    # Kararsız kaydedilmiş çağrıya ve temsilciye kararının sonradan bağlanması (U34; yalnız sekreter).
+    "karar_bagi_yazma": _ciftler(
+        ("oab-membership-call-decision", "POST"),
+        ("oab-membership-representative-decision", "POST"),
+        ("oab-assembly-call-decision", "POST"),
+    ),
+    # Yönetim kurulu evrakının üretimi (tasarım §9.6 "Üreten"): E15 ve E16 sekreter; E23 sekreter ve
+    # program yöneticisi; E65'i servis kurula göre daraltır (YK yedeği sekreter, DK yedeği yönetici).
+    "yk_toplanti_evraki": _ciftler(("oab-document-e15", "POST"), ("oab-document-e16", "POST")),
+    "evrak_dokumu_uretme": _ciftler(("oab-document-e23", "POST")),
+    "yedek_cagri_yazisi": _ciftler(("oab-document-e65", "POST")),
 }
 
 
@@ -1518,13 +1645,12 @@ EYLEM_KURALLARI: Final[Mapping[Eylem, EylemKurali]] = {
 #: genel kurulun veli adlı katılım işaretleri, plan F2 §7 U33), müdürün yeni okul daveti ve
 #: olağanüstü çağrısı (¹; sahiplikli ilk eylemler), Denetleme Kurulunun md. 14/5 çağrısı ve asgari
 #: denetim raporu (⁵) ve gelen-giden evrak (⁷) (F2 7. adım: `genel_kurul`, `denetim`,
-#: `gelen_giden_evrak` servisleri).
+#: `gelen_giden_evrak` servisleri), kararın "deftere işlendi" işareti ve sakat karar (²; F3a-3,
+#: `kararlar` servisi).
 BAGLANMAMIS_EYLEMLER: Final[Mapping[Eylem, str]] = {
     Eylem.MALI_KAYIT: "F3",
     Eylem.ISARET_DEFTERE_GECIRME: "F3",
     Eylem.ISARET_TEFBIS_GIRISI: "F3",
-    Eylem.ISARET_KARAR_DEFTERE_ISLENDI: "F3",
-    Eylem.KARAR_DEFTERDE_SAKAT: "F3",
     Eylem.HARCAMA_MALI_HALKA: "F4",
     Eylem.HARCAMA_KARAR_KOMISYON_BELGE: "F4",
     Eylem.HARCAMA_TALEP: "F4",

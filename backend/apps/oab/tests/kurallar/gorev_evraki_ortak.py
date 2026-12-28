@@ -191,7 +191,7 @@ def tam_kurulum(*, uzun: bool = False, okul: bool = True) -> Kurulum:
             term=donem,
             held_at=o.saat(DK_GOREV_BOLUMU_GUNU),
             baskan=dk_asillar[0],
-            katilim=[gorev_bolumu.KatilimSatiri(uyelik=u, present=True) for u in dk_asillar],
+            katilim=[kurullar.KatilimSatiri(uyelik=u, present=True) for u in dk_asillar],
             denetim_plani=DENETIM_PLANI,
             place=TOPLANTI_YERI,
         )
@@ -206,12 +206,12 @@ def tam_kurulum(*, uzun: bool = False, okul: bool = True) -> Kurulum:
                 MembershipRole.MUHASIP: yk_asillar[2],
                 MembershipRole.SEKRETER: yk_asillar[3],
             },
-            katilim=[gorev_bolumu.KatilimSatiri(uyelik=u, present=True) for u in yk_asillar[:4]]
-            + [gorev_bolumu.KatilimSatiri(uyelik=yk_asillar[4], present=False, excused=True)],
+            katilim=[kurullar.KatilimSatiri(uyelik=u, present=True) for u in yk_asillar[:4]]
+            + [kurullar.KatilimSatiri(uyelik=yk_asillar[4], present=False, excused=True)],
             place=TOPLANTI_YERI,
         )
     # Temsilci kararı: kabul edilmiş yönetim kurulu kararı. F1c'de yazılan karar türleri görev bölümü
-    # ve yedek çağırmadır, kabul F3'ün akışındadır: `tm::test_temsilci_kaydi_ve_karar_bagi` gibi ORM'le.
+    # ve yedek çağırmadır, kabul `kararlar` servisindedir; burada ORM'le kurulur: `tm::test_temsilci_kaydi_ve_karar_bagi` gibi ORM'le.
     toplanti = kurullar.toplanti_olustur(donem=donem, organ="YK", kind=MeetingKind.GOREV_BOLUMU)
     sosyal_karari = kurullar.karar_taslagi_olustur(toplanti, kind=DecisionKind.GOREV_BOLUMU)
     BoardDecision.objects.filter(pk=sosyal_karari.pk).update(

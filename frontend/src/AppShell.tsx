@@ -30,6 +30,8 @@ export interface NavItem {
 // eklenir; aile iskeletinin kütüphane ekranları F1a-2'de söküldü. Liste
 // `App.test.tsx` "kabuk gezinmesi" testiyle sabittir. Genel Bakış, Birlik Dönemi (F1c 11. adım),
 // Kişiler, Organlar ve Temsilciler (F1c 11. adımın ikinci parçası; M2 her role en az okumaya açık),
+// Yönetim Kurulu (toplantılar ve kararlar; F3a-4b, M4 her role en az okumaya açık; Defterler ekranı
+// gezinmede yoktur, Birlik Dönemi'nden açılır),
 // Ayarlar ve Kılavuz her role açıktır (Kişiler'de personeli her rol okur, Ayarlar'ı her rol okur); Kullanıcılar
 // yalnız `kullanicilar`, Erişim Günlüğü yalnız `erisim_gunlugu` yeteneğinde görünür (program
 // yöneticisi ve Denetleme Kurulu).
@@ -37,6 +39,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: "/", label: "Genel Bakış", icon: "space_dashboard" },
   { to: "/birlik-donemi", label: "Birlik Dönemi", icon: "event_note" },
   { to: "/genel-kurul", label: "Genel Kurul", icon: "how_to_vote" },
+  { to: "/yk-toplantilari", label: "Yönetim Kurulu", icon: "gavel" },
   { to: "/kisiler", label: "Kişiler", icon: "group" },
   { to: "/organlar", label: "Organlar", icon: "groups" },
   { to: "/temsilciler", label: "Temsilciler", icon: "diversity_3" },
@@ -53,8 +56,10 @@ const NAV_ITEMS: NavItem[] = [
 const PAGE_TITLES: Array<[prefix: string, title: string]> = [
   // Sıra anlamlıdır: alt sayfalar köke göre ÖNCE gelir.
   ["/birlik-donemi/gecis-kurulumu", "Geçiş Kurulumu"],
+  ["/birlik-donemi/defterler", "Defterler"],
   ["/birlik-donemi", "Birlik Dönemi"],
   ["/genel-kurul", "Genel Kurul"],
+  ["/yk-toplantilari", "Yönetim Kurulu Toplantıları"],
   ["/gelen-giden-evrak", "Gelen-Giden Evrak"],
   ["/kisiler", "Kişiler"],
   ["/organlar", "Organlar"],

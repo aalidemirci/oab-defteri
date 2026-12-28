@@ -182,8 +182,9 @@ def test_ayni_konuda_tek_gecerli_kayit_ve_surum_tekil() -> None:
         "content_json": "{}",
         "generated_at": "2026-11-10T09:00:00Z",
     }
-    # Tek geçerli satır kısıtı kip ve toplantıyla genişledi (plan F2 §7 U34).
-    with transaction.atomic(), pytest.raises(IntegrityError, match=r"subject_id, .*meeting$"):
+    # Tek geçerli satır kısıtı kip ve toplantıyla (plan F2 §7 U34), sonra dönem
+    # anahtarıyla (plan F3 §7 U22) genişledi.
+    with transaction.atomic(), pytest.raises(IntegrityError, match=r"subject_id, .*period_key$"):
         GeneratedDocument.objects.create(version=2, **temel)
     with (
         transaction.atomic(),

@@ -45,6 +45,10 @@ export const DK_SECIM_NOTU =
   "Denetleme Kurulunun veli üyesini genel kurul, öğretmen üyelerini öğretmenler kurulu seçer; " +
   "genel kurulun seçimi Genel Kurul ekranında girilir. Programdan önce seçilmiş görevdeki kurul " +
   "Birlik Dönemi → Geçiş Kurulumu'nda girilir.";
+/** Yönetim kurulunun toplantı ve kararlarına bağlantı. */
+export const YK_TOPLANTILARI_NOTU =
+  "Kurulun toplantıları, katılımı ve kararları Yönetim Kurulu Toplantıları ekranındadır.";
+export const DUGME_YK_TOPLANTILARI = "Yönetim Kurulu Toplantıları'nı aç";
 export const ALIM_ACIKLAMASI =
   "Mal ve hizmet alımları yönetim kurulu üyelerinden ya da uzmanlık gerektiren işlerde birlik " +
   "üyelerinden oluşan en az üç kişilik komisyonla yapılır (md. 18/1).";
@@ -168,10 +172,47 @@ export const ALAN_YEDEK_KARARI = "Yedek çağırma kararı";
 export const ALAN_KARAR_BAGLANMASIN = "Bağlanmasın";
 export const KARAR_BAGI_YARDIMI =
   "Yalnız kabul edilmiş ya da karar defterine işlenmiş yönetim kurulu kararı bağlanabilir.";
-export const KARAR_YOK =
-  "Bağlanabilecek kabul edilmiş yönetim kurulu kararı yok; karar bağı olmadan kayıt gerekçe ister.";
+/** Bağlanabilecek karar yokken: temsilci (her tür) ve yedek çağrısı; ardından kararın nerede yazılacağı. */
+export const KARAR_YOK = "Bu birlik döneminde kabul edilmiş yönetim kurulu kararı yok.";
+export const YEDEK_KARARI_YOK = "Bu birlik döneminde kabul edilmiş yedek çağırma kararı yok.";
+export const KARAR_NEREDE =
+  "Kararın taslağı ve sonucu Yönetim Kurulu Toplantıları ekranında girilir; kabul edilen karar burada " +
+  "seçilir.";
+export const KARARSIZ_CAGRI_NOTU =
+  "Karar bağlanmadan kaydedilen çağrı gerekçe ister; karar sonradan bağlanabilir.";
+export const KARARLAR_OKUNUYOR = "Yönetim kurulu kararları okunuyor…";
+export const KARARLAR_OKUNAMADI = "Yönetim kurulu kararları okunamadı.";
+export const DUGME_YENIDEN_DENE = "Yeniden dene";
+/** Kararın sonradan bağlanması (yedek çağrısı, temsilci, genel kurul çağrısı). */
+export const DUGME_KARAR_BAGLA = "Kararı bağla";
+export const DUGME_CAGRI_KARARI_BAGLA = "Çağrı kararını bağla";
+export const KARAR_BAGI_ACIKLAMASI =
+  "Karar bir kez bağlanır, sonradan değiştirilmez. Bağ yalnız programdaki kaydı tamamlar; karar, karar " +
+  "defterine el ile yazılır.";
+export const KARAR_SECIN = "Kararı seçin.";
+export const KARAR_BAGLI = "Bağlı";
+export const KARAR_BAGSIZ = "Bağlanmadı";
+export const KARAR_BAGLANDI = "Karar bağlandı.";
+export const KARAR_BAGLANAMADI = "Karar bağlanamadı.";
+/** Karar türleri (backend `DecisionKind`). */
+export const KARAR_TURU_TR: Record<string, string> = {
+  OLAGAN: "Olağan karar",
+  GENEL_KARAR: "Genel karar",
+  HARCAMA: "Harcama kararı",
+  GOREV_BOLUMU: "Görev bölümü kararı",
+  YEDEK_CAGIRMA: "Yedek çağırma kararı",
+  KOCAN_KAYIT: "Makbuz koçanı kayıt kararı",
+  GK_CAGRISI: "Genel kurul çağrısı kararı",
+  BUTCE: "Bütçe kararı",
+  DIGER: "Diğer karar",
+};
 export const YEDEK_CAGRILDI = "Yedek üye asıl üyeliğe çağrıldı.";
 export const YEDEK_CAGRILAMADI = "Yedek üye çağrılamadı.";
+/** Çağrılan yedeğe yazı (belge adı backend `yonetim_kurulu_evraki.BELGE_ADLARI` ile birebir). */
+export const CAGRI_YAZISI_ADI = "Yedek üyenin asıl üyeliğe çağrı yazısı";
+export const CAGRI_YAZISI_ACIKLAMASI =
+  "Yazının sayısı giden evrak kaydından gelir: yazıyı kaydettikten sonra belgeyi yeniden oluşturun. " +
+  "Program yazıyı kendiliğinden kaydetmez ve göndermez.";
 
 /** Düşme. */
 export const DUSME_PENCERESI_BASLIGI = "Üyelik düşürülsün mü?";
@@ -180,6 +221,10 @@ export const DUSME_METNI =
   "alınır.";
 export const ALAN_DUSME_TURU = "Düşme türü";
 export const ALAN_DUSME_GUNU = "Düşme günü";
+/** Devamsızlık türünde yönetim kurulu üyeliğinin varsayılan düşme günü (sunucu yazar). */
+export const DEVAMSIZLIK_GUNU_YARDIMI =
+  "Boş bırakılırsa üst üste özürsüz devamsızlığın sınırı bulduğu toplantının günüdür (md. 13/6); " +
+  "kayıtlı toplantılarda görünmüyorsa bugündür.";
 export const ALAN_DUSME_ACIKLAMASI = "Açıklama";
 export const DUSME_ACIKLAMASI_YARDIMI = "İsteğe bağlı; şifreli saklanır.";
 export const ALAN_ERTELE = "Olağanüstü genel kurula kadar sürsün";
@@ -203,6 +248,15 @@ export const YK_GOREV_BOLUMU_ACIKLAMASI =
   "Kurul, görevdeki asıl üyeleri arasından başkan, başkan yardımcısı, muhasip ve sekreter seçer " +
   "(md. 12/3). Yalnız verilen görevleri seçin; görevin önceki sahibi üye olur. Kayıt bir görev " +
   "bölümü toplantısı ve karar taslağı açar; görevi değişen üyenin hesabı askıya alınır.";
+/** Kayıttan sonra kurulda sekreter kalmayacaksa pencerede baştan görünen bilgi (kaydı engellemez). */
+export const SEKRETERSIZ_KAYIT_BILGISI =
+  "Bu seçimle kurulda sekreter olmayacak. Sekreter hesabı yalnız bu göreve seçilen üyeye açılır; " +
+  "karar defteri kaydını ve yönetim kurulu belgelerini sekreter hesabı hazırlar. Kurul sekreterini " +
+  "seçtiyse Sekreter alanından işaretleyin; seçmediyse böyle de kaydedilir.";
+/** Organlar'da program yöneticisine: sekreter görevi boş. */
+export const SEKRETER_YOK_NOTU =
+  "Kurulda sekreter yok. Kurul sekreterini seçince görev bölümünü siz girin; sonra Kullanıcılar " +
+  "ekranından sekreter hesabını açın.";
 export const DK_GOREV_BOLUMU_BASLIGI = "Denetleme Kurulunun görev bölümü ve denetim planı";
 export const DK_GOREV_BOLUMU_ACIKLAMASI =
   "Asıl üyeler genel kuruldan sonraki ilk hafta içinde toplanır ve aralarından bir başkan seçer " +
@@ -242,9 +296,9 @@ export const UZMANLIK_YARDIMI =
   "Yönetim kurulu üyesi olmayan birlik üyesi yalnız uzmanlık gerektiren işlerde komisyona girer.";
 export const ALAN_BASLANGIC_GUNU = "Başlangıç günü";
 
-/** Bağlanabilir kararın seçenek adı: "Sıra no 12 · 15.10.2026" (sıra no girilmediyse yalnız gün). */
-export function kararSecenegi(no: number | null, gun: string): string {
-  return no === null ? gun : `Sıra no ${no} · ${gun}`;
+/** Bağlanabilir kararın seçenek adı: "Sıra no 12 · 15.10.2026" (sıra no girilmediyse "15.10.2026 · Karar 2"). */
+export function kararSecenegi(no: number | null, gun: string, sira: number): string {
+  return no === null ? `${gun} · Karar ${sira}` : `Sıra no ${no} · ${gun}`;
 }
 
 /** "Asıl üye: 5 · Yedek üye: 4" */

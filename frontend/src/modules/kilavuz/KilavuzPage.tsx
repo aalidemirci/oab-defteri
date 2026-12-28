@@ -5,13 +5,15 @@
 // Temsilciler; İlk Kurulum, Genel Bakış, Hesaplar ve Oturum, Kullanıcılar ve Kişiler güncellendi. F2'nin
 // bölümleri: Genel Kurul ve Gelen-Giden Evrak; Genel Bakış (sekmeler, genel kurul süreleri, Yıllık İş
 // Takvimi), İlk Kurulum, Okul Bilgileri, Veli Listesi, Birlik Dönemi, Geçiş Kurulumu, Organlar ve Güvenlik
-// ve Kişisel Veriler güncellendi.
+// ve Kişisel Veriler güncellendi. F3a'nın bölümleri: Yönetim Kurulu Toplantıları ve Defterler; Genel
+// Bakış, Birlik Dönemi, Genel Kurul, Organlar, Temsilciler ve Gelen-Giden Evrak güncellendi.
 //
 // Bölüm eklemek: `bolumler/` altına dosyayı koy, `BOLUMLER`'e satırını ekle. Çapa, başlık, ikon
 // ve sıra YALNIZ buradadır; bölüm dosyası bunları `BolumProps` olarak alır.
 
 import Card from "../../ui/Card";
 import { BIRLIK_DONEMI_BASLIGI } from "../birlik-donemi/metinler";
+import { DEFTERLER_BASLIGI } from "../defterler/metinler";
 import { GECIS_BASLIGI } from "../gecis-kurulumu/metinler";
 import { GELEN_GIDEN_BASLIGI } from "../gelen-giden-evrak/metinler";
 import { GENEL_KURUL_BASLIGI } from "../genel-kurul/metinler";
@@ -19,9 +21,11 @@ import { BIRLIK_KISILERI_SEKMESI, VELI_LISTESI_SEKMESI } from "../kisiler/metinl
 import { KULLANICILAR_BASLIGI } from "../kullanicilar/metinler";
 import { ORGANLAR_BASLIGI } from "../organlar/metinler";
 import { TEMSILCILER_BASLIGI } from "../temsilciler/metinler";
+import { SAYFA_BASLIGI as YK_TOPLANTILARI_BASLIGI } from "../yonetim-kurulu/metinler";
 import BirlikDonemi from "./bolumler/BirlikDonemi";
 import BirlikKisileri from "./bolumler/BirlikKisileri";
 import CikisVeKapanis from "./bolumler/CikisVeKapanis";
+import Defterler from "./bolumler/Defterler";
 import DersYiliKapaliGunler from "./bolumler/DersYiliKapaliGunler";
 import GecisKurulumu from "./bolumler/GecisKurulumu";
 import GelenGidenEvrak from "./bolumler/GelenGidenEvrak";
@@ -40,6 +44,7 @@ import ProgramiKurmak from "./bolumler/ProgramiKurmak";
 import Temsilciler from "./bolumler/Temsilciler";
 import VeliListesi from "./bolumler/VeliListesi";
 import YedekVeGeriYukleme from "./bolumler/YedekVeGeriYukleme";
+import YonetimKuruluToplantilari from "./bolumler/YonetimKuruluToplantilari";
 import { useCapayaKaydir } from "./KilavuzKabugu";
 
 /**
@@ -70,12 +75,18 @@ const BOLUMLER = {
   "gecis-kurulumu": { baslik: GECIS_BASLIGI, ikon: "move_down", Bolum: GecisKurulumu },
   "genel-kurul": { baslik: GENEL_KURUL_BASLIGI, ikon: "how_to_vote", Bolum: GenelKurul },
   organlar: { baslik: ORGANLAR_BASLIGI, ikon: "account_tree", Bolum: Organlar },
+  "yk-toplantilari": {
+    baslik: YK_TOPLANTILARI_BASLIGI,
+    ikon: "gavel",
+    Bolum: YonetimKuruluToplantilari,
+  },
   temsilciler: { baslik: TEMSILCILER_BASLIGI, ikon: "groups", Bolum: Temsilciler },
   "gelen-giden-evrak": {
     baslik: GELEN_GIDEN_BASLIGI,
     ikon: "move_to_inbox",
     Bolum: GelenGidenEvrak,
   },
+  defterler: { baslik: DEFTERLER_BASLIGI, ikon: "menu_book", Bolum: Defterler },
   "yedek-ve-geri-yukleme": {
     baslik: "Yedek ve Geri Yükleme",
     ikon: "backup",

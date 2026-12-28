@@ -11,7 +11,9 @@
 // * `genel_kurul_iptal` — iptal ve çağrı yazısının evrak bağı; `donem_gecisi_onayi` — yeni birlik
 //   döneminin açılışı (U32); `kisisel_veri_ciktisi` — katılım işaretleri penceresi ve veli adlı çıktı
 //   (U33, U15); `genel_kurul_dosya_eki` ve `dk_genel_kurul_yazma` — dosya ekleri (U23);
-//   `mudur_genel_kurul_yazisi` — müdürün kendi çağrısında toplantı bilgisi ve gündem sırası.
+//   `mudur_genel_kurul_yazisi` — müdürün kendi çağrısında toplantı bilgisi ve gündem sırası;
+// * `karar_bagi_yazma` — kararsız çağrılmış genel kurula yönetim kurulunun çağrı kararının bağlanması
+//   (F3 U34): tutanak tamamlandıktan sonra da, birlik dönemi açıkken.
 //
 // Sert engeller, uyarı + gerekçe ve dönem kilidi ortak bileşenle gösterilir; son yazmanın uyarıları ve
 // bilgi satırları kartın başında durur. İptal edilmiş genel kurul salt okurdur. Tutanağı tamamlanmış
@@ -34,11 +36,15 @@ import { SkeletonList } from "../../ui/Skeleton";
 import { useSnackbar } from "../../ui/SnackbarProvider";
 import Stepper from "../../ui/Stepper";
 import type { StepperItem } from "../../ui/Stepper";
+import { birlikDonemiApi } from "../birlik-donemi/api";
 import { DONEM_DURUMU_TR } from "../birlik-donemi/metinler";
 import IptalPenceresi from "../gecis-kurulumu/IptalPenceresi";
 import { gelenGidenApi } from "../gelen-giden-evrak/api";
 import type { EvrakKaydi } from "../gelen-giden-evrak/api";
 import { kayitNo } from "../gelen-giden-evrak/metinler";
+import KararBagiPenceresi from "../organlar/KararBagiPenceresi";
+import { donemIsiBiter } from "../organlar/donem";
+import { DUGME_CAGRI_KARARI_BAGLA, KARAR_BAGLI, KARAR_BAGSIZ } from "../organlar/metinler";
 import { useYetki } from "../oturum/yetki";
 import BelgeKartlari from "./BelgeKartlari";
 import CagriPenceresi from "./CagriPenceresi";
@@ -84,6 +90,7 @@ import {
   ALAN_BIRINCI_TOPLANTI,
   ALAN_BUTCEYI_SUNAN,
   ALAN_CAGIRAN,
+  ALAN_CAGRI_KARARI,
   ALAN_CAGRI_NEDENI,
   ALAN_DIVAN_BASKANI,
   ALAN_DK_RAPORU_OKUYAN,
@@ -112,6 +119,7 @@ import {
   ALAN_YK_RAPORU_OKUYAN,
   BOS_DEGER,
   CAGIRAN_TR,
+  CAGRI_KARARI_YOK,
   CAGRI_BASLIGI,
   CAGRI_SECENEGI_YOK,
   CAGRI_YAZISI_ACIKLAMASI,
@@ -289,11 +297,20 @@ const ACIK_DURUMLAR: readonly GenelKurulDurumu[] = [
   "YAPILDI",
 ];
 const YAZI_BAGLANAN = ["UYE_BASVURUSU", "DENETLEME_KURULU"];
+/** Çağrı kararının sonradan bağlanabildiği durumlar (`genel_kurul.cagri_kararini_bagla`). */
+const KARAR_BAGLANABILIR: readonly GenelKurulDurumu[] = [
+  "CAGRILDI",
+  "ILAN_EDILDI",
+  "YETER_SAYI_YOK",
+  "YAPILDI",
+  "TUTANAK_TAMAM",
+];
 
 type Pencere =
   | null
   | { tur: "cagri" }
   | { tur: "cagri_yazisi" }
+  | { tur: "cagri_karari" }
   | { tur: "toplanti_bilgisi" }
   | { tur: "gundem_sirasi" }
   | { tur: "ilan" }
@@ -419,6 +436,29 @@ function CagriYazisiPenceresi({
       />
     </GerekcesizYazma>
   );
+}
+
+/** Genel kurulun birlik dönemi hâlâ yazılabilir mi? Yalnız gerektiğinde okunur; okunamazsa düğme
+ * çizilir, kapı sunucudadır. */
+function useDonemAcik(donem: number | null): boolean {
+  const [acik, setAcik] = useState(false);
+  useEffect(() => {
+    setAcik(false);
+    if (donem === null) return;
+    let iptal = false;
+    birlikDonemiApi
+      .donemler()
+      .then((liste) => {
+        if (!iptal) setAcik(donemIsiBiter(liste.find((d) => d.id === donem)));
+      })
+      .catch(() => {
+        if (!iptal) setAcik(true);
+      });
+    return () => {
+      iptal = true;
+    };
+  }, [donem]);
+  return acik;
 }
 
 function DonemGecisiBolumu({
@@ -560,6 +600,14 @@ export default function GenelKurulAyrintisi({
 
   const tazele = useCallback(() => setYenile((y) => y + 1), []);
 
+  const kararBekler =
+    kurul !== null &&
+    kurul.called_by === "YONETIM_KURULU" &&
+    kurul.call_decision === null &&
+    KARAR_BAGLANABILIR.includes(kurul.status) &&
+    yetki.acik("karar_bagi_yazma");
+  const kararBaglanir = useDonemAcik(kararBekler ? kurul.term : null);
+
   const yazildi = useCallback(
     (sonuc: GecisSonucu | null) => {
       setPencere(null);
@@ -666,6 +714,11 @@ export default function GenelKurulAyrintisi({
               <Bilgi etiket={ALAN_UYE_SAYISI}>{deger(kurul.member_count_declared)}</Bilgi>
             </>
           )}
+          {kurul.called_by === "YONETIM_KURULU" && (
+            <Bilgi etiket={ALAN_CAGRI_KARARI}>
+              {kurul.call_decision !== null ? KARAR_BAGLI : KARAR_BAGSIZ}
+            </Bilgi>
+          )}
           {YAZI_BAGLANAN.includes(kurul.called_by) && (
             <Bilgi etiket={CAGRI_YAZISI_BASLIGI}>
               {kurul.call_document !== null ? CAGRI_YAZISI_BAGLI : CAGRI_YAZISI_BAGSIZ}
@@ -692,6 +745,11 @@ export default function GenelKurulAyrintisi({
               {DUGME_CAGRI_YAZISI}
             </Button>
           )}
+        {kararBekler && kararBaglanir && (
+          <Button variant="tonal" icon="link" onClick={() => setPencere({ tur: "cagri_karari" })}>
+            {DUGME_CAGRI_KARARI_BAGLA}
+          </Button>
+        )}
       </div>
     </div>
   );
@@ -1195,6 +1253,20 @@ export default function GenelKurulAyrintisi({
           kurul={kurul}
           onKapat={() => setPencere(null)}
           onKaydedildi={yazildi}
+        />
+      )}
+      {pencere?.tur === "cagri_karari" && kurul.term !== null && (
+        <KararBagiPenceresi
+          baslik={DUGME_CAGRI_KARARI_BAGLA}
+          etiket={ALAN_CAGRI_KARARI}
+          bosMetin={CAGRI_KARARI_YOK}
+          donem={kurul.term}
+          tur="GK_CAGRISI"
+          baglam="genel_kurul.karar_bagi"
+          onKapat={() => setPencere(null)}
+          onBagla={async (karar, ek) =>
+            yazildi(await genelKurulApi.cagriKarari(kurul.id, { karar, ...ek }))
+          }
         />
       )}
       {pencere?.tur === "toplanti_bilgisi" && (

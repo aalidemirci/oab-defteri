@@ -44,7 +44,13 @@ export type IsKodu =
   | "MUDUR_YAZISI"
   | "IBRA_BILDIRIMI"
   | "TEFBIS_GIRISI"
-  | "DONEM_ONAYI";
+  | "DONEM_ONAYI"
+  // F3a: yönetim kurulunun toplantıları ve kararları (plan F3 §6.3; backend `pano` "F3a kalemleri").
+  | "YK_AYLIK_TOPLANTI"
+  | "YK_TOPLANTISI"
+  | "DEFTERE_ISLENECEK_KARAR"
+  | "YK_DEVAMSIZLIK"
+  | "YK_OLAGANUSTU_CAGRI";
 
 /** Bilgi kalemlerinin kodları (`bilgiler`): bant olarak gösterilir. */
 export type BilgiKodu = "KURAL_KOPYASI_DOGRULANAMADI" | "DONEM_YOK";
@@ -52,9 +58,10 @@ export type BilgiKodu = "KURAL_KOPYASI_DOGRULANAMADI" | "DONEM_YOK";
 /** Bir pano kalemi (kişisiz). */
 export interface PanoKalemi {
   /** `EKSIK`: açık uyum satırı; `VERI_SORUMLUSU`: okul kartının tamamlanacağı (yalnız program
-   * yöneticisi; F2 12. adım). İkisi de "tamamlanacaklar"dadır. */
-  kod: IsKodu | BilgiKodu | "EKSIK" | "VERI_SORUMLUSU";
-  /** Son gün (ISO); süresiz kalemde null. */
+   * yöneticisi; F2 12. adım); `DEFTER_TASDIKI`: tasdiki eksik defter (F3a). Üçü de
+   * "tamamlanacaklar"dadır. */
+  kod: IsKodu | BilgiKodu | "EKSIK" | "VERI_SORUMLUSU" | "DEFTER_TASDIKI";
+  /** Son gün (ISO); süresiz kalemde null. `YK_TOPLANTISI`'nda son gün değil toplantının günüdür. */
   vade: string | null;
   /** Son gün geçti mi (sunucunun günüyle). */
   gecikti: boolean;
@@ -77,7 +84,10 @@ export interface PanoKalemi {
    * `satir` (takvim satırının kimliği: "Yapıldı" işareti için; kişi kimliği değildir), `salt_okur`
    * (takvim kalemi: satırın kendi döneminin kural kopyası doğrulanamıyor, D7; "Yapıldı" çizilmez,
    * sunucu da 409 `donem_salt_okur` verir). İbra edilmedi bildirimi ve TEFBİS kalemleri süresizdir
-   * (`vade` null: mevzuatta süre yok). */
+   * (`vade` null: mevzuatta süre yok). F3a: `YK_TOPLANTISI`'nda `durum` (`PLANLI` |
+   * `SONUC_BEKLIYOR`), `saat`, `gundemli` (1: gündemi yazıldı; metni gelmez) ve `donem_adi` (dönem açık
+   * değilse adı; deftere işlenecek kararda da), `tetik` (md. 13/8'in düştüğü gün, ISO), `defter`
+   * (tasdiki eksik defterin türü). */
   ek: Record<string, string | number | boolean>;
 }
 

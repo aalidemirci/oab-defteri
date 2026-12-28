@@ -1,6 +1,6 @@
 {
   "surum": 1,
-  "sema_sha256": "57be45547d373f9fee23bd18e20e447d5cf7cef35ed390ca3b45ceafa1193677",
+  "sema_sha256": "77959e141bdae014274e01d39d6cca8cb74fcd34dbb41a27e6ba478abae7b88e",
   "paketler": [
     {
       "dosya": "OAB-2023.12.r1.json",
@@ -9,6 +9,10 @@
     {
       "dosya": "OAB-2023.12.r2.json",
       "sha256": "a27dc43ea26ff8a7d312e06428c0a4604863d775f87e55b52fea064a63211e22"
+    },
+    {
+      "dosya": "OAB-2023.12.r3.json",
+      "sha256": "286443ffdfcce54386a4c5d7010cde86b20a2930310b61fc7ac97d68f6ff5c0a"
     }
   ]
 }

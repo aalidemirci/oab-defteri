@@ -19,6 +19,7 @@ from typing import Any
 import pytest
 from django.utils import timezone
 from rest_framework import status
+from rest_framework.test import APIClient
 
 from apps.oab.hatalar import (
     DonemKapali,
@@ -49,7 +50,7 @@ from apps.oab.models import (
     TermStatus,
 )
 from apps.oab.services import genel_kurul as gk
-from apps.oab.services import kisiler, kural_bagi, uyum
+from apps.oab.services import kisiler, kural_bagi, uyelik_gecisleri, uyum
 from apps.oab.tests import genel_kurul_ortak as gko
 from apps.oab.tests import uyelik_ortak as o
 from apps.oab.tests.kurallar import paket_ortak
@@ -374,7 +375,7 @@ def test_tarih_degisikliginde_toplanti_gunu_yeniden_denetlenir() -> None:
 
 # ============================================================ çağrı
 def test_olagan_cagrida_karar_bagi_akis_uyarisi() -> None:
-    """Kullanıcı kararı S1: olağan çağrının yönetim kurulu kararı bağı F3'e dek uyarı + gerekçedir
+    """Kullanıcı kararı S1: olağan çağrının yönetim kurulu kararı bağının yokluğu uyarı + gerekçedir
     (genel kurul başına bir). Atıfsız akış satırıdır; kurulun uyarı özetine girer."""
     gko.acik_donem()
     kurul = gko.planla()
@@ -1799,3 +1800,62 @@ def test_ileri_tarihli_toplantinin_sonucu_gerekce_ister(monkeypatch: pytest.Monk
     monkeypatch.setattr(timezone, "localdate", lambda: gun + timedelta(days=7))
     gk.ikinci_toplanti(kurul, katilim=gko.katilim(9))
     assert GeneralAssembly.objects.get(pk=kurul.pk).status == "YAPILDI"
+
+
+# ============================================================ md. 13/8 bir ay (plan F3a-2)
+def _iki_kisi_kalan_kurul() -> None:
+    """Yönetim kurulu 10.11.2026'da iki kişiye iner (karar yeter sayısının altı)."""
+    uyeler = o.yk_kurulu(gko.acik_donem(), asil=3)
+    uyelik_gecisleri.uyeligi_dusur(uyeler[0], drop_kind="ISTIFA", end_date=date(2026, 11, 10))
+
+
+@pytest.mark.parametrize(
+    ("bugun", "uyari"), [(date(2026, 12, 10), False), (date(2026, 12, 11), True)]
+)
+def test_yeter_sayi_altinda_cagri_bir_ayi_gecince_gerekce_ister(
+    monkeypatch: pytest.MonkeyPatch, bugun: date, uyari: bool
+) -> None:
+    _iki_kisi_kalan_kurul()
+    kurul = gko.planla(kind=AssemblyKind.OLAGANUSTU)
+    o.bugunu_sabitle(monkeypatch, bugun)
+
+    def cagir(gerekce: str = "") -> gk.GenelKurulSonucu:
+        with o.rol_olarak(AccountRole.BASKAN):
+            return gk.cagir(
+                kurul,
+                called_by=AssemblyCaller.BASKAN_VEYA_MUDUR_13_8,
+                call_reason=gko.OLAGANUSTU_NEDEN,
+                gundem=gko.OLAGANUSTU_GUNDEM,
+                gerekce=uyum.Gerekce(metin=gerekce) if gerekce else None,
+            )
+
+    if not uyari:
+        assert cagir().uyarilar == ()
+        return
+    with pytest.raises(GerekceGerekli):
+        cagir()
+    sonuc = cagir("Uydurma.")
+    assert [u["kural"] for u in sonuc.uyarilar] == ["yonetim_kurulu.olaganustu_cagri_ay"]
+
+
+def test_r2ye_bagli_donemde_13_8_suresi_kural_surumu_gecisi_ister(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Plan F3 U1: süre kuralı `r3`'tedir; `r2`'ye bağlı dönemde tetiklenmiş çağrı geçişi bekler,
+    toplantı okuması açık kalır ve geçişi söyler."""
+    _dagit(monkeypatch, *paket_ortak.REVIZYONLAR[:2])
+    donem = gko.acik_donem()
+    _dagit(monkeypatch, *paket_ortak.REVIZYONLAR)
+    uyeler = o.yk_kurulu(donem, asil=3)
+    kurul = gko.planla(kind=AssemblyKind.OLAGANUSTU)
+    uyelik_gecisleri.uyeligi_dusur(uyeler[0], drop_kind="ISTIFA", end_date=date(2026, 11, 10))
+    with o.rol_olarak(AccountRole.BASKAN), pytest.raises(KuralSurumuGuncellenmeli, match="13/8"):
+        gk.cagir(
+            kurul,
+            called_by=AssemblyCaller.BASKAN_VEYA_MUDUR_13_8,
+            call_reason=gko.OLAGANUSTU_NEDEN,
+            gundem=gko.OLAGANUSTU_GUNDEM,
+        )
+    veri = APIClient().get(f"/api/v1/oab/terms/{donem.pk}/yk-meetings/").json()
+    assert veri["kural_surumu_guncellenmeli"] is True
+    assert (veri["aylar"], veri["olaganustu_cagri"]) == ([], None)

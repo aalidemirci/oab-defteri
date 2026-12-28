@@ -51,10 +51,11 @@ def _dagit(monkeypatch: pytest.MonkeyPatch, *icerikler: dict[str, Any]) -> None:
 
 
 def _r1e_bagli_donem(monkeypatch: pytest.MonkeyPatch) -> OabTerm:
-    """Dönem yalnız `r1` dağıtılmışken açılır; sonra programla gelen bütün revizyonlar dağıtılır."""
+    """Dönem yalnız `r1` dağıtılmışken açılır; sonra program `r2`'yi getirir (F2 güncellemesinin hâli;
+    ucun sözleşmesi revizyon sayısına bağlı değildir, daha yeni revizyonlar dağıtılmaz)."""
     _dagit(monkeypatch, R1)
     donem = o.donem()
-    _dagit(monkeypatch, *paket_ortak.REVIZYONLAR)
+    _dagit(monkeypatch, *paket_ortak.REVIZYONLAR[:2])
     return donem
 
 

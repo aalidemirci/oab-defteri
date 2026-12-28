@@ -34,7 +34,7 @@ okuması (`views.OrganRosterView`, F1c 11. adım) üyeliklerin uyum satırların
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any, Final
@@ -182,6 +182,20 @@ def _satir_yaz(
     )
     denetim_izi.degisiklik(satir, onceki=None, label=label, compliance_item=satir.pk)
     return satir
+
+
+def acik_satirlar(kural_id: str, *, konu: models.Model) -> list[ComplianceItem]:
+    """Kaydın bu kuraldaki açık satırları, hangi dönemde olursa olsun (konunun dönemi kapanmışsa satır açık
+    döneme yazılmıştır; `kararlar`)."""
+    return list(
+        ComplianceItem.objects.select_related("term__rule_package").filter(
+            subject_type=denetim_izi.model_etiketi(type(konu)),
+            subject_id=denetim_izi.kimlik_metni(type(konu), konu.pk),
+            rule_id=kural_id,
+            resolved_at__isnull=True,
+            kind__in=_ACIK_TURLER,
+        )
+    )
 
 
 def _kapat(satir: ComplianceItem, *, label: str = "") -> None:
@@ -399,6 +413,23 @@ def akis_sapmasi(
     return satir
 
 
+def uyarilari_topla(*yazimlar: Callable[[], object]) -> None:
+    """Aynı işin birkaç uyarısı: gerekçesiz geçmeyenlerin iletileri tek `GerekceGerekli`'de birlikte
+    döner; kullanıcı tek gerekçeyi bütün uyarıları görerek yazar. Çağıran işlemin (`atomic`) içindedir."""
+    iletiler: list[str] = []
+    for yaz in yazimlar:
+        try:
+            yaz()
+        except GerekceGerekli as exc:
+            iletiler.append(
+                str(exc.detail).removeprefix(str(GerekceGerekli.default_detail)).strip()
+            )
+    if iletiler:
+        raise GerekceGerekli(
+            detail=" ".join([str(GerekceGerekli.default_detail), *filter(None, iletiler)])
+        )
+
+
 @transaction.atomic
 def akis_eksigi(
     akis_id: str,
@@ -526,7 +557,7 @@ def duzeltme_kaydi(
     gerekce: Gerekce | None,
 ) -> ComplianceItem:
     """Geçiş kaydının gerekçeli düzeltmesinin kaydı (plan F1c 8. adımın kararı: "yeni beyanla gerekçeli
-    düzeltilir"): akış satırı (`akis.` önekli, atıfsız) `SAPMA` olarak yazılır ve AYNI anda kapanır;
+    düzeltilir") ve kararın defter bilgisinin düzeltilmesinin (`kararlar.defter_yerini_duzelt`) satırı: akış satırı (`akis.` önekli, atıfsız) `SAPMA` olarak yazılır ve AYNI anda kapanır;
     düzeltmenin gerekçesi, kimi ve zamanı satırda ve gerekçede kalır, açık sapma listesine düşmez.
 
     Her düzeltme yeni satırdır (açık satır tekilliği kapanmış satırı saymaz); gerekçe toplu gerekçe

@@ -117,6 +117,8 @@ export interface RolSecenegi {
    * ya da bağ kurallarının yokluğunda çözüm orada değildir). Eski sunucuda alan yoksa bağlantı yok.
    */
   organlara_yonlendir?: boolean;
+  /** Rolün görevi boş ve görev bölümünü program yöneticisi girebiliyor mu? Bağlantı pencereyi açar. */
+  gorev_bolumu_ac?: boolean;
 }
 
 /**

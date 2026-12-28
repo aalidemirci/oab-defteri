@@ -3,6 +3,7 @@
 Yalnız testte koşar: korpus dağıtılmaz. Metin biçimleri `docs/mevzuat/` dosyalarından çıkarılmıştır:
 
 - Numaralı fıkra `(n)` satır başındadır, ilki `MADDE N – (1)` satırında olabilir.
+- `(n)` yoksa numaralı satır (`4. Başlık:`, `1- …`) yalnız adı yazılı çapada fıkradır (KDVK md. 17).
 - Bent `a)` satır başındadır ve yalnız kendi fıkrasının penceresinde aranır (OKY 25/1-a ile 25/2-a).
 - Alt bent `1)` bent satırının içinde akar (OAB Yön. md. 17).
 - Paragraf sayımında `###` başlığı sayılmaz (EK-2 md. 7'nin sonu); bent satırları ve küçük harfle
@@ -20,6 +21,18 @@ _CAPA = re.compile(r'<a id="([^"]+)"></a>')
 _FIKRA = re.compile(
     r"^(?:MADDE\s+\d+(?:/[A-Z])?\s*[–-]\s*)?\((\d+)\)", re.MULTILINE | re.IGNORECASE
 )
+#: Kanunun `(n)` işareti taşımayan numaralı fıkrası: `4. Diğer İstisnalar:` (KDVK md. 17).
+_KANUN_FIKRASI = re.compile(r"^(\d+)\.\s", re.MULTILINE)
+#: Genelgenin numaralı maddesi: `1- Gerek merkezi …` (G.2011/40).
+_GENELGE_MADDESI = re.compile(r"^(\d+)-\s", re.MULTILINE)
+#: Fıkrasız atıf yapılabilen tek çapalı genelge metinleri (plan F3 §7 U13): çapa genelgenin bütünüdür,
+#: atıf metnindeki maddeler (`1-2`) `erisim._TEK_CAPALI_KONUMLAR`'da yazılıdır.
+TEK_CAPALI_GENELGELER = frozenset(
+    {"ogrenci-kayit-kabullerinde-bagis-alinmamasi-genelgesi-2011-40.md#genelge-metni"}
+)
+#: `(n)` taşımayan numaralı satırı fıkra olan maddeler. Başka kanunda aynı biçim bent ya da alt satırdır
+#: (GVK md. 94, 2429 md. 2): fıkra atfı yalnız adı yazılı çapada geçer.
+NUMARALI_FIKRALI_CAPALAR = frozenset({"3065-katma-deger-vergisi-kanunu.md#madde-17"})
 _BENT = re.compile(r"^([a-zçğıöşü])\)", re.MULTILINE)
 _ALT_BENT = re.compile(r"(?<![\w.(])(\d+)\)\s")
 _SERH_ACILIS = "(Mülga"
@@ -147,16 +160,23 @@ def d4_fikra_hatalari(madde: Mapping[str, Any], kok: Path) -> list[str]:
         pencere = birimler[sira]
         fikra_metni = pencere
     else:
-        isaretler = list(_FIKRA.finditer(govde))
+        bicim = next(
+            (b for b in (_FIKRA, _KANUN_FIKRASI, _GENELGE_MADDESI) if b.search(govde)), _FIKRA
+        )
+        isaretler = list(bicim.finditer(govde))
+        if fikra is None and etiket in TEK_CAPALI_GENELGELER:
+            return _serh_hatalari(govde, etiket)
         if fikra is None:
             if len(isaretler) > 1:
                 return [f"{etiket}: çok fıkralı maddede fıkra boş olamaz"]
             return _serh_hatalari(govde, etiket)
+        if bicim is not _FIKRA and etiket not in NUMARALI_FIKRALI_CAPALAR:
+            return [f"{etiket}: ({fikra}) fıkrası yok, numaralı satır fıkra sayılmaz"]
         bulunan = _pencere(govde, isaretler, str(fikra))
         if bulunan is None:
             return [f"{etiket}: ({fikra}) fıkrası yok"]
         pencere = bulunan
-        fikra_metni = _isaretsiz(pencere, _FIKRA)
+        fikra_metni = _isaretsiz(pencere, bicim)
     if "bent" not in madde:
         return _serh_hatalari(fikra_metni, f"{etiket} ({fikra})")
     bent_pencere = _pencere(pencere, list(_BENT.finditer(pencere)), str(madde["bent"]))

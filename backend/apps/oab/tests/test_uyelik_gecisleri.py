@@ -275,7 +275,7 @@ def test_dusmus_ya_da_iptal_uyelikte_engel_degismez(son_durum: str) -> None:
 def test_yapilmis_toplanti_yeniden_yapilamaz() -> None:
     """Yalnız planlanmış toplantı yapıldı olarak kaydedilir (durum makinesi)."""
     donem = o.donem()
-    o.yk_kurulu(donem, asil=1)
+    o.yk_kurulu(donem, asil=4)
     toplanti = kurullar.toplanti_olustur(donem=donem, organ="YK", kind=MeetingKind.AYLIK)
     for uyelik in OrganMembership.objects.filter(term=donem, organ="YK"):
         kurullar.katilim_yaz(toplanti, uyelik, present=True)

@@ -10,8 +10,8 @@ süresini başlatır (md. 12/3; `gorev_bolumu.kurulun_olustugu_gun`).
   birinin sırası girilmemişse sıra tamamlanacaktır. md. 13/6 satırı yalnız sıradan doğar. Karar bağı
   (`promoted_by_decision`) bağlanırken karar yedek çağırma kararı, toplantısı bu dönemin yönetim kurulu
   toplantısıdır ve karar kabul edilmiş olmalıdır (sert, hesap bütünlüğü; tasarım §7.2 "Notlar"). Karar
-  bağı yoksa F3'e dek uyarı + gerekçedir (tasarım §7.2; plan F1c kararları): bu bir Yönetmelik hükmü
-  değildir, md. 13/6 satırına yazılmaz; atıfsız akış satırıdır (`uyum.akis_sapmasi`).
+  bağı yoksa ya da kararın günü çağrı gününden sonraysa uyarı + gerekçedir; bağ sonradan da kurulur
+  (`cagri_kararini_bagla`; tasarım §7.2; plan F3 U34). Bu bir Yönetmelik hükmü değildir, md. 13/6 satırına yazılmaz; atıfsız akış satırıdır (`uyum.akis_sapmasi`).
 * Denetleme Kurulu (md. 14/6; uç kuralı: program yöneticisi, üyelik kaydı): yönetim kurulu kararı
   gerekmez, karar bağı verilmez. Çağrılan yedek kendi koltuk grubunun asıl hücresine oturur: hücre
   doluysa koltuk kuralı serttir (önce görevden ayrılanın üyeliği düşürülür).
@@ -21,7 +21,11 @@ gerekçe isteğe bağlı ve şifrelidir. Öğrencisi ayrılan velinin (ya da eğ
 yönetim kurulu üyeliği, kurulun görevdeki asıl sayısı toplantı yeter sayısının altına düşecekse
 olağanüstü genel kurula kadar sürer (md. 7/2; `uyelik.ayrilan_veli_devam`): düşürme önerilmez, ertelenir
 (`ertele=True` → `retained_until_assembly`); ertelemeden düşürmek uyarı + gerekçedir. Devamsızlıkla
-düşmenin önerisi F3'tedir. Düşen üyeliğe bağlı hesap aynı işlemde askıya alınır (`UYELIK_DUSTU`;
+düşme (md. 13/6; plan F3a-2) yönetim kurulunda önerilir (`yk_toplantilari.devamsizlik`), kendiliğinden
+yazılmaz, onayla düşer; günü sınırı bulan toplantının günüdür. Kayıtlı toplantılar sınırı göstermiyorsa
+(ör. programdan önceki toplantılar), gün farklıysa ya da üyelik Denetleme Kurulundaysa `DEVAMSIZLIK`
+türü kural kimliği olmayan akış satırıyla gerekçe ister (ileti md. 13/6'yı anar). Düşen üyeliğe bağlı hesap aynı işlemde askıya alınır
+(`UYELIK_DUSTU`;
 `hesap_baglari.hesaplari_esitle`, tasarım §4.4.5; F1c 7. adım); ertelenen üyelik seçilmiş kalır,
 hesabı askıya alınmaz. İptal edilen (yanlış kayıt) seçilmiş üyeliğin hesabı da aynı nedenle askıya
 alınır: bağ artık geçerli bir koltuğa dayanmaz.
@@ -90,10 +94,12 @@ from apps.oab.services import (
     donem_kilidi,
     hesap_baglari,
     iz,
+    kurullar,
     takvim,
     temsilciler,
     uyelikler,
     uyum,
+    yk_toplantilari,
 )
 from apps.okul import denetim_izi, rol_izinleri
 from apps.okul.models import AuditLabel
@@ -110,12 +116,20 @@ DK_YEDEGI_KARARSIZ = (
 )
 KARAR_YEDEK_CAGIRMA_DEGIL = "Bağlanan karar yedek çağırma kararı olmalıdır."
 KARAR_YK_TOPLANTISI_DEGIL = "Yedek çağırma kararı yönetim kurulu toplantısının kararı olmalıdır."
+BAGLANACAK_CAGRI_YOK = (
+    "Karar yalnız asıl üyeliğe çağrılmış ve kararı bağlanmamış yönetim kurulu yedeğine bağlanır."
+)
 KARAR_DONEMI_TUTMUYOR = "Yedek çağırma kararı yedeğin birlik döneminin kararı olmalıdır."
 #: Karar bağı yokluğunun akış satırı (Yönetmelik maddesi değildir; tasarım §7.2, plan F1c kararları).
 KARARSIZ_CAGRI_AKISI = "akis.yedek_cagrisi_karar_bagi"
 KARARSIZ_CAGRI = (
-    "Yedek çağrısı bir yönetim kurulu kararına bağlanmadı; karar defterindeki kararın bilgisi sonra "
-    "eklenir (program uyarısıdır, Yönetmelik hükmü değildir)."
+    "Yedek çağrısı bir yönetim kurulu kararına bağlanmadı; karar sonradan bağlanabilir "
+    "(program uyarısıdır, Yönetmelik hükmü değildir)."
+)
+KARAR_CAGRIDAN_SONRA_AKISI = "akis.yedek_cagrisi_karar_gunu"
+KARAR_CAGRIDAN_SONRA = (
+    "Yedek çağırma kararının günü ({karar}) çağrı gününden ({cagri}) sonra (program uyarısıdır, "
+    "Yönetmelik hükmü değildir)."
 )
 DUSME_TURU_GEREKLI = "Düşme türü seçilmelidir."
 YALNIZ_SECILMIS_DUSER = "Yalnız seçilmiş üyelik düşer; aday kaydı yanlışsa iptal edilir."
@@ -139,6 +153,24 @@ ENGEL_YOKSA_DAYANAK_YOK = "Engel yoksa dayanak ve tespit günü girilmez."
 ENGEL_DEGISMEZ = "Düşmüş ya da iptal edilmiş üyeliğin görev alma engeli değiştirilemez."
 
 #: Öneri ve hatırlatma metinleri (kişisiz; engelin dayanağını ele vermez, tasarım §4.4.2 ¹¹).
+#: Devamsızlıkla düşürmenin kayıtlı toplantılarda karşılığı yoksa yazılan akış satırı.
+DEVAMSIZLIK_AKISI = "akis.devamsizlik_dusmesi"
+DEVAMSIZLIK_GORUNMUYOR = (
+    "Programda kayıtlı toplantılarda bu üyenin görevini sona erdiren özürsüz devamsızlık görünmüyor "
+    "(md. 13/6); üyelik gerekçesiyle düşürülür."
+)
+DEVAMSIZLIK_GUNU_FARKLI = (
+    "Üyenin görevi, üst üste özürsüz devamsızlığının sınırı bulduğu toplantının günüyle ({gun}) sona "
+    "erer (md. 13/6); başka günle gerekçesiyle düşürülür."
+)
+DEVAMSIZLIK_YALNIZ_YK = (
+    "Devamsızlıkla görevin sona ermesi yalnız yönetim kurulu üyeleri için öngörülmüştür (md. 13/6); "
+    "bu kurulun üyeliği gerekçesiyle düşürülür."
+)
+DEVAMSIZLIK_EKSIK_KATILIM = (
+    "Üyenin katılım satırı girilmemiş toplantı var; üst üste özürsüz devamsızlık (md. 13/6) "
+    "hesaplanamıyor."
+)
 ENGEL_DUSURME_ONERISI = (
     "Görev alma engeli işaretli: üyeliğin engelin tespit günüyle ({gun}) ve “Diğer” düşme türüyle "
     "düşürülmesi önerilir."
@@ -207,6 +239,22 @@ def _oy_sirasinda_mi(guncel: OrganMembership) -> bool | None:
     return guncel.seat_order == ilk
 
 
+def _karar_gunu_denetimi(
+    guncel: OrganMembership, karar: BoardDecision, *, gun: date, gerekce: uyum.Gerekce | None
+) -> None:
+    """Yedek, kararından önce mi çağrılmış? (akış satırı; modül başlığı)"""
+    karar_gunu = kurullar.karar_gunu(karar)
+    if karar_gunu is None or karar_gunu <= gun:
+        return
+    uyum.akis_sapmasi(
+        KARAR_CAGRIDAN_SONRA_AKISI,
+        KARAR_CAGRIDAN_SONRA.format(karar=f"{karar_gunu:%d.%m.%Y}", cagri=f"{gun:%d.%m.%Y}"),
+        donem=guncel.term,
+        konu=guncel,
+        gerekce=gerekce,
+    )
+
+
 def _yk_cagri_denetimi(
     guncel: OrganMembership,
     karar: BoardDecision | None,
@@ -236,6 +284,8 @@ def _yk_cagri_denetimi(
         uyum.akis_sapmasi(
             KARARSIZ_CAGRI_AKISI, KARARSIZ_CAGRI, donem=guncel.term, konu=guncel, gerekce=gerekce
         )
+    else:
+        _karar_gunu_denetimi(guncel, karar, gun=gun, gerekce=gerekce)
     return sonuc
 
 
@@ -281,6 +331,31 @@ def yedek_cagir(
     return guncel
 
 
+@transaction.atomic
+def cagri_kararini_bagla(
+    uyelik: OrganMembership, *, karar: BoardDecision, gerekce: uyum.Gerekce | None = None
+) -> OrganMembership:
+    """Kararsız kaydedilmiş yedek çağrısına kararını sonradan bağlar (`GUNCELLE`; plan F3 U34): karar
+    çağrıdakiyle aynı denetimden geçer, bağın yokluğunun açık akış satırı kapanır. Bağ bir kez girilir."""
+    guncel = _baslangic(uyelik)
+    if (
+        guncel.organ != OrganType.YONETIM_KURULU
+        or guncel.status not in (MembershipStatus.SECILDI, MembershipStatus.DUSTU)
+        or guncel.promoted_on is None
+        or guncel.promoted_by_decision_id is not None
+    ):
+        raise ValueError(BAGLANACAK_CAGRI_YOK)
+    bagli = _karar_dogrula(guncel, karar)
+    _karar_gunu_denetimi(guncel, bagli, gun=guncel.promoted_on, gerekce=gerekce)
+    onceki = denetim_izi.anlik(guncel)
+    guncel.promoted_by_decision = bagli
+    guncel.updated_by_id = iz.yazar_hesabi()
+    guncel.save(update_fields=["promoted_by_decision", "updated_at", "updated_by"])
+    denetim_izi.degisiklik(guncel, onceki=onceki)
+    uyum.acik_satiri_kapat(KARARSIZ_CAGRI_AKISI, donem=guncel.term, konu=guncel)
+    return guncel
+
+
 # ---------------------------------------------------------------------------
 # Düşme (md. 7/2, 12/5, 13/6, 14/6-7)
 # ---------------------------------------------------------------------------
@@ -302,6 +377,31 @@ def _uyelik_surer_mi(guncel: OrganMembership, gun: date) -> bool:
         if u.pk != guncel.pk
     }
     return len(kalan) < esik
+
+
+def _devamsizlik_dusmesi_denetimi(
+    guncel: OrganMembership,
+    durum: yk_toplantilari.Devamsizlik | None,
+    gun: date,
+    gerekce: uyum.Gerekce | None,
+) -> None:
+    """Devamsızlıkla düşürmenin dayanağı kayıtlı toplantılarda yoksa ya da düşme günü sınırı bulan
+    toplantının günü değilse akış sapması (modül başlığı)."""
+    if durum is None:
+        metin = DEVAMSIZLIK_YALNIZ_YK
+    elif durum.gun is None:
+        metin = DEVAMSIZLIK_GORUNMUYOR
+    elif durum.gun != gun:
+        metin = DEVAMSIZLIK_GUNU_FARKLI.format(gun=durum.gun.strftime("%d.%m.%Y"))
+    else:
+        return
+    uyum.akis_sapmasi(
+        DEVAMSIZLIK_AKISI,
+        metin,
+        donem=guncel.term,
+        konu=guncel,
+        gerekce=gerekce,
+    )
 
 
 def _yk_baskani_mi(guncel: OrganMembership) -> bool:
@@ -327,7 +427,10 @@ def uyeligi_dusur(
     guncel = _baslangic(uyelik)
     if guncel.status != MembershipStatus.SECILDI:
         raise UyelikDurumuGecersiz(YALNIZ_SECILMIS_DUSER)
-    gun = end_date or timezone.localdate()
+    devamsizlikla = drop_kind == DropKind.DEVAMSIZLIK and not ertele
+    devamsizlik = yk_toplantilari.devamsizlik(guncel) if devamsizlikla else None
+    varsayilan_gun = devamsizlik.gun if devamsizlik is not None else None
+    gun = end_date or varsayilan_gun or timezone.localdate()
     if guncel.start_date is not None and gun < guncel.start_date:
         raise ValueError(DUSME_SECIMDEN_ONCE)
     kapsamda = _md72_kapsaminda(guncel, drop_kind)
@@ -344,6 +447,8 @@ def uyeligi_dusur(
             tarih=gun,
             gerekce=gerekce,
         ).sonuc
+    if devamsizlikla:
+        _devamsizlik_dusmesi_denetimi(guncel, devamsizlik, gun, gerekce)
     onceki = denetim_izi.anlik(guncel)
     if ertele:
         guncel.retained_until_assembly = True
@@ -522,10 +627,29 @@ def _gorevlendirme_onerisi(uyelik: OrganMembership) -> Oneri | None:
     )
 
 
+def _devamsizlik_onerisi(uyelik: OrganMembership) -> Oneri | None:
+    """md. 13/6: sınırı bulan devamsızlıkta düşürme önerisi (gün, sınırı bulan toplantının günü);
+    katılım satırı eksikse hatırlatma."""
+    durum = yk_toplantilari.devamsizlik(uyelik)
+    if durum is None:
+        return None
+    if durum.sonuc["durum"] == "eksik":
+        return Oneri(tur="HATIRLATMA", metin=DEVAMSIZLIK_EKSIK_KATILIM)
+    if durum.sonuc["durum"] != "uyari":
+        return None
+    return Oneri(
+        tur="DUSURME",
+        metin=atifli_metin(durum.sonuc),
+        gun=durum.gun,
+        drop_kind=DropKind.DEVAMSIZLIK,
+    )
+
+
 def oneriler(uyelik: OrganMembership) -> list[Oneri]:
     """Görevdeki (seçilmiş) üyeliğin önerileri ve okul uygulaması hatırlatmaları (yazmaz).
 
-    Engel: düşürme önerisi, tespit günüyle (`DIGER`). Dört ay: yedek çağrısı önerisi. Beyan günü
+    Engel: düşürme önerisi, tespit günüyle (`DIGER`). Devamsızlık: düşürme önerisi (`DEVAMSIZLIK`; md.
+    13/6). Dört ay: yedek çağrısı önerisi. Beyan günü
     girilmemişse okul uygulaması hatırlatması (mevzuat uyarısı değildir, gerekçe istemez).
     """
     if uyelik.status != MembershipStatus.SECILDI:
@@ -542,6 +666,12 @@ def oneriler(uyelik: OrganMembership) -> list[Oneri]:
             )
         )
     if uyelik.term_id is not None and selectors.gorevdeki_asil_mi(uyelik):
+        try:
+            devamsizlik = _devamsizlik_onerisi(uyelik)
+        except YururlukteDegerYok:
+            devamsizlik = None
+        if devamsizlik is not None:
+            sonuc.append(devamsizlik)
         try:
             gorevlendirme = _gorevlendirme_onerisi(uyelik)
         except YururlukteDegerYok:

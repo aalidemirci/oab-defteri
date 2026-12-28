@@ -26,6 +26,14 @@
 // Bayrağı yalnız OLUMLU okunmuş açık durum kaldırır: durum ucu okunamayınca (fail-open)
 // bayrak kalkmaz, yoksa okunamayan durum + 423 sonsuz yüklemeye dönerdi.
 //
+// HESAP DEĞİŞİNCE GENEL BAKIŞ. Yeniden yükleme adresi korur: aynı hesap kaldığı ekrana döner.
+// Başka hesapla (ya da kilitleyen hesap okunamadıysa) açılışta adres `/` olur; yoksa yeni
+// hesap, önceki hesabın ekranında ve çoğu kez rolüne kapalı bir sayfada açılırdı. Kilitleyen
+// hesabın kimliği (ad ya da tanıtıcı değil) o anki geçmiş kaydının durumunda (`history.state`)
+// taşınır, tarayıcı deposuna yazılmaz. Sayfa yüklenirken bir kez okunur: kilit ekranında kenar
+// çubuğundan gezinmek geçmiş kaydını değiştirir, işareti düşürmesin. İşaret hiç yoksa (program
+// yeni açıldı) önceki hesap da yoktur, adres korunur.
+//
 // Yeniden yükleme jsdom'da uygulanmaz: tek çağrı noktası `pencereIcerigi.yenidenYukle`dir,
 // testler onu taklit eder (`test/setup.ts`; `kilit.test.ts`).
 
@@ -54,6 +62,23 @@ export const pencereIcerigi = {
 
 let acikSaniliyor = false;
 let yukleniyor = false;
+let oturumHesabi: string | null = null;
+
+/** Geçmiş kaydındaki alan (dosya başı notu "Hesap değişince Genel Bakış"). */
+const KILITLEYEN_HESAP = "odKilitleyenHesap";
+
+function gecmisDurumu(): Record<string, unknown> {
+  const durum: unknown = window.history.state;
+  return typeof durum === "object" && durum !== null ? (durum as Record<string, unknown>) : {};
+}
+
+/** Kilitleyen hesap: kimlik, `null` (kilitlenirken okunamamıştı) ya da `undefined` (işaret yok). */
+let kilitleyenHesap: unknown = gecmisDurumu()[KILITLEYEN_HESAP];
+
+/** Açık oturumun hesabı (`useOturum` yazar; yalnız kimlik). */
+export function oturumHesabiniYaz(hesapId: string | null): void {
+  oturumHesabi = hesapId;
+}
 
 /** Ön yüz oturumu açık sanıyor mu? (Döngü korumasının bayrağı; dosya başı notu.) */
 export function oturumAcikSaniliyor(): boolean {
@@ -89,12 +114,20 @@ function yenidenYukle(): void {
 export function kilitlendi(neden: KilitlenmeNedeni): boolean {
   if (yukleniyor) return false;
   if (neden !== "elle" && !acikSaniliyor) return false;
+  window.history.replaceState({ ...gecmisDurumu(), [KILITLEYEN_HESAP]: oturumHesabi }, "");
   yenidenYukle();
   return true;
 }
 
-/** Kilit ekranından açılış (kilit açma ya da kurtarma anahtarı): pencere yeniden yüklenir. */
-export function acildi(): void {
+/**
+ * Kilit ekranından açılış (kilit açma ya da kurtarma anahtarı): pencere yeniden yüklenir.
+ * Kilitleyen hesap bu değilse ya da okunamadıysa Genel Bakış açılır (dosya başı notu).
+ */
+export function acildi(hesapId: string | null): void {
+  if (yukleniyor) return;
+  if (kilitleyenHesap !== undefined && (hesapId === null || kilitleyenHesap !== hesapId)) {
+    window.history.replaceState(null, "", "/");
+  }
   yenidenYukle();
 }
 
@@ -112,4 +145,6 @@ export function kilitKapisiYaniti(code: string): void {
 export function kilitDurumunuSifirla(): void {
   acikSaniliyor = false;
   yukleniyor = false;
+  oturumHesabi = null;
+  kilitleyenHesap = gecmisDurumu()[KILITLEYEN_HESAP];
 }

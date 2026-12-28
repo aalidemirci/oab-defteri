@@ -58,6 +58,7 @@ import {
   DONEM_KAPANDI_NOTU,
   DONEM_YOK_ACIKLAMASI,
   DONEM_YOK_BASLIGI,
+  DUGME_DEFTERLERI_AC,
   DUGME_DONEMI_IPTAL,
   DUGME_GECISI_AC,
   KURAL_KOPYASI_BOZUK,
@@ -388,5 +389,17 @@ describe("BirlikDonemiPage", () => {
     );
     await user.click(await screen.findByRole("button", { name: DUGME_GERI_AL }));
     expect(apiMock.kuralSurumunuGecir).toHaveBeenCalledWith(3, R1, false);
+  });
+
+  it("Defterler kartı her rolde, birlik dönemi açılmamışken de defterler ekranına götürür", async () => {
+    apiMock.donemler.mockResolvedValue([]);
+    apiMock.gecis.mockResolvedValue({ ...GECIS, state: "BASLAMADI", donem: null });
+    bas(["son_oturum_onay"]);
+    expect(await screen.findByRole("heading", { name: "Defterler" })).toBeInTheDocument();
+    expect(screen.getByText(DONEM_YOK_BASLIGI)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: DUGME_DEFTERLERI_AC })).toHaveAttribute(
+      "href",
+      "/birlik-donemi/defterler",
+    );
   });
 });

@@ -41,18 +41,10 @@ import {
   WORD_KAYDEDILDI,
   sonOlusturmaMetni,
 } from "../evrak/metinler";
-import { gelenGidenApi } from "../gelen-giden-evrak/api";
-import type { GidenKayitOnerisi } from "../gelen-giden-evrak/api";
-import {
-  ALAN_DIS_SAYI,
-  ALAN_KARSI_TARAF,
-  ALAN_KAYIT_NO,
-  ALAN_KONU,
-  ALAN_TARIH,
-} from "../gelen-giden-evrak/metinler";
 import { UyumHataBandi } from "../uyum/UyariGerekce";
 import { uyumHatasiOku } from "../uyum/hatalar";
 import type { UyumHatasi } from "../uyum/hatalar";
+import GidenEvrakKaydiPenceresi from "./GidenEvrakKaydiPenceresi";
 import { genelKurulApi, gkYedekDosyaAdi } from "./api";
 import type { GenelKurul, GkBicim, GkEvrakKaydi, Katalog, KatalogSatiri, Toplanti } from "./api";
 import {
@@ -69,25 +61,17 @@ import {
   DUGME_ADLI_EXCEL,
   DUGME_ADLI_PDF,
   DUGME_ADLI_WORD,
-  DUGME_EVRAK_KAYDET,
   DUGME_EVRAK_KAYDI,
   DUGME_WEB,
-  GIDEN_KAYDEDILDI,
-  GIDEN_KAYDEDILEMEDI,
-  EVRAK_KAYDI_ACIKLAMASI,
-  EVRAK_KAYDI_BASLIGI,
-  EVRAK_KAYDI_OKUNAMADI,
   KATALOG_OKUNAMADI,
   MUHATAP_IL,
   MUHATAP_ILCE,
   MUHATAP_YARDIMI,
   TOPLANTI_TR,
-  SAYI_GECERSIZ,
   WEB_KAYDEDILDI,
   adliKayitMetni,
-  kayitliMetni,
 } from "./metinler";
-import { SayiAlani, YazmaPenceresi, dosyayiKaydet, ibraGundemde, sayiOku } from "./ortak";
+import { dosyayiKaydet, ibraGundemde } from "./ortak";
 
 /** Genel Kurul ekranındaki belgeler (katalog sırasıyla; E04 ve E14 burada değil). */
 export const GK_BELGELERI = [
@@ -134,108 +118,6 @@ const ADLI_DUGMESI: Record<
   DOCX: { bicim: "docx", etiket: DUGME_ADLI_WORD, ikon: "article" },
   XLSX: { bicim: "xlsx", etiket: DUGME_ADLI_EXCEL, ikon: "table_view" },
 };
-
-function EvrakKaydiPenceresi({ kayit, onKapat }: { kayit: GkEvrakKaydi; onKapat: () => void }) {
-  const snackbar = useSnackbar();
-  const [oneri, setOneri] = useState<GidenKayitOnerisi | null>(null);
-  const [okunamadi, setOkunamadi] = useState<SayfaHatasi | null>(null);
-  const [tarih, setTarih] = useState("");
-  const [karsi, setKarsi] = useState("");
-  const [konu, setKonu] = useState("");
-  const [disSayi, setDisSayi] = useState("");
-  const [no, setNo] = useState("");
-  const [noHatasi, setNoHatasi] = useState<string | undefined>(undefined);
-
-  useEffect(() => {
-    let iptal = false;
-    gelenGidenApi
-      .gidenOnerisi(kayit.id)
-      .then((o) => {
-        if (iptal) return;
-        setOneri(o);
-        setTarih(o.tarih);
-        setKarsi(o.counterparty);
-        setKonu(o.subject);
-        setNo(o.onerilen_no === null ? "" : String(o.onerilen_no));
-      })
-      .catch((e: unknown) => {
-        if (!iptal) setOkunamadi(hataOku(e, EVRAK_KAYDI_OKUNAMADI));
-      });
-    return () => {
-      iptal = true;
-    };
-  }, [kayit.id]);
-
-  return (
-    <YazmaPenceresi
-      baslik={EVRAK_KAYDI_BASLIGI}
-      dugme={DUGME_EVRAK_KAYDET}
-      yedekHata={GIDEN_KAYDEDILEMEDI}
-      baglam={`genel_kurul.giden_kayit.${kayit.id}`}
-      onKapat={onKapat}
-      dogrula={() => {
-        // Rakam olmayan numara sessizce sıradaki numaraya dönmesin (gelen-giden kayıt penceresi gibi).
-        const gecersiz = sayiOku(no) === "gecersiz";
-        setNoHatasi(gecersiz ? SAYI_GECERSIZ : undefined);
-        // Kayıtlı yazının ikinci kaydı da gönderilir; sunucu gerekçe ister (kullanıcı kararı AS-49).
-        return oneri !== null && !gecersiz;
-      }}
-      onGonder={async (ek) => {
-        await gelenGidenApi.gidenKaydet(kayit.id, {
-          tarih,
-          counterparty: karsi.trim(),
-          subject: konu.trim(),
-          external_ref: disSayi.trim(),
-          record_no: (() => {
-            const okunan = sayiOku(no);
-            return typeof okunan === "number" && okunan > 0 ? okunan : null;
-          })(),
-          ...ek,
-        });
-        snackbar.success(GIDEN_KAYDEDILDI);
-        onKapat();
-      }}
-      ikon="move_to_inbox"
-    >
-      <p className="text-body-medium text-on-surface-variant">{EVRAK_KAYDI_ACIKLAMASI}</p>
-      {okunamadi && <ErrorBand hata={okunamadi} />}
-      {oneri?.kayitli && (
-        <p role="status" className="text-body-medium text-on-surface">
-          {kayitliMetni(oneri.kayitli.yil, oneri.kayitli.kayit_no)}
-        </p>
-      )}
-      {oneri && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <TextField
-            label={ALAN_TARIH}
-            type="date"
-            value={tarih}
-            onChange={(e) => setTarih(e.target.value)}
-          />
-          <SayiAlani etiket={ALAN_KAYIT_NO} deger={no} onDegis={setNo} hata={noHatasi} />
-          <TextField
-            label={ALAN_KARSI_TARAF}
-            value={karsi}
-            maxLength={1000}
-            onChange={(e) => setKarsi(e.target.value)}
-          />
-          <TextField
-            label={ALAN_KONU}
-            value={konu}
-            maxLength={1000}
-            onChange={(e) => setKonu(e.target.value)}
-          />
-          <TextField
-            label={ALAN_DIS_SAYI}
-            value={disSayi}
-            maxLength={64}
-            onChange={(e) => setDisSayi(e.target.value)}
-          />
-        </div>
-      )}
-    </YazmaPenceresi>
-  );
-}
 
 function BelgeKarti({
   kurul,
@@ -480,7 +362,11 @@ function BelgeKarti({
       )}
 
       {kayitPenceresi && kayit != null && (
-        <EvrakKaydiPenceresi kayit={kayit} onKapat={() => setKayitPenceresi(false)} />
+        <GidenEvrakKaydiPenceresi
+          evrak={kayit.id}
+          baglam={`genel_kurul.giden_kayit.${kayit.id}`}
+          onKapat={() => setKayitPenceresi(false)}
+        />
       )}
     </Card>
   );

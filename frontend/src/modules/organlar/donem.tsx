@@ -29,6 +29,19 @@ export function donemYazilir(donem: BirlikDonemi | undefined): boolean {
 }
 
 /**
+ * Dönemin yarım kalan işi bitirilebilir mi? Sunucunun `donem_kilidi.yazma_denetimi` koşulunun karşılığı:
+ * genel kuruldan sonra kapanışta olan dönemin toplantı sonucu, kararı ve karar bağı da yazılır. Yeni iş
+ * (toplantı planlama, üyelik) açık dönemindir (`donemYazilir`).
+ */
+export function donemIsiBiter(donem: BirlikDonemi | undefined): boolean {
+  return (
+    donem !== undefined &&
+    (donem.status === "ACIK" || donem.status === "KAPANISTA") &&
+    donem.kural_kopyasi_tutuyor
+  );
+}
+
+/**
  * Geçiş kayıtları (devralınan kaydın iptali dâhil) bu döneme yazılabilir mi? Sunucunun
  * `donem_kilidi.gecis_acik_mi` koşulunun karşılığı: dönem genel kurulsuz açılmış, açık ve "Geçiş
  * kurulumu tamamlandı" işareti konmamış. İşaretten sonra sunucu 409 `gecis_kapali` verir; düğme çizilmez.

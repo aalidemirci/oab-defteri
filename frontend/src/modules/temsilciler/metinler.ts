@@ -2,7 +2,7 @@
 // türlerinin adları backend `Representation`'ınkidir (`gecis-kurulumu/api.TEMSIL_TURU_TR`). Satırın uyarı
 // metni kural paketinindir (atıflı). Program karar defterinin yerine geçmez (CLAUDE.md §1).
 
-import { DUGME_KAYDI_IPTAL } from "../organlar/metinler";
+import { DUGME_KARAR_BAGLA, DUGME_KAYDI_IPTAL } from "../organlar/metinler";
 
 /** Sayfanın h1'i ve gezinme etiketi (sözlük §4.1). */
 export const TEMSILCILER_BASLIGI = "Temsilciler";
@@ -31,6 +31,9 @@ export const ALAN_KARAR = "Yönetim kurulu kararı";
 export const TEMSILCI_EKLENDI = "Temsilci eklendi.";
 export const TEMSILCI_EKLENEMEDI = "Temsilci eklenemedi.";
 
+/** Kararın sonradan bağlanması. */
+export const TEMSILCI_KARAR_BASLIGI = "Görevlendirme kararını bağla";
+
 /** İptal. */
 export const TEMSILCI_IPTAL_BASLIGI = "Temsilci kaydı iptal edilsin mi?";
 export const TEMSILCI_IPTAL_METNI =
@@ -40,6 +43,11 @@ export const TEMSILCI_IPTAL_METNI =
  * ("Temsilci ekle" düğmesinin "Kurulun adı: …" deseni; aynı kişi iki kartta temsilciyse adlar ayrılır). */
 export function temsilciIptalEtiketi(kurul: string, ad: string | null): string {
   return `${kurul}: ${ad ? `${ad} ` : ""}${DUGME_KAYDI_IPTAL}`;
+}
+
+/** Kararı bağlama düğmesinin erişilebilir adı: "Kurulun adı: Ad Soyad Kararı bağla". */
+export function temsilciKararEtiketi(kurul: string, ad: string | null): string {
+  return `${kurul}: ${ad ? `${ad} ` : ""}${DUGME_KARAR_BAGLA}`;
 }
 
 /** "Ad Soyad · Yedek" */

@@ -1,6 +1,7 @@
 // Temsilciler ekranı (plan F1c 11. adımın ikinci parçası): çizelge (satırın atıflı uyarısı ve eksikliği,
 // rehberlik komisyonunun notu, başkan sıfatıyla satır, karar bağı işareti), temsilci kaydı (satırdan açılınca
-// temsil türü seçili; karar bağı yalnız kabul edilmiş karar; uyarı gerekçe ister), iptal, belge kartı
+// temsil türü seçili; karar bağı yalnız kabul edilmiş karar; uyarı gerekçe ister), kararın sonradan
+// bağlanması (yalnız sekreter), iptal, belge kartı
 // (E03), salt okur rol ve birlik dönemi yokken boş durum. Veriler uydurmadır.
 
 import { render, screen, within } from "@testing-library/react";
@@ -19,7 +20,11 @@ import type { CizelgeSatiri } from "./api";
 const temsilcilerApiMock = vi.hoisted(() => ({ cizelge: vi.fn(), ekle: vi.fn() }));
 vi.mock("./api", () => ({ temsilcilerApi: temsilcilerApiMock }));
 
-const organlarApiMock = vi.hoisted(() => ({ iptalEt: vi.fn(), baglanabilirKararlar: vi.fn() }));
+const organlarApiMock = vi.hoisted(() => ({
+  iptalEt: vi.fn(),
+  baglanabilirKararlar: vi.fn(),
+  temsilciKarariBagla: vi.fn(),
+}));
 vi.mock("../organlar/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../organlar/api")>()),
   organlarApi: organlarApiMock,
@@ -47,15 +52,25 @@ const yarimMetinMock = vi.hoisted(() => ({ oku: vi.fn(), kaydet: vi.fn(), temizl
 vi.mock("../uyum/api", () => ({ yarimMetinApi: yarimMetinMock }));
 
 import TemsilcilerPage from "./TemsilcilerPage";
-import { DONEM_YOK_ORGAN_ACIKLAMASI, DUGME_BIRLIK_DONEMINE_GIT } from "../organlar/metinler";
+import {
+  DONEM_YOK_ORGAN_ACIKLAMASI,
+  DUGME_BIRLIK_DONEMINE_GIT,
+  DUGME_KARAR_BAGLA,
+  DUGME_YK_TOPLANTILARI,
+  KARARLAR_OKUNAMADI,
+  KARAR_BAGLANDI,
+  KARAR_YOK,
+} from "../organlar/metinler";
 import {
   CIP_KARAR_BAGLI,
   CIZELGE_BOS,
   DUGME_TEMSILCI_EKLE,
   TEMSILCI_GIRILMEDI,
   TEMSILCI_IPTAL_BASLIGI,
+  TEMSILCI_KARAR_BASLIGI,
   TEMSILCI_PENCERESI_BASLIGI,
   temsilciIptalEtiketi,
+  temsilciKararEtiketi,
 } from "./metinler";
 
 const DONEM: BirlikDonemi = {
@@ -223,8 +238,13 @@ describe("Temsilciler", () => {
     expect(within(pencere).getByLabelText(/Temsil edilen kurul ya da komisyon/)).toHaveValue(
       "SOSYAL_ETKINLIKLER_KURULU",
     );
-    // Kabul edilmiş karar yoksa karar bağı seçilemez.
-    expect(within(pencere).getByLabelText("Yönetim kurulu kararı")).toBeDisabled();
+    // Kabul edilmiş karar yoksa seçim çizilmez; kararın nerede yazılacağını söyler.
+    expect(await within(pencere).findByText(KARAR_YOK)).toBeInTheDocument();
+    expect(within(pencere).queryByLabelText("Yönetim kurulu kararı")).toBeNull();
+    expect(within(pencere).getByRole("link", { name: DUGME_YK_TOPLANTILARI })).toHaveAttribute(
+      "href",
+      "/yk-toplantilari",
+    );
     await user.type(within(pencere).getByRole("combobox", { name: /Kişi/ }), "Uydurnur");
     await user.click(await within(pencere).findByRole("option", { name: /Uydurnur Yenikaya/ }));
     await user.click(within(pencere).getByRole("button", { name: "Kaydet" }));
@@ -272,6 +292,10 @@ describe("Temsilciler", () => {
     await user.type(within(pencere).getByRole("combobox", { name: /Kişi/ }), "Uydurnur");
     await user.click(await within(pencere).findByRole("option", { name: /Uydurnur Yenikaya/ }));
     await user.selectOptions(within(pencere).getByLabelText("Koltuk"), "YEDEK");
+    // Türler karışık olduğundan seçenekte kararın türü de yazar.
+    expect(
+      within(pencere).getByRole("option", { name: /20\.10\.2026.* · Olağan karar$/ }),
+    ).toBeInTheDocument();
     await user.selectOptions(within(pencere).getByLabelText("Yönetim kurulu kararı"), "4");
     await user.click(within(pencere).getByRole("button", { name: "Kaydet" }));
     expect(temsilcilerApiMock.ekle).toHaveBeenCalledWith({
@@ -282,6 +306,102 @@ describe("Temsilciler", () => {
       start_date: null,
       representative_decision: 4,
     });
+  });
+
+  describe("kararın sonradan bağlanması", () => {
+    const KURUL = "Okul sosyal etkinlikler kurulu";
+    const KARARSIZ = temsilci(55, "Uydurcan Kararsızoğlu");
+    const DUGME = temsilciKararEtiketi(KURUL, "Uydurcan Kararsızoğlu");
+
+    beforeEach(() => {
+      temsilcilerApiMock.cizelge.mockResolvedValue([
+        { ...CIZELGE[0], uyeler: [...CIZELGE[0].uyeler, KARARSIZ] },
+        ...CIZELGE.slice(1),
+      ]);
+    });
+
+    it("sekreter dönemin kabul edilmiş kararını bağlar; gerekçe gitmez, çizelge tazelenir", async () => {
+      const user = userEvent.setup();
+      organlarApiMock.baglanabilirKararlar.mockResolvedValue([
+        {
+          id: 4,
+          kind: "GENEL_KARAR",
+          status: "DEFTERE_ISLENDI",
+          decision_no: 12,
+          page_no: 3,
+          decision_date: "2026-10-20",
+          toplanti_gunu: "2026-10-20",
+        },
+      ]);
+      organlarApiMock.temsilciKarariBagla.mockResolvedValue({
+        ...KARARSIZ,
+        representative_decision: 4,
+      });
+      bas(["temsilci_yazma", "karar_bagi_yazma"]);
+      await user.click(await screen.findByRole("button", { name: DUGME }));
+      const pencere = screen.getByRole("dialog", { name: TEMSILCI_KARAR_BASLIGI });
+      expect(within(pencere).getByText(`${KURUL}: Uydurcan Kararsızoğlu`)).toBeInTheDocument();
+      await user.selectOptions(
+        await within(pencere).findByLabelText(/Yönetim kurulu kararı/),
+        "Sıra no 12 · 20.10.2026 · Genel karar",
+      );
+      await user.click(within(pencere).getByRole("button", { name: DUGME_KARAR_BAGLA }));
+      expect(organlarApiMock.temsilciKarariBagla).toHaveBeenCalledWith(55, 4);
+      expect(await screen.findByText(KARAR_BAGLANDI)).toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(temsilcilerApiMock.cizelge).toHaveBeenCalledTimes(2);
+    });
+
+    it("sunucunun reddi pencerede kalır", async () => {
+      const user = userEvent.setup();
+      organlarApiMock.baglanabilirKararlar.mockResolvedValue([
+        {
+          id: 4,
+          kind: "OLAGAN",
+          status: "KABUL_EDILDI",
+          decision_no: null,
+          page_no: null,
+          decision_date: null,
+          toplanti_gunu: "2026-10-20",
+        },
+      ]);
+      organlarApiMock.temsilciKarariBagla.mockRejectedValue(
+        new ApiError(409, "donem_kapali", "Bu birlik dönemi kapandı; kayıt yazılamaz."),
+      );
+      bas(["karar_bagi_yazma"]);
+      await user.click(await screen.findByRole("button", { name: DUGME }));
+      const pencere = screen.getByRole("dialog", { name: TEMSILCI_KARAR_BASLIGI });
+      await user.selectOptions(await within(pencere).findByLabelText(/Yönetim kurulu kararı/), "4");
+      await user.click(within(pencere).getByRole("button", { name: DUGME_KARAR_BAGLA }));
+      expect(await within(pencere).findByText("Bu kayıt yazılamaz")).toBeInTheDocument();
+    });
+
+    it("düğme: yetkisiz rolde, bağlı kayıtta, başkan sıfatında ve kapanmış dönemde yok", async () => {
+      const yetkisiz = bas();
+      expect(await screen.findByText("Uydurcan Kararsızoğlu · Asıl")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: DUGME })).toBeNull();
+      yetkisiz.unmount();
+      const sekreter = bas(["karar_bagi_yazma"]);
+      // Üç kayıttan yalnız kararsız görevlendirmede vardır.
+      expect(await screen.findAllByRole("button", { name: /Kararı bağla$/ })).toHaveLength(1);
+      sekreter.unmount();
+      donemApiMock.donemler.mockResolvedValue([
+        { ...DONEM, status: "KAPANDI", end_date: "2027-10-01" },
+      ]);
+      bas(["karar_bagi_yazma"]);
+      expect(await screen.findByText("Uydurcan Kararsızoğlu · Asıl")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: DUGME })).toBeNull();
+    });
+  });
+
+  it("kararlar okunamazsa temsilci penceresi bunu söyler, 'karar yok' demez", async () => {
+    const user = userEvent.setup();
+    organlarApiMock.baglanabilirKararlar.mockRejectedValue(new Error("ağ yok"));
+    bas();
+    await user.click(await screen.findByRole("button", { name: DUGME_TEMSILCI_EKLE }));
+    const pencere = screen.getByRole("dialog", { name: TEMSILCI_PENCERESI_BASLIGI });
+    expect(await within(pencere).findByText(KARARLAR_OKUNAMADI)).toBeInTheDocument();
+    expect(within(pencere).queryByText(KARAR_YOK)).toBeNull();
   });
 
   it("temsilci kaydının iptali gerekçeyle", async () => {

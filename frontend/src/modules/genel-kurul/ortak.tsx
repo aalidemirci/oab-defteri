@@ -193,6 +193,7 @@ export function YazmaPenceresi({
   dogrula,
   genis = false,
   ikon = "save",
+  gonderilemez = false,
 }: {
   baslik: string;
   dugme: string;
@@ -206,6 +207,8 @@ export function YazmaPenceresi({
   dogrula?: () => boolean;
   genis?: boolean;
   ikon?: string;
+  /** Gönderilecek bir şey yok (ör. seçilecek kayıt yok ya da okunamadı): düğme kapalıdır. */
+  gonderilemez?: boolean;
 }) {
   const ug = useUyariGerekce(baglam);
   const [busy, setBusy] = useState(false);
@@ -233,7 +236,10 @@ export function YazmaPenceresi({
   return (
     <Dialog
       open
-      onClose={vazgec}
+      // Kayıt sürerken Esc ve pencere dışı tıklama da kapatmaz: hatası görünmeden kaybolurdu.
+      onClose={() => {
+        if (!busy) vazgec();
+      }}
       title={baslik}
       wide={genis}
       actions={
@@ -241,7 +247,7 @@ export function YazmaPenceresi({
           <Button variant="text" onClick={vazgec} disabled={busy}>
             {DUGME_VAZGEC}
           </Button>
-          <Button icon={ikon} onClick={() => void gonder()} disabled={busy}>
+          <Button icon={ikon} onClick={() => void gonder()} disabled={busy || gonderilemez}>
             {busy ? KAYDEDILIYOR : ug.gerekceIstendi ? GEREKCEYLE_KAYDET : dugme}
           </Button>
         </>

@@ -12,6 +12,9 @@
 // | Kurulumdaki ilk hesap (`ilkHesabiKur`)    | hayır (sihirbaz anahtarı göstermeyi sürer) |
 // | Boşta kilit süresi (`bostaKilitSuresini…`)| hayır (yalnız göstergenin süresi değişir)  |
 //
+// Kilit ekranından başka hesapla açılışta Genel Bakış açılır, aynı hesap kaldığı ekrana döner
+// (`lib/kilit.ts` "Hesap değişince Genel Bakış").
+//
 // Boşta kilit ve 423 bu dosyada değildir: onları oturum yoklaması (`useOturum`) ve
 // `lib/api.ts` görür, karar yine `lib/kilit.ts`'tedir.
 
@@ -43,14 +46,14 @@ function oturumDegistiYayinla(): void {
 /** Kilit ekranından açılış: başarıda pencere yeniden yüklenir (önceki hesabın belleği gider). */
 export async function kilidiAc(govde: KilitAcmaGovdesi): Promise<OturumOzeti> {
   const ozet = await oturumApi.ac(govde);
-  acildi();
+  acildi(ozet.hesap?.id ?? null);
   return ozet;
 }
 
 /** Kurtarma anahtarıyla açılış (yalnız program yöneticisi): başarıda pencere yeniden yüklenir. */
 export async function kurtarmaAnahtariylaAc(govde: KurtarmaGovdesi): Promise<OturumOzeti> {
   const ozet = await oturumApi.kurtar(govde);
-  acildi();
+  acildi(ozet.hesap?.id ?? null);
   return ozet;
 }
 

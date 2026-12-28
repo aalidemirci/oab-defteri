@@ -5,8 +5,8 @@ Temsilci, birliğin kurul ve komisyonlardaki üyesidir (`OrganMembership`, organ
 ayrı koltuktur: aynı veli iki kurulda temsilci olabilir, başkan kendiliğinden üye olduğu komisyonlarda
 ayrı satır alır (genel kurulsuz tekil kısıt `representation` ile ayırır). Kayıt genel kurul dışı
 kanaldır, seçilmiş (`SECILDI`) açılır: kurul temsilcilerini yönetim kurulu kararı belirler
-(`YK_KARARI`; kararın bağı `representative_decision`, E03'ün karar no'su; F1c'de boş kalabilir; bağlanan
-karar kabul edilmiş olmalıdır, tasarım §7.2 "Notlar"), başkanın kendiliğinden üye olduğu komisyonlar
+(`YK_KARARI`; kararın bağı `representative_decision`, E03'ün karar no'su; boş kalabilir, sonradan
+`karari_bagla` ile bağlanır; bağlanan karar kabul edilmiş olmalıdır, tasarım §7.2 "Notlar"), başkanın kendiliğinden üye olduğu komisyonlar
 `KENDILIGINDEN`'dir. Pay dağıtım komisyonu üyeliği il/ilçe millî eğitim müdürlüğünce kurulan, mülki amirin
 onayladığı komisyona seçilmedir (md. 17/1-b-3); kendiliğinden değildir, kanalı `MEM_GOREVLENDIRME`'dir.
 
@@ -104,6 +104,7 @@ AYNI_TEMSIL_VAR = "Bu kişinin bu dönemde bu kurul ya da komisyonda temsilci ka
 KARAR_YK_DEGIL = (
     "Temsilci görevlendirme kararı bu dönemin yönetim kurulu toplantısının kararı olmalıdır."
 )
+BAGLANACAK_TEMSILCI_YOK = "Karar yalnız yönetim kurulu kararıyla görevlendirilmiş ve kararı bağlanmamış temsilciye bağlanır."
 AYNI_KOMISYON_UYESI_VAR = "Bu kişinin bu dönemde alım komisyonunda kaydı zaten var."
 #: Bağlanan karar kabul edilmiş olmalıdır (tasarım §7.2 "Notlar"; sert, hesap bütünlüğü).
 KARAR_KABUL_EDILMEMIS = (
@@ -402,6 +403,27 @@ def temsilci_ekle(
         _temsil_denetimi(uyelik, donem, gerekce=gerekce)
         denetim_izi.degisiklik(uyelik, onceki=None)
     return uyelik
+
+
+@transaction.atomic
+def karari_bagla(uyelik: OrganMembership, *, karar: BoardDecision) -> OrganMembership:
+    """Temsilcinin görevlendirme kararını sonradan bağlar (`GUNCELLE`; plan F3 U34; E03'ün karar no'su).
+    Bağ bir kez girilir."""
+    guncel = OrganMembership.objects.select_related("term__rule_package").get(pk=uyelik.pk)
+    donem = _baslangic(guncel.term)
+    if (
+        guncel.organ != OrganType.TEMSILCI
+        or guncel.elected_by != ElectedBy.YK_KARARI
+        or guncel.status != MembershipStatus.SECILDI
+        or guncel.representative_decision_id is not None
+    ):
+        raise ValueError(BAGLANACAK_TEMSILCI_YOK)
+    onceki = denetim_izi.anlik(guncel)
+    guncel.representative_decision = _karar_dogrula(donem, karar)
+    guncel.updated_by_id = iz.yazar_hesabi()
+    guncel.save(update_fields=["representative_decision", "updated_at", "updated_by"])
+    denetim_izi.degisiklik(guncel, onceki=onceki)
+    return guncel
 
 
 def _dusur(uyelik: OrganMembership, *, gun: date) -> None:

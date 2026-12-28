@@ -9,12 +9,19 @@ from rest_framework import serializers
 
 from apps.oab.models import (
     BoardDecision,
+    BoardMeeting,
+    BoardMeetingAttendance,
     BookCertifier,
+    BookStatus,
+    DecisionKind,
+    DecisionStatus,
     DropKind,
     ElectedBy,
     EligibilityBar,
     EligibilityBarBasis,
     GeneralAssembly,
+    MeetingKind,
+    MeetingStatus,
     MembershipRole,
     OabPerson,
     OabTerm,
@@ -30,7 +37,7 @@ from apps.oab.models import (
 from apps.oab.models.kisi import KISI_ADI_MAX
 from apps.oab.models.kurul import KISA_METIN_MAX
 from apps.oab.models.uyelik import MEM_ONAY_NO_MAX
-from apps.oab.services import donem_kilidi
+from apps.oab.services import donem_kilidi, kurullar
 from apps.oab.services.donemler import TOPLANTI_GUNU_UST
 from apps.okul.models import PARENT_NAME_MAX, Personnel, SchoolYear
 from apps.okul.serializers import CorruptFieldsMixin
@@ -92,9 +99,13 @@ class KuralSurumuGecisiSerializer(KuralSurumuSerializer):
 
 class BaglanabilirKararSerializer(serializers.ModelSerializer[BoardDecision]):
     """Bağlanabilecek yönetim kurulu kararı (kabul edilmiş ya da deftere işlenmiş): kişisiz, karar
-    metni ve şerh dönmez (şifreli). Temsilci ve yedek çağrısı kararının seçimi için."""
+    metni ve şerh dönmez (şifreli). Temsilci, yedek çağrısı ve genel kurul çağrısı kararının seçimi
+    için."""
 
     toplanti_gunu = serializers.SerializerMethodField()
+    #: Kararın toplantıdaki sırası (toplantı ekranındaki "Karar 2"): sıra no'su girilmemiş, aynı günün
+    #: aynı türden kararları seçimde ayrılsın.
+    toplanti_sirasi = serializers.SerializerMethodField()
 
     class Meta:
         model = BoardDecision
@@ -106,12 +117,16 @@ class BaglanabilirKararSerializer(serializers.ModelSerializer[BoardDecision]):
             "page_no",
             "decision_date",
             "toplanti_gunu",
+            "toplanti_sirasi",
         ]
         read_only_fields = fields
 
     def get_toplanti_gunu(self, karar: BoardDecision) -> str | None:
         an = karar.meeting.held_at
         return None if an is None else timezone.localdate(an).isoformat()
+
+    def get_toplanti_sirasi(self, karar: BoardDecision) -> int:
+        return BoardDecision.objects.filter(meeting_id=karar.meeting_id, pk__lte=karar.pk).count()
 
 
 class OabTermAcilisSerializer(serializers.Serializer[dict[str, Any]]):
@@ -354,6 +369,8 @@ class OrganMembershipUpdateSerializer(serializers.Serializer[dict[str, Any]]):
 # ---------------------------------------------------------------------------
 #: Karar metninin üst sınırı (şifreli sütun TEXT'tir; taslak metni evrak hattında üretilir).
 _KARAR_METNI_UST = 4000
+#: Defter ve sayfa numaralarının üst sınırı (`PositiveIntegerField`).
+_DEFTER_UST = 2_147_483_647
 #: Toplantı yerinin üst sınırı (`BoardMeeting.place`).
 _YER_UST = 128
 
@@ -395,6 +412,202 @@ class DkGorevBolumuSerializer(_GorevBolumuMixin):
     denetim_plani = serializers.ListField(
         child=serializers.DateField(), required=False, allow_null=True, default=None
     )
+
+
+class ToplantiKatilimiSerializer(serializers.ModelSerializer[BoardMeetingAttendance]):
+    """Toplantı katılım satırı (okuma)."""
+
+    class Meta:
+        model = BoardMeetingAttendance
+        fields = ["membership", "present", "excused"]
+
+
+class KararSerializer(CorruptFieldsMixin, serializers.ModelSerializer[BoardDecision]):
+    """Yönetim kurulu kararı (okuma; F3a-3)."""
+
+    class Meta:
+        model = BoardDecision
+        fields = [
+            "id",
+            "meeting",
+            "kind",
+            "status",
+            "text",
+            "votes_for",
+            "votes_against",
+            "dissent",
+            "decision_date",
+            "book",
+            "decision_no",
+            "page_no",
+            "entered_at",
+            "page_photo",
+            "amends",
+        ]
+        read_only_fields = fields
+
+
+class YkToplantisiSerializer(CorruptFieldsMixin, serializers.ModelSerializer[BoardMeeting]):
+    """Yönetim kurulu toplantısı, katılım satırları ve kararları (okuma)."""
+
+    katilim = ToplantiKatilimiSerializer(source="attendances", many=True, read_only=True)
+    kararlar = KararSerializer(source="decisions", many=True, read_only=True)
+    #: Oyların üst sınırı (`kurullar.katilan_sayisi`): yalnız oyları girilecek taslağı olan yapılmış
+    #: toplantıda; ötekilerde null.
+    katilan = serializers.SerializerMethodField()
+
+    class Meta:
+        model = BoardMeeting
+        fields = [
+            "id",
+            "term",
+            "meeting_no",
+            "kind",
+            "scheduled_at",
+            "held_at",
+            "place",
+            "agenda",
+            "status",
+            "cancel_reason",
+            "katilim",
+            "katilan",
+            "kararlar",
+        ]
+
+    def get_katilan(self, toplanti: BoardMeeting) -> int | None:
+        if toplanti.status != MeetingStatus.YAPILDI or not any(
+            k.status == DecisionStatus.TASLAK for k in toplanti.decisions.all()
+        ):
+            return None
+        return kurullar.katilan_sayisi(toplanti)
+
+
+#: Elle planlanan toplantı türleri: görev bölümü toplantısını görev bölümü kaydı açar (md. 12/3).
+_PLANLANAN_TOPLANTI_TURLERI = (MeetingKind.AYLIK, MeetingKind.OLAGANUSTU)
+
+
+class YkToplantisiPlanlaSerializer(serializers.Serializer[dict[str, Any]]):
+    """Yönetim kurulu toplantısının planlanması."""
+
+    kind = serializers.ChoiceField(
+        choices=[(t.value, t.label) for t in _PLANLANAN_TOPLANTI_TURLERI],
+        default=MeetingKind.AYLIK.value,
+    )
+    scheduled_at = serializers.DateTimeField()
+    place = serializers.CharField(max_length=_YER_UST, required=False, allow_blank=True, default="")
+    agenda = serializers.CharField(
+        max_length=_KARAR_METNI_UST, required=False, allow_blank=True, default=""
+    )
+
+
+class YkToplantiKatilimiSerializer(serializers.Serializer[dict[str, Any]]):
+    """Toplu katılım: bütün satırlar doğrulanmadan hiçbiri yazılmaz (plan F3 U5). `held_on`, planlanandan
+    başka gün yapılan toplantının günüdür (kadro o günündür)."""
+
+    held_on = _istege_bagli_gun()
+    katilim = KatilimSerializer(many=True, allow_empty=False)
+
+
+class EvrakDokumuSerializer(serializers.Serializer[dict[str, Any]]):
+    """Gelen-giden evrak dökümünün (E23) takvim yılı (`yonetim_kurulu_evraki.uret`)."""
+
+    yil = serializers.IntegerField()
+
+
+class YkToplantiSonucuSerializer(_GerekceMixin):
+    """Planlanmış toplantının sonucu: yapıldı ya da yeter sayı sağlanamadı (md. 13/3)."""
+
+    held_at = serializers.DateTimeField()
+    status = serializers.ChoiceField(
+        choices=[(d.value, d.label) for d in (MeetingStatus.YAPILDI, MeetingStatus.YETER_SAYI_YOK)]
+    )
+
+
+def _oy_sayisi(**kwargs: Any) -> serializers.IntegerField:
+    return serializers.IntegerField(min_value=0, max_value=_SIRA_UST, **kwargs)
+
+
+def _karar_metni(**kwargs: Any) -> serializers.CharField:
+    return serializers.CharField(max_length=_KARAR_METNI_UST, allow_blank=True, **kwargs)
+
+
+def _karar_alani() -> serializers.PrimaryKeyRelatedField[BoardDecision]:
+    return serializers.PrimaryKeyRelatedField(
+        queryset=BoardDecision.objects.filter(meeting__organ=OrganType.YONETIM_KURULU)
+    )
+
+
+class KararTaslagiSerializer(serializers.Serializer[dict[str, Any]]):
+    """Karar taslağı; `amends` defterde yazılı kararın düzeltilmesidir."""
+
+    kind = serializers.ChoiceField(choices=DecisionKind.choices, default=DecisionKind.OLAGAN.value)
+    text = _karar_metni(required=False, default="")
+    amends = serializers.PrimaryKeyRelatedField(
+        queryset=BoardDecision.objects.all(), required=False, allow_null=True, default=None
+    )
+
+
+class KararIptaliSerializer(_GerekceMixin):
+    """Karar taslağının iptali; görev bölümünün dayanağı olan taslakta gerekçe istenir."""
+
+
+class KararSonucuSerializer(_GerekceMixin):
+    """Kararın sonucu ve oyları (`kararlar.karar_sonucu_yaz`)."""
+
+    status = serializers.ChoiceField(
+        choices=[
+            (DecisionStatus.KABUL_EDILDI.value, DecisionStatus.KABUL_EDILDI.label),
+            (DecisionStatus.REDDEDILDI.value, DecisionStatus.REDDEDILDI.label),
+        ]
+    )
+    votes_for = _oy_sayisi()
+    votes_against = _oy_sayisi()
+    dissent = _karar_metni(required=False, default="")
+
+
+class KararDuzeltmeSerializer(serializers.Serializer[dict[str, Any]]):
+    """Deftere işlenmemiş kararın bilgisi (yalnız verilen alanlar yazılır)."""
+
+    text = _karar_metni(required=False)
+    votes_for = _oy_sayisi(required=False)
+    votes_against = _oy_sayisi(required=False)
+    dissent = _karar_metni(required=False)
+
+
+class _DefterBilgisiMixin(_GerekceMixin):
+    """Kararın defterdeki yeri; defter verilmezse kullanımdaki karar defteridir."""
+
+    defter = serializers.PrimaryKeyRelatedField(
+        queryset=OfficialBook.objects.all(), required=False, allow_null=True, default=None
+    )
+    decision_no = serializers.IntegerField(min_value=1, max_value=_DEFTER_UST)
+    page_no = serializers.IntegerField(min_value=1, max_value=_DEFTER_UST)
+
+
+class DeftereIslemeSerializer(_DefterBilgisiMixin):
+    """Kararın "deftere işlendi" işareti (`kararlar.deftere_isle`) ve defterdeki yerinin
+    düzeltilmesi (`kararlar.defter_yerini_duzelt`)."""
+
+
+class SakatKararSerializer(_DefterBilgisiMixin):
+    """Defterde fiilen yazılı sakat karar (`kararlar.sakat_karar_gir`): açıklama zorunludur."""
+
+    kind = serializers.ChoiceField(choices=DecisionKind.choices, default=DecisionKind.OLAGAN.value)
+    votes_for = _oy_sayisi()
+    votes_against = _oy_sayisi()
+    aciklama = serializers.CharField(max_length=_NOT_UST)
+
+
+class KararBagiSerializer(serializers.Serializer[dict[str, Any]]):
+    """Sonradan bağlanan yönetim kurulu kararı (plan F3 U34)."""
+
+    karar = _karar_alani()
+
+
+class CagriKarariBagiSerializer(_GerekceMixin):
+    """Çağrı kararının sonradan bağlanması; kararın günü uyarı doğurursa gerekçe ister."""
+
+    karar = _karar_alani()
 
 
 class YkYedekCagrisiSerializer(_GerekceMixin):
@@ -474,8 +687,6 @@ _DEVRALINAN_ORGANLAR = [
 ]
 #: Yarım metnin bağlamının sınırı (`DraftText.context`).
 _YARIM_METIN_BAGLAMI_UST = 128
-#: Defterin programdan önceki son sıra no'su ve sayfasının üst sınırı (`PositiveIntegerField`).
-_DEFTER_UST = 2_147_483_647
 
 
 class DevralinanSerializer(_GerekceMixin):
@@ -565,10 +776,11 @@ class KararDefteriGecisSerializer(serializers.Serializer[dict[str, Any]]):
 
 
 class YarimMetinSerializer(serializers.Serializer[dict[str, Any]]):
-    """Gerekçe kutusunun yarım metni (tasarım §7 "Yarım kalan metin"); boş metin kaydı siler."""
+    """Yarım metin: gerekçe kutusu ya da karar metni (tasarım §7 "Yarım kalan metin"); boş metin kaydı
+    siler. Sınır, saklanan en uzun metnin (karar metni) sınırıdır."""
 
     metin = serializers.CharField(
-        max_length=_NOT_UST, allow_blank=True, trim_whitespace=False, required=True
+        max_length=_KARAR_METNI_UST, allow_blank=True, trim_whitespace=False, required=True
     )
     baglam = serializers.CharField(
         max_length=_YARIM_METIN_BAGLAMI_UST, required=False, allow_blank=True, default=""
@@ -576,7 +788,7 @@ class YarimMetinSerializer(serializers.Serializer[dict[str, Any]]):
 
 
 class KararDefteriSerializer(serializers.ModelSerializer[OfficialBook]):
-    """Karar defterinin geçiş kaydı (okuma); iptal gerekçesi dönmez (şifreli)."""
+    """Karar defteri (okuma); iptal gerekçesi dönmez (şifreli)."""
 
     class Meta:
         model = OfficialBook
@@ -592,6 +804,38 @@ class KararDefteriSerializer(serializers.ModelSerializer[OfficialBook]):
             "last_page_before_program",
         ]
         read_only_fields = fields
+
+
+class KararDefteriAcSerializer(KararDefteriGecisSerializer, _GerekceMixin):
+    """Yeni karar defteri (`defterler.karar_defteri_ac`; sekreter)."""
+
+
+class DefterDuzeltmeSerializer(_GerekceMixin):
+    """Defterin tasdik bilgisi, sayfa sayısı ve açılış günü (yalnız verilen alanlar yazılır)."""
+
+    certified_by = serializers.ChoiceField(
+        choices=BookCertifier.choices, required=False, allow_blank=True
+    )
+    certified_on = serializers.DateField(required=False, allow_null=True)
+    certification_no = serializers.CharField(
+        max_length=KISA_METIN_MAX, required=False, allow_blank=True
+    )
+    page_count = serializers.IntegerField(
+        min_value=1, max_value=_DEFTER_UST, required=False, allow_null=True
+    )
+    opened_on = serializers.DateField(required=False, allow_null=True)
+
+
+class DefterDurumuSerializer(serializers.Serializer[dict[str, Any]]):
+    """Defterin durum geçişi (`defterler.defter_durumu_yaz`)."""
+
+    status = serializers.ChoiceField(
+        choices=[(d.value, d.label) for d in BookStatus if d != BookStatus.KULLANIMDA]
+    )
+    closed_on = _istege_bagli_gun()
+    cancel_reason = serializers.CharField(
+        max_length=_NOT_UST, required=False, allow_blank=True, default=""
+    )
 
 
 class TakvimYapildiSerializer(_GerekceMixin):

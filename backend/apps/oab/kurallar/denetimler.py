@@ -209,6 +209,14 @@ def d5_tutarlilik(icerik: Mapping[str, Any]) -> list[str]:
         g, "genel_kurul.yeter_sayi_carpan"
     ) <= _en_yeni_deger(g, "genel_kurul.kucuk_okul_carpan"):
         hatalar.append("genel_kurul.yeter_sayi_carpan küçük okul çarpanından büyük olmalı.")
+    if var("kira.odeme_gunleri"):
+        gunler = _en_yeni_deger(g, "kira.odeme_gunleri")
+        if gunler["ilk"] >= gunler["son"]:
+            hatalar.append("kira.odeme_gunleri ilk günü son gününden önce olmalı.")
+    if var("arz_bedeli.donem_ay"):
+        ay = _en_yeni_deger(g, "arz_bedeli.donem_ay")
+        if ay < 1 or 12 % ay != 0:
+            hatalar.append("arz_bedeli.donem_ay on iki ayı tam bölmeli.")
     if var("servis.ek3_kriter_azami_puan"):
         azami = _en_yeni_deger(g, "servis.ek3_kriter_azami_puan")
         if isinstance(azami, dict) and sum(azami.values()) != 25:

@@ -92,6 +92,16 @@ GOREV_TUTMUYOR = (
     "bu rol değil."
 )
 
+#: "Yeni hesap" penceresinde rolün görevi boşken neden (kişisiz; görev bölümünü kimin gireceğiyle).
+GOREV_BOS_YONETICI = (
+    "Yönetim kurulunda {gorev} görevi boş. Önce görev bölümünü girin; hesap, göreve seçilen üyeye "
+    "açılır."
+)
+GOREV_BOS_SEKRETER = (
+    "Yönetim kurulunda {gorev} görevi boş. Görev bölümünü sekreter kendi hesabıyla girer; hesap, "
+    "göreve seçilen üyeye açılır."
+)
+
 #: Hesap önerisi türleri (kişisiz kodlar; ekran metni sözlükte ve `pano/metinler.ts`'te).
 ONERI_KAPAT: Final = "HESAP_KAPAT"
 ONERI_ASKIDAN_CIKAR: Final = "HESAP_ASKIDAN_CIKAR"
@@ -282,6 +292,22 @@ def uygun_uyelikler(rol: str) -> list[dict[str, Any]]:
     return satirlar
 
 
+def gorev_boslugu(rol: str) -> tuple[str, bool] | None:
+    """Açık dönemin yönetim kurulunda rolün görevi boşsa (neden, görev bölümünü program yöneticisi
+    girebilir mi); kurulun üyesi yoksa, görev doluysa ya da rol yönetim kurulu görevi değilse None.
+    Hiçbir şey yazmaz."""
+    donem = _acik_donem()
+    gorev = ROL_GOREVLERI.get(rol)
+    if donem is None or gorev is None:
+        return None
+    asillar = selectors.gorevdeki_asillar(donem, OrganType.YONETIM_KURULU)
+    if not asillar or any(u.role == gorev for u in asillar):
+        return None
+    yonetici_girer = selectors.yk_sekreter_gorevi_bos_mu(donem)
+    metin = GOREV_BOS_YONETICI if yonetici_girer else GOREV_BOS_SEKRETER
+    return metin.format(gorev=str(MembershipRole(gorev).label).lower()), yonetici_girer
+
+
 def hesap_onerileri() -> list[dict[str, Any]]:
     """Program yöneticisinin hesap önerileri (modül başlığı; kişisiz kodlar ve kimlikler).
 
@@ -332,4 +358,5 @@ KURALLAR: Final = HesapBagiKurallari(
     bagla=bagla,
     gecersizlik_nedeni=gecersizlik_nedeni,
     uygun_uyelikler=uygun_uyelikler,
+    gorev_boslugu=gorev_boslugu,
 )

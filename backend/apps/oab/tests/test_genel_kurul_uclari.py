@@ -180,7 +180,7 @@ def _gundem_maddesi(kurul: dict[str, Any], tur: str) -> dict[str, Any]:
 
 def test_olagan_genel_kurul_sihirbazi_ikinci_toplantida_secim_ve_donem_gecisi() -> None:
     """Pilot akışı uçlardan (plan F2 §2 madde 1): planla → yönetim kurulunun çağrısı (sekreter; karar
-    bağı F3'e dek uyarı + gerekçe, S1) → ilan (yeter sayı dondurulur) → birinci toplantıda yeter sayı
+    bağının yokluğu uyarı + gerekçe, S1) → ilan (yeter sayı dondurulur) → birinci toplantıda yeter sayı
     yok (programın hesabı; müdürün açılışı bilgi satırı) → ikinci toplantı → divan → aday ve seçim →
     ibra → tutanak bilgisi → tutanak tamam (dönem kendiliğinden açılmaz) → dönem geçişinin önizlemesi
     ve onayı (yalnız program yöneticisi, U32). Her adımda evrak üretilir."""
@@ -691,7 +691,7 @@ def test_e12_muhatap_secimi_ve_giden_evrak_kaydi_onerilir_onayla_kaydedilir() ->
         _iste("POST", f"{API}/assemblies/{kurul.pk}/documents/e12/", {"muhatap_secimi": "IL"}), 201
     )["evrak"]
     assert not DocumentRecord.objects.exists()
-    gelen_giden_evrak.evrak_defteri_olustur()
+    gelen_giden_evrak.evrak_defteri_olustur(**o.MEM_TASDIKI)
     oneri = _yanit(_iste("GET", f"{API}/documents/{e12['id']}/outgoing-record/"))
     assert oneri["kayitli"] is None and oneri["direction"] == "GIDEN"
     assert "VALİLİĞİNE" in oneri["counterparty"] and oneri["subject"] == gke.E12_KONU
@@ -817,7 +817,14 @@ def test_gelen_giden_evrak_defter_secimi_ve_kayit() -> None:
     """M10: defter (geçişteki son sıra no ile) ve gelen kayıt; sıra atlama uyarı + gerekçe; müdür ve
     Denetleme Kurulu okur, yazamaz."""
     g.acik_donem()
-    defter = _yanit(_iste("POST", f"{API}/document-books/", {"last_no_before_program": 12}), 201)
+    defter = _yanit(
+        _iste(
+            "POST",
+            f"{API}/document-books/",
+            {"last_no_before_program": 12, "gerekce": "Uydurma gerekçe."},
+        ),
+        201,
+    )
     assert defter["siradaki_no"] in (1, 13)
     defterler = _yanit(_iste("GET", f"{API}/document-books/"))
     assert defterler["varsayilan"] == defter["id"]
@@ -896,7 +903,7 @@ def test_giden_evrak_kaydi_yalniz_gecerli_e12_ve_yalniz_giden() -> None:
     kişi adı taşır) önerilmez ve kaydedilmez; yeniden üretilen E12'nin eski sürümü kaydedilmez;
     üretilen yazı gelen evrak olarak bağlanmaz. Hiçbirinde kayıt yazılmaz."""
     kurul = _ibra_edilmemis_kurul()
-    gelen_giden_evrak.evrak_defteri_olustur()
+    gelen_giden_evrak.evrak_defteri_olustur(**o.MEM_TASDIKI)
     e10 = _yanit(_iste("POST", f"{API}/assemblies/{kurul.pk}/documents/e10/", {}), 201)["evrak"]
     govde = {"tarih": "2026-11-06", "counterparty": "Uydurma Müdürlük", "subject": "Uydurma"}
     gecersiz = gelen_giden_evrak.URETILEN_EVRAK_GECERSIZ
@@ -927,7 +934,7 @@ def test_veli_adli_cikti_giden_evrak_olarak_kaydedilmez() -> None:
     kayıt yazılmaz."""
     g.veli_aktar([("UYDURMA VELİ", "9-A")])
     kurul = g.ilanli_olagan()
-    gelen_giden_evrak.evrak_defteri_olustur()
+    gelen_giden_evrak.evrak_defteri_olustur(**o.MEM_TASDIKI)
     adli = _iste("POST", f"{API}/assemblies/{kurul.pk}/documents/e07/named/", {"bicim": "pdf"})
     assert adli.status_code == 200, adli.content[:300]
     kayit = GeneratedDocument.objects.get(personal_list=True)
@@ -946,7 +953,7 @@ def test_gelen_giden_evrak_eki_indirme_adi_ve_liste_suzgeci() -> None:
     iletiyle döner: "²" gibi ASCII olmayan rakamlarda da (500 değil); tanınmayan yön boş liste değil
     400."""
     g.acik_donem()
-    gelen_giden_evrak.evrak_defteri_olustur()
+    gelen_giden_evrak.evrak_defteri_olustur(**o.MEM_TASDIKI)
     govde = {
         "direction": "GELEN",
         "tarih": "2026-10-01",

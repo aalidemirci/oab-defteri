@@ -571,11 +571,25 @@ describe("Yeni hesap — organ rolünde üyelik", () => {
   const BAG_YOK =
     "Bu role hesap açılabilecek üye yok; açık birlik döneminde üyeliği, yönetim kurulu rollerinde " +
     "görev bölümünü de girin.";
+  const GOREV_BOS =
+    "Yönetim kurulunda sekreter görevi boş. Önce görev bölümünü girin; hesap, göreve seçilen üyeye " +
+    "açılır.";
+  const SEKRETER_SECENEGI = {
+    ...ROL_SECENEKLERI.filter((r) => r.rol === "muhasip")[0],
+    rol: "sekreter" as const,
+    rol_etiketi: "Sekreter",
+    acilabilir: false,
+    neden: GOREV_BOS,
+    uyelik_gerekli: true,
+    uyelikler: [],
+    organlara_yonlendir: true,
+    gorev_bolumu_ac: true,
+  };
   const TEK_HESAP = "Bu rolde açık bir hesap zaten var; önce onu kapatın.";
 
   beforeEach(() => {
     apiMock.secenekler.mockResolvedValue({
-      roller: ROL_SECENEKLERI.map((r) =>
+      roller: [...ROL_SECENEKLERI, SEKRETER_SECENEGI].map((r) =>
         r.rol === "baskan"
           ? {
               ...r,
@@ -661,9 +675,23 @@ describe("Yeni hesap — organ rolünde üyelik", () => {
     expect(within(p).getByText(BAG_YOK)).toBeVisible();
     expect(within(p).getByRole("link", { name: "Organlar ekranını aç" })).toHaveAttribute(
       "href",
-      "/organlar",
+      "/organlar?tab=dk",
     );
     expect(within(p).queryByLabelText(/^Üyelik/)).toBeNull();
+    expect(within(p).getByRole("button", { name: "Hesabı aç" })).toBeDisabled();
+  });
+
+  it("görevi boş rolde bağlantı görev bölümü penceresini açar", async () => {
+    const user = userEvent.setup();
+    bas();
+    const p = await pencere();
+    await user.selectOptions(alan(p, /^Rol/), "sekreter");
+    expect(within(p).getByText(GOREV_BOS)).toBeVisible();
+    expect(within(p).getByRole("link", { name: "Görev bölümünü gir" })).toHaveAttribute(
+      "href",
+      "/organlar?tab=yk&ac=gorev-bolumu",
+    );
+    expect(within(p).queryByRole("link", { name: "Organlar ekranını aç" })).toBeNull();
     expect(within(p).getByRole("button", { name: "Hesabı aç" })).toBeDisabled();
   });
 

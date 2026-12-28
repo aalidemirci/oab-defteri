@@ -186,7 +186,7 @@ def test_her_dipnotun_eylemi_var_ve_kume_kapali() -> None:
     # Dipnotlu eylemlerden bugün DK'nin "Gördüm"ü (⁵, F1b-2 (c)), görev bölümü (⁵, F1c 6. adım),
     # genel kurul yazma kapısı (¹, F2 4. adım), kişisel veri içeren çıktı (¹⁰, F2 5. adım: genel
     # kurulun katılım işaretleri), müdürün yazıları (¹), DK'nin md. 14/5 çağrısı (⁵) ve gelen-giden
-    # evrak (⁷) (F2 7. adım) servise bağlıdır.
+    # evrak (⁷) (F2 7. adım), kararın "deftere işlendi" işareti ve sakat karar (², F3a-3) bağlıdır.
     assert set(BAGLANMAMIS_EYLEMLER) == set(Eylem) - dipnotsuz - {
         Eylem.GERI_YUKLEME_GORDUM,
         Eylem.DK_GOREV_BOLUMU_YAZMA,
@@ -196,6 +196,8 @@ def test_her_dipnotun_eylemi_var_ve_kume_kapali() -> None:
         Eylem.OLAGANUSTU_GENEL_KURUL_CAGRISI_MUDUR,
         Eylem.DK_GENEL_KURUL_YAZMA,
         Eylem.EVRAK_KAYDI,
+        Eylem.ISARET_KARAR_DEFTERE_ISLENDI,
+        Eylem.KARAR_DEFTERDE_SAKAT,
     }
 
 
@@ -581,12 +583,12 @@ def test_dipnot_yedi_gercek_serviste_mudur_yazmaz_yazisi_programca_islenir() -> 
     etkisidir, kaydın kendi iz satırı müdürün hesabıyladır (F0-F1 planı F1b-2 "ayrı izi"). Müdür kaydın
     ekini de yazamaz."""
     gko.acik_donem()
-    gelen_giden_evrak.evrak_defteri_olustur()
+    gelen_giden_evrak.evrak_defteri_olustur(**o.MEM_TASDIKI)
     once = AuditTrail.objects.exclude(action="HESAP").count()
     for rol in (AccountRole.MUDUR, AccountRole.DENETLEME_KURULU):
         with o.rol_olarak(rol):
             with pytest.raises(RolYetkisiz):
-                gelen_giden_evrak.evrak_defteri_olustur()
+                gelen_giden_evrak.evrak_defteri_olustur(**o.MEM_TASDIKI)
             with pytest.raises(RolYetkisiz):
                 gelen_giden_evrak.evrak_kaydet(
                     direction=DocumentDirection.GELEN, tarih=gko.ILAN_GUNU

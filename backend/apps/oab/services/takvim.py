@@ -22,6 +22,15 @@ def ay_ekle(gun: date, ay: int) -> date:
     return date(yil, ay_sira + 1, min(gun.day, son))
 
 
+def ay_farki(baslangic: date, gun: date) -> int:
+    """`gun`, `baslangic`tan itibaren kaçıncı takvim ayının içinde? (birimi `ay` olan süre kuralları):
+    15.09'dan 15.11 iki ay, 16.11 üç aydır. Başlangıçtan önceki gün sıfırdır."""
+    fark = (gun.year - baslangic.year) * YILDAKI_AY + gun.month - baslangic.month
+    if gun > ay_ekle(baslangic, fark):
+        fark += 1
+    return max(fark, 0)
+
+
 def yil_ekle(gun: date, yil: int) -> date:
     """`gun`'e `yil` takvim yılı ekler (29.02 → 28.02)."""
     return ay_ekle(gun, yil * YILDAKI_AY)

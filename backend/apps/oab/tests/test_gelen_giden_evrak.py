@@ -72,7 +72,7 @@ def test_kayit_sirayla_numaralanir_yil_tarihin_yilidir() -> None:
     """Numara verilmezse sıradaki numaradır; yıl evrakın tarihinin takvim yılıdır, yeni yılda 1'den
     başlar. Yön ve dış sayı açık, karşı taraf ve konu şifreli alandır."""
     gko.acik_donem()
-    defter = gelen_giden_evrak.evrak_defteri_olustur(certified_by="IL_ILCE_MEM", page_count=100)
+    defter = gelen_giden_evrak.evrak_defteri_olustur(**o.MEM_TASDIKI, page_count=100)
     assert defter.kind == BookKind.GELEN_GIDEN_EVRAK_DEFTERI
     ilk = _gelen(external_ref="E-2026-15").kayit
     ikinci = _gelen(direction=DocumentDirection.GIDEN).kayit
@@ -95,7 +95,7 @@ def test_ayni_numara_sert_reddedilir() -> None:
     """(defter, yıl, kayıt no) tekil — sert (hesap bütünlüğü: numara tekilliği); gerekçe aşamaz, hiçbir
     şey yazılmaz."""
     gko.acik_donem()
-    gelen_giden_evrak.evrak_defteri_olustur()
+    gelen_giden_evrak.evrak_defteri_olustur(**o.MEM_TASDIKI)
     _gelen()
     once = _kayitlar()
     with pytest.raises(ValueError, match="tekildir"):
@@ -108,7 +108,7 @@ def test_sira_atlama_uyari_gerekceyle_kaydedilir_bosluk_doldurma_uyarisiz() -> N
     kaydedilir, konusu kayıt olan atıfsız akış satırı açılır. Atlanan boş numaraya sonradan yazmak sırayı
     bozmaz, uyarı vermez."""
     gko.acik_donem()
-    gelen_giden_evrak.evrak_defteri_olustur()
+    gelen_giden_evrak.evrak_defteri_olustur(**o.MEM_TASDIKI)
     _gelen()
     once = _kayitlar()
     with pytest.raises(GerekceGerekli):
@@ -135,7 +135,7 @@ def test_gecisteki_son_sira_no_sonraki_numarayi_belirler() -> None:
     altındaki numaralar o yıl kâğıt defterde kullanılmıştır: elle verilse de gerekçeyle de reddedilir —
     sert (numara tekilliği), hiçbir şey yazılmaz; ertesi yılda serbesttir."""
     gko.acik_donem()
-    gelen_giden_evrak.evrak_defteri_olustur(last_no_before_program=37)
+    gelen_giden_evrak.evrak_defteri_olustur(**o.MEM_TASDIKI, last_no_before_program=37)
     bu_yil = timezone.localdate().year
     once = _kayitlar()
     for numara in (1, 10, 37):
@@ -161,9 +161,9 @@ def test_defter_ve_donem_kosullari() -> None:
     karar = kurullar.karar_defteri_olustur()
     with pytest.raises(ValueError, match="gelen-giden evrak defteri değil"):
         _gelen(defter=karar)
-    dolan = gelen_giden_evrak.evrak_defteri_olustur()
+    dolan = gelen_giden_evrak.evrak_defteri_olustur(**o.MEM_TASDIKI)
     OfficialBook.objects.filter(pk=dolan.pk).update(status=BookStatus.DOLDU)
-    gelen_giden_evrak.evrak_defteri_olustur()
+    gelen_giden_evrak.evrak_defteri_olustur(**o.MEM_TASDIKI)
     once = _kayitlar()
     with pytest.raises(ValueError, match="kullanımda değil"):
         _gelen(defter=dolan)
@@ -177,7 +177,7 @@ def test_defter_ve_donem_kosullari() -> None:
 def test_karsi_taraf_ve_konu_izde_deger_olarak_gorunmez() -> None:
     """Tasarım §5.3: karşı taraf ve konu şifreli serbest metindir; iz satırında yalnız adıyla görünür."""
     gko.acik_donem()
-    gelen_giden_evrak.evrak_defteri_olustur()
+    gelen_giden_evrak.evrak_defteri_olustur(**o.MEM_TASDIKI)
     kayit = _gelen().kayit
     (satir,) = AuditTrail.objects.filter(model="oab.DocumentRecord", object_id=str(kayit.pk))
     metin = f"{satir.values} {satir.changed_fields}"
@@ -190,12 +190,12 @@ def test_evrak_kaydini_mudur_ve_denetleme_kurulu_yazamaz(rol: AccountRole) -> No
     """M10 (⁷): müdür ve Denetleme Kurulu gelen-giden evrakı okur; defter, kayıt ve ek yazamaz, ret hiçbir
     şey yazmaz."""
     gko.acik_donem()
-    gelen_giden_evrak.evrak_defteri_olustur()
+    gelen_giden_evrak.evrak_defteri_olustur(**o.MEM_TASDIKI)
     kayit = _gelen().kayit
     with o.rol_olarak(rol):
         once = _kayitlar()
         with pytest.raises(RolYetkisiz):
-            gelen_giden_evrak.evrak_defteri_olustur()
+            gelen_giden_evrak.evrak_defteri_olustur(**o.MEM_TASDIKI)
         with pytest.raises(RolYetkisiz):
             _gelen()
         with pytest.raises(RolYetkisiz):
@@ -208,7 +208,7 @@ def test_evrak_kaydina_ek_yazilir_kapanmis_donemde_yazilmaz() -> None:
     """Kayıt dosya deposunun kullanıcı eki sahibidir (PDF, JPEG, PNG; `ekler()`); kapanmış dönemin
     kaydına ek yazılmaz (O2)."""
     donem = gko.acik_donem()
-    gelen_giden_evrak.evrak_defteri_olustur()
+    gelen_giden_evrak.evrak_defteri_olustur(**o.MEM_TASDIKI)
     kayit = _gelen().kayit
     with o.rol_olarak(AccountRole.SEKRETER):
         ek = gelen_giden_evrak.evrak_kaydina_ek_ekle(kayit, PDF, dosya_adi="gelen-yazi.pdf")
@@ -230,7 +230,7 @@ def test_mudur_yazisi_yalniz_mudurun_eylemiyle_islenir() -> None:
     """⁷: müdür yazısını işleme yolunun kendi kapısı yoktur, müdür yazısının eyleminin içinden çağrılır;
     derin savunma olarak yazar müdür değilse ret, hiçbir şey yazılmaz."""
     donem = gko.acik_donem()
-    gelen_giden_evrak.evrak_defteri_olustur()
+    gelen_giden_evrak.evrak_defteri_olustur(**o.MEM_TASDIKI)
     for rol in (AccountRole.YONETICI, AccountRole.SEKRETER, AccountRole.DENETLEME_KURULU):
         with o.rol_olarak(rol):
             once = _kayitlar()
@@ -244,7 +244,7 @@ def test_mudurun_25_2_cagrisi_deftere_islenir() -> None:
     hesabından yazılır, yazısı birliğin evrak defterine gelen evrak olarak işlenir (kullanıcı kararı
     AS-43, 12.12.2026; karşı taraf okul müdürlüğü); konu atfı md. 9/6 ve 25/2."""
     gko.acik_donem()
-    gelen_giden_evrak.evrak_defteri_olustur()
+    gelen_giden_evrak.evrak_defteri_olustur(**o.MEM_TASDIKI)
     kurul = gko.planla(kind=AssemblyKind.OLAGANUSTU)
     with o.rol_olarak(AccountRole.MUDUR):
         sonuc = gk.cagir(
@@ -267,7 +267,7 @@ def test_olaganustude_yeni_okul_cagiraninin_yazisi_olaganustu_cagri_konusuyla_is
     gerekçe). Müdürün yazısı evrak defterine olağan yeni okul daveti (md. 9/1) diye değil, müdürün
     olağanüstü çağrısı (md. 9/6) konusuyla işlenir; olağanda yeni okul davetinin konusu değişmez."""
     gko.acik_donem()
-    gelen_giden_evrak.evrak_defteri_olustur()
+    gelen_giden_evrak.evrak_defteri_olustur(**o.MEM_TASDIKI)
     kurul = gko.planla(kind=AssemblyKind.OLAGANUSTU)
     with o.rol_olarak(AccountRole.MUDUR):
         sonuc = gk.cagir(

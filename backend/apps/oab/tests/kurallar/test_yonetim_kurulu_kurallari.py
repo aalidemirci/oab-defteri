@@ -16,6 +16,9 @@ UYDURMADIR.
 8. adım (dosyanın en sonu): karar defterinin noter tasdiki (md. 23/2; plan F1c 8. adım notları):
 noter tasdiki ve günü girilmişse uyarısız, tasdik bilgisi eksikse ya da il/ilçe millî eğitim
 müdürlüğü tasdiki girilmişse uyarı + gerekçe; konu defter, gerekçe defter başına bir.
+
+F3a-2 (dosyanın en sonu): toplantı yeter sayısı ve durum makinesi (md. 13/3), devamsızlıkla düşme
+önerisi (md. 13/6), aylık toplantı (md. 13/3) ve olağanüstü çağrının bir aylık süresi (md. 13/8).
 """
 
 from __future__ import annotations
@@ -31,8 +34,12 @@ from apps.oab.hatalar import GerekceGerekli, KuralSert
 from apps.oab.kurallar import VERI_YOK
 from apps.oab.kurallar.erisim import denetle as paket_denetle
 from apps.oab.models import (
+    AssemblyCaller,
+    AssemblyKind,
+    AssemblyStatus,
     BoardDecision,
     BoardMeeting,
+    BoardMeetingAttendance,
     BookCertifier,
     ComplianceItem,
     ComplianceJustification,
@@ -43,6 +50,7 @@ from apps.oab.models import (
     EligibilityBar,
     GeneralAssembly,
     MeetingKind,
+    MeetingStatus,
     MembershipRole,
     MembershipSource,
     MembershipStatus,
@@ -53,17 +61,21 @@ from apps.oab.models import (
     SeatType,
     TermStatus,
 )
-from apps.oab.services import genel_kurul as gk_servisi
+from apps.oab.serializers import YkToplantisiSerializer
 from apps.oab.services import (
+    gelen_giden_evrak,
     gorev_bolumu,
     hesap_baglari,
+    kararlar,
     kisiler,
     kurullar,
     temsilciler,
     uyelik_gecisleri,
     uyelikler,
     uyum,
+    yk_toplantilari,
 )
+from apps.oab.services import genel_kurul as gk_servisi
 from apps.oab.tests import genel_kurul_ortak as gko
 from apps.oab.tests import uyelik_ortak as o
 from apps.oab.tests.kurallar import paket_ortak
@@ -600,7 +612,7 @@ def test_gorev_bolumu_8_gun_uyari() -> None:
 
 
 def _yedegi_cagrilmis_kurul(donem: Any) -> list[OrganMembership]:
-    """Bir asıl 01.11.2026'da istifa eder, birinci yedek 02.11.2026'da çağrılır (karar bağı F3'e dek
+    """Bir asıl 01.11.2026'da istifa eder, birinci yedek 02.11.2026'da çağrılır (karar bağı
     yok: gerekçeyle)."""
     uyeler = o.yk_kurulu(donem, yedek=1)
     uyelik_gecisleri.uyeligi_dusur(uyeler[0], drop_kind="ISTIFA", end_date=date(2026, 11, 1))
@@ -631,9 +643,12 @@ def test_yedek_cagrisindan_sonra_7_gun(gun: date, uyari: bool) -> None:
 
 
 @pytest.mark.kural_davranis(f"{YK}.gorev_bolumu_gun")
-def test_bilesim_degismeden_gorev_degisimi_sureye_bagli_degil() -> None:
+def test_bilesim_degismeden_gorev_degisimi_sureye_bagli_degil(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """md. 12/3 süreyi yalnız seçimden ve yedek çağrısından sonraki görev bölümüne koyar: kurulun
     bileşimi değişmeden yapılan dönem içi görev değişimi gerekçe istemez, süre satırı açmaz."""
+    o.bugunu_sabitle(monkeypatch, date(2027, 6, 1))
     donem = o.donem()
     uyeler = o.yk_kurulu(donem)  # 15.10.2026
     o.yk_gorev_bolumu(donem, {"BASKAN": uyeler[0]}, gun=date(2026, 10, 20))
@@ -718,8 +733,7 @@ def test_gorev_bolumu_ucu_gerekce_akisi() -> None:
     assert (toplanti.kind, toplanti.status) == (MeetingKind.GOREV_BOLUMU, "YAPILDI")
     assert toplanti.attendances.count() == 5
     assert _toplanti_satirlari(toplanti, f"{YK}.gorev_bolumu_gun")[0].kind == ComplianceKind.SAPMA
-    # Uç bu dönemde yalnız sekreterindir (tasarım §7.2 "Kim"): dönem genel kurulla açılmadığı için
-    # program yöneticisinin ilk görev bölümü payı (S7 (a)) yoktur; başkan hiç yazmaz.
+    # Sekreter seçildi: uç artık yalnız sekreterindir (tasarım §7.2 "Kim"); başkan hiç yazmaz.
     for rol in (AccountRole.YONETICI, AccountRole.BASKAN):
         with o.rol_olarak(rol):
             assert APIClient().post(yol, govde, format="json").status_code == 403
@@ -910,7 +924,7 @@ def test_gorev_suresi_bitiminde_uyari() -> None:
 
 
 def _yedek_karari(donem: Any, *, durum: str = DecisionStatus.KABUL_EDILDI) -> Any:
-    """Yedek çağırma kararı. Kabul F3'ün karar defteri akışındadır; burada ORM'le yazılır."""
+    """Yedek çağırma kararı. Kabulün akışı `test_kararlar`dadır; burada durum ORM'le yazılır."""
     toplanti = kurullar.toplanti_olustur(donem=donem, organ="YK", kind=MeetingKind.OLAGANUSTU)
     karar = kurullar.karar_taslagi_olustur(toplanti, kind=DecisionKind.YEDEK_CAGIRMA)
     if durum == DecisionStatus.IPTAL:
@@ -969,7 +983,7 @@ def test_sira_disi_cagri_gerekce_ister() -> None:
 
 @pytest.mark.kural_davranis(f"{YK}.yedek_cagirma")
 def test_karar_bagi_yoksa_uyari_ve_bag_dogrulanir() -> None:
-    """Karar bağı F3'e dek yoksa uyarı + gerekçedir (plan F1c kararları; Yönetmelik hükmü değildir):
+    """Karar bağı yoksa uyarı + gerekçedir (plan F3 U34; Yönetmelik hükmü değildir):
     ileti md. 13/6 atfı taşımaz, sıra doğruyken md. 13/6 satırı yazılmaz, gerekçe atıfsız akış
     satırındadır. Bağlanan karar yedek çağırma kararı, toplantısı yönetim kurulu toplantısı, dönemi
     yedeğin dönemi olmalı ve kabul edilmiş olmalıdır (sert, hesap bütünlüğü)."""
@@ -992,7 +1006,7 @@ def test_karar_bagi_yoksa_uyari_ve_bag_dogrulanir() -> None:
     with pytest.raises(ValueError, match="birlik döneminin kararı"):
         uyelik_gecisleri.yedek_cagir(uyeler[4], organ="YK", karar=baska_donem_karari)
     cagrilan = uyelik_gecisleri.yedek_cagir(
-        uyeler[4], organ="YK", gerekce=uyum.Gerekce(metin="Karar defteri ekranı henüz yok.")
+        uyeler[4], organ="YK", gerekce=uyum.Gerekce(metin="Uydurma: karar henüz alınmadı.")
     )
     assert _satirlar(cagrilan, f"{YK}.yedek_cagirma") == []
     (satir,) = _satirlar(cagrilan, uyelik_gecisleri.KARARSIZ_CAGRI_AKISI)
@@ -1324,7 +1338,7 @@ def test_noter_tasdiki_yoksa_gerekcesiz_reddedilir(makam: str, gun: date | None)
 @pytest.mark.kural_davranis(TASDIK)
 def test_noter_tasdiki_sapmasi_gerekceyle_kaydedilir_defter_basina_bir_gerekce() -> None:
     """Gerekçeyle kaydedilir; satır kural kimliği, paket ve revizyonla izde durur. Konu defterdir,
-    gerekçe defter başına birdir (O3): aynı defter yeniden denetlenince (F3'ün "deftere işlendi"
+    gerekçe defter başına birdir (O3): aynı defter yeniden denetlenince ("deftere işlendi"
     işareti) gerekçe yeniden sorulmaz; başka defter kendi gerekçesini ister."""
     donem = o.donem()
     defter = _defter(BookCertifier.IL_ILCE_MEM, TASDIK_GUNU)
@@ -1467,9 +1481,9 @@ def _yk_gorev_govdesi(
     }
 
 
-def _kadro_ilk_mi(donem: OabTerm) -> bool:
+def _kadro_sekretersiz_mi(donem: OabTerm) -> bool:
     veri = APIClient().get(f"/api/v1/oab/terms/{donem.pk}/roster/YK/").json()
-    return bool(veri["ilk_gorev_bolumu"])
+    return bool(veri["sekreter_gorevi_bos"])
 
 
 @pytest.mark.parametrize("ilk_yazan", [AccountRole.YONETICI, AccountRole.SEKRETER])
@@ -1479,7 +1493,8 @@ def test_s7_yeni_donemin_ilk_gorev_bolumunu_yonetici_de_yazar(ilk_yazan: Account
     hesap alamaz, önceki dönemin sekreteri yeniden seçilmemiş olabilir); sonraki görev bölümleri yalnız
     sekreterdedir. Uçta: ilkinde program yöneticisi ve sekreter 201, ikincisinde program yöneticisi
     403, sekreter 201; öteki roller her zaman 403 (ilkinde servis kapısı da `RolYetkisiz` verir).
-    Kadro okuması "ilk"i söyler (Organlar'ın düğmesi)."""
+    Kadro okuması sekreter görevinin boş olduğunu söyler (Organlar'ın düğmesi; ölçüt 23.12.2026'dan beri
+    budur, `gorev_bolumu` modül başlığı)."""
     kurul = gko.ikinci_toplantida_yapilmis_olagan()
     yk, _ = gko.kurullari_sec(kurul)
     yeni = gko.tamamla_ve_onayla(kurul).yeni_donem
@@ -1493,12 +1508,12 @@ def test_s7_yeni_donemin_ilk_gorev_bolumunu_yonetici_de_yazar(ilk_yazan: Account
         AccountRole.DENETLEME_KURULU,
         AccountRole.MUDUR,
     )
-    assert gorev_bolumu.yk_ilk_gorev_bolumu_mu(yeni) and _kadro_ilk_mi(yeni)
+    assert selectors.yk_sekreter_gorevi_bos_mu(yeni) and _kadro_sekretersiz_mi(yeni)
     for rol in digerleri:
         with o.rol_olarak(rol):
             yanit = APIClient().post(yol, ilk, format="json")
         assert yanit.status_code == 403, (rol, yanit.content)
-        # Servis kapısı uç kuralından bağımsızdır: "ilk" açıkken (program yöneticisi kolu ret sebebini
+        # Servis kapısı uç kuralından bağımsızdır: sekreter yokken (program yöneticisi kolu ret sebebini
         # örtmez) öteki roller servisten de geçemez (`gorev_bolumu.yk_gorev_bolumu_kapisi`).
         with pytest.raises(RolYetkisiz):
             o.yk_gorev_bolumu(
@@ -1508,7 +1523,7 @@ def test_s7_yeni_donemin_ilk_gorev_bolumunu_yonetici_de_yazar(ilk_yazan: Account
     with o.rol_olarak(ilk_yazan):
         yanit = APIClient().post(yol, ilk, format="json")
     assert yanit.status_code == 201, yanit.content
-    assert not gorev_bolumu.yk_ilk_gorev_bolumu_mu(yeni) and not _kadro_ilk_mi(yeni)
+    assert not selectors.yk_sekreter_gorevi_bos_mu(yeni) and not _kadro_sekretersiz_mi(yeni)
     for rol in (AccountRole.YONETICI, *digerleri):
         with o.rol_olarak(rol):
             yanit = APIClient().post(yol, ikinci, format="json")
@@ -1520,18 +1535,16 @@ def test_s7_yeni_donemin_ilk_gorev_bolumunu_yonetici_de_yazar(ilk_yazan: Account
     assert BoardMeeting.objects.filter(term=yeni).count() == 2
 
 
-def test_s7_ilk_olcutu_yalniz_genel_kurulla_acilan_donemde() -> None:
-    """S7 (a)'nın "ilk"i dardır (`gorev_bolumu.yk_ilk_gorev_bolumu_mu`): genel kurulla açılmamış dönemde
-    (geçiş kurulumunun dönemi) görev bölümü hiç yapılmamış olsa da program yöneticisi yazmaz, yalnız
-    sekreter yazar (F1c davranışı). Servis kapısı uçtan bağımsızdır: yazarsız ya da `SISTEM` bağlamı
-    da reddedilir (fail-closed)."""
+def test_sekreter_yokken_gecis_doneminde_yonetici_de_yazar() -> None:
+    """Kullanıcı kararı 23.12.2026: ölçüt dönemin nasıl açıldığı değil, sekreter görevinin boş
+    olmasıdır (`selectors.yk_sekreter_gorevi_bos_mu`). Geçiş kurulumunun döneminde de sekreter yokken
+    program yöneticisi yazar; sekretersiz görev bölümünden sonra yeniden yazabilir, sekreter
+    seçilince yazamaz. Servis kapısı uçtan bağımsızdır: yazarsız ya da `SISTEM` bağlamı reddedilir."""
     donem = o.donem()
+    assert not selectors.yk_sekreter_gorevi_bos_mu(donem)  # üyesi girilmemiş kurul
     uyeler = o.yk_kurulu(donem)
-    assert not gorev_bolumu.yk_ilk_gorev_bolumu_mu(donem) and not _kadro_ilk_mi(donem)
+    assert selectors.yk_sekreter_gorevi_bos_mu(donem) and _kadro_sekretersiz_mi(donem)
     yol = f"/api/v1/oab/terms/{donem.pk}/duty-assignment/yk/"
-    govde = _yk_gorev_govdesi(donem, {"baskan": uyeler[0]}, "2026-10-16")
-    yanit = APIClient().post(yol, govde, format="json")
-    assert yanit.status_code == 403, yanit.content
     for kim in (None, Yazar(hesap_id=None, rol=None)):
         with yazar_olarak(kim), pytest.raises(RolYetkisiz):
             gorev_bolumu.yk_gorev_bolumu(
@@ -1539,22 +1552,30 @@ def test_s7_ilk_olcutu_yalniz_genel_kurulla_acilan_donemde() -> None:
                 held_at=o.saat(date(2026, 10, 16)),
                 gorevler={"BASKAN": uyeler[0]},
                 katilim=[
-                    gorev_bolumu.KatilimSatiri(uyelik=u, present=True)
+                    kurullar.KatilimSatiri(uyelik=u, present=True)
                     for u in selectors.gorevdeki_asillar(donem, "YK")
                 ],
             )
     assert not BoardMeeting.objects.exists()
+    for gorevler, gun in (
+        ({"baskan": uyeler[0]}, "2026-10-16"),
+        ({"sekreter": uyeler[1]}, "2026-10-20"),
+    ):
+        yanit = APIClient().post(yol, _yk_gorev_govdesi(donem, gorevler, gun), format="json")
+        assert yanit.status_code == 201, yanit.content
+    assert not selectors.yk_sekreter_gorevi_bos_mu(donem) and not _kadro_sekretersiz_mi(donem)
+    sonraki = _yk_gorev_govdesi(donem, {"muhasip": uyeler[2]}, "2026-10-25")
+    assert APIClient().post(yol, sonraki, format="json").status_code == 403
     with o.rol_olarak(AccountRole.SEKRETER):
-        assert APIClient().post(yol, govde, format="json").status_code == 201
+        assert APIClient().post(yol, sonraki, format="json").status_code == 201
 
 
 def test_as108_olaganustu_secimden_sonraki_ilk_gorev_bolumunu_yonetici_de_yazar() -> None:
     """Kullanıcı kararı AS-108 (a) (12.12.2026): olağanüstü genel kurul yönetim kurulunu seçince (U27,
     md. 13/8) dönem değişmez, eski üyelikler sekreterinki dahil düşer, yeni üyeler görevsiz (`UYE`)
-    seçilir. Dönemde ilk görev bölümü yapılmış olsa da seçimin gününde ya da sonra görev bölümü
-    yapılmadıkça "ilk" yeniden açılır (`gorev_bolumu.yk_ilk_gorev_bolumu_mu`): program yöneticisi yeni
-    kurulun görev bölümünü yazar (servis ve uç 201), kadro okuması "ilk"i söyler. Yazıldıktan sonra
-    "ilk" kapanır: sonraki görev bölümünü program yöneticisi yazamaz (403), sekreter yazar."""
+    seçilir. Sekreter görevi boşaldığından (`selectors.yk_sekreter_gorevi_bos_mu`) program yöneticisi yeni
+    kurulun görev bölümünü yazar (servis ve uç 201), kadro okuması bunu söyler. Sekreter seçilince
+    yetki kapanır: sonraki görev bölümünü program yöneticisi yazamaz (403), sekreter yazar."""
     kurul = gko.ikinci_toplantida_yapilmis_olagan()
     yk, _ = gko.kurullari_sec(kurul)
     yeni = gko.tamamla_ve_onayla(kurul).yeni_donem
@@ -1564,7 +1585,7 @@ def test_as108_olaganustu_secimden_sonraki_ilk_gorev_bolumunu_yonetici_de_yazar(
         gun=date(2026, 11, 8),
         rol=AccountRole.YONETICI,
     )
-    assert not gorev_bolumu.yk_ilk_gorev_bolumu_mu(yeni)
+    assert not selectors.yk_sekreter_gorevi_bos_mu(yeni)
     olaganustu = gko.olaganustu_cagir(
         gko.planla(kind="OLAGANUSTU", birinci=gko.an(date(2026, 12, 10)))
     )
@@ -1574,8 +1595,7 @@ def test_as108_olaganustu_secimden_sonraki_ilk_gorev_bolumunu_yonetici_de_yazar(
     assert OabTerm.objects.get(pk=yeni.pk).status == TermStatus.ACIK
     assert OrganMembership.objects.get(pk=yk[1].pk).status == MembershipStatus.DUSTU
     assert {u.role for u in secilen} == {MembershipRole.UYE}
-    assert gorev_bolumu.son_olaganustu_secim_gunu(yeni) == date(2026, 12, 10)
-    assert gorev_bolumu.yk_ilk_gorev_bolumu_mu(yeni) and _kadro_ilk_mi(yeni)
+    assert selectors.yk_sekreter_gorevi_bos_mu(yeni) and _kadro_sekretersiz_mi(yeni)
     for rol in (AccountRole.BASKAN, AccountRole.MUHASIP, AccountRole.MUDUR):
         with pytest.raises(RolYetkisiz):
             o.yk_gorev_bolumu(
@@ -1589,7 +1609,7 @@ def test_as108_olaganustu_secimden_sonraki_ilk_gorev_bolumunu_yonetici_de_yazar(
     with o.rol_olarak(AccountRole.YONETICI):
         yanit = APIClient().post(yol, govde, format="json")
     assert yanit.status_code == 201, yanit.content
-    assert not gorev_bolumu.yk_ilk_gorev_bolumu_mu(yeni) and not _kadro_ilk_mi(yeni)
+    assert not selectors.yk_sekreter_gorevi_bos_mu(yeni) and not _kadro_sekretersiz_mi(yeni)
     assert OrganMembership.objects.get(pk=secilen[1].pk).role == MembershipRole.SEKRETER
     ikinci = _yk_gorev_govdesi(yeni, {"muhasip": secilen[2]}, "2026-12-20")
     with o.rol_olarak(AccountRole.YONETICI):
@@ -1601,9 +1621,10 @@ def test_as108_olaganustu_secimden_sonraki_ilk_gorev_bolumunu_yonetici_de_yazar(
     assert BoardMeeting.objects.filter(term=yeni, kind=MeetingKind.GOREV_BOLUMU).count() == 3
 
 
-def test_as108_sekreterin_dusmesi_ilki_acmaz() -> None:
-    """AS-108'in en dar yorumu: ölçüt yalnız olağanüstü seçimdir. Dönem içinde sekreterin düşmesi
-    (olağanüstü seçim olmadan) "ilk"i yeniden açmaz; görev bölümü sekreterde kalır (kılavuz)."""
+def test_sekreter_dusunce_gorev_bolumunu_yonetici_de_yazar() -> None:
+    """Kullanıcı kararı 23.12.2026 (AS-108'in "sekreterin düşmesi açmaz" sınırını kaldırır): dönem
+    içinde sekreter düşünce hesabı askıya alınır, yenisinin hesabı görev bölümünden önce açılmaz;
+    görev bölümünü program yöneticisi yazar. Sekreter seçilince yetki kapanır."""
     kurul = gko.ikinci_toplantida_yapilmis_olagan()
     yk, _ = gko.kurullari_sec(kurul)
     yeni = gko.tamamla_ve_onayla(kurul).yeni_donem
@@ -1613,13 +1634,17 @@ def test_as108_sekreterin_dusmesi_ilki_acmaz() -> None:
         gun=date(2026, 11, 8),
         rol=AccountRole.YONETICI,
     )
-    uyelik_gecisleri.uyeligi_dusur(yk[1], drop_kind=DropKind.ISTIFA, end_date=date(2026, 11, 20))
-    assert gorev_bolumu.son_olaganustu_secim_gunu(yeni) is None
-    assert not gorev_bolumu.yk_ilk_gorev_bolumu_mu(yeni) and not _kadro_ilk_mi(yeni)
     with pytest.raises(RolYetkisiz):
         o.yk_gorev_bolumu(
-            yeni, {"SEKRETER": yk[2]}, gun=date(2026, 11, 25), rol=AccountRole.YONETICI
+            yeni, {"MUHASIP": yk[2]}, gun=date(2026, 11, 15), rol=AccountRole.YONETICI
         )
+    uyelik_gecisleri.uyeligi_dusur(yk[1], drop_kind=DropKind.ISTIFA, end_date=date(2026, 11, 20))
+    assert selectors.yk_sekreter_gorevi_bos_mu(yeni) and _kadro_sekretersiz_mi(yeni)
+    for rol in (AccountRole.BASKAN, AccountRole.MUHASIP, AccountRole.MUDUR):
+        with pytest.raises(RolYetkisiz):
+            o.yk_gorev_bolumu(yeni, {"SEKRETER": yk[2]}, gun=date(2026, 11, 25), rol=rol)
+    o.yk_gorev_bolumu(yeni, {"SEKRETER": yk[2]}, gun=date(2026, 11, 25), rol=AccountRole.YONETICI)
+    assert not selectors.yk_sekreter_gorevi_bos_mu(yeni) and not _kadro_sekretersiz_mi(yeni)
 
 
 def _olaganustu_secimi(yeni: OabTerm) -> tuple[GeneralAssembly, list[OrganMembership]]:
@@ -1675,7 +1700,7 @@ def test_as14_olaganustu_secimin_iptalinde_eski_yk_geri_gelir() -> None:
         "hesap": str(baskan_hesabi.pk),
         "rol": "baskan",
     } in hesap_baglari.hesap_onerileri()
-    assert not gorev_bolumu.yk_ilk_gorev_bolumu_mu(yeni)
+    assert not selectors.yk_sekreter_gorevi_bos_mu(yeni)
 
 
 def test_as14_gorev_bolumunden_sonra_olaganustu_secim_iptal_edilmez() -> None:
@@ -1713,3 +1738,778 @@ def _hesap_ac(rol: str, uyelik: OrganMembership) -> Account:
         temp_password=GECICI_PAROLA,
         uyelik=uyelik.pk,
     )
+
+
+# ---------------------------------------------------------------------------
+# F3a-2: toplantı yeter sayısı ve durum makinesi (md. 13/3)
+# ---------------------------------------------------------------------------
+def _satir(uyelik: OrganMembership, isaret: str) -> kurullar.KatilimSatiri:
+    """`+` katıldı, `o` özürlü, `-` özürsüz."""
+    return kurullar.KatilimSatiri(uyelik=uyelik, present=isaret == "+", excused=isaret == "o")
+
+
+def _planli(donem: OabTerm, gun: date, *, organ: str = "YK") -> BoardMeeting:
+    return kurullar.toplanti_olustur(
+        donem=donem, organ=organ, kind=MeetingKind.AYLIK, scheduled_at=o.saat(gun)
+    )
+
+
+def _toplanti(donem: OabTerm, gun: date, uyeler: list[OrganMembership], isaretler: str) -> Any:
+    """Sonucu yazılmış yönetim kurulu toplantısı: katılan dörtse yapıldı, azsa yeter sayı yok."""
+    toplanti = _planli(donem, gun)
+    kurullar.katilim_toplu_yaz(
+        toplanti, [_satir(u, i) for u, i in zip(uyeler, isaretler, strict=True)]
+    )
+    yaz = (
+        kurullar.toplanti_yapildi if isaretler.count("+") >= 4 else kurullar.toplanti_yeter_sayi_yok
+    )
+    return yaz(toplanti, held_at=o.saat(gun))
+
+
+@pytest.mark.kural_davranis(f"{YK}.toplanti_yeter_sayi")
+def test_3_katilimla_karar_girilemez() -> None:
+    """Üç katılımla toplantı yapıldı olmaz (sert); yeter sayı yok olarak kaydedilir, taslakları iptal
+    olur ve yeni karar taslağı yazılmaz."""
+    donem = o.donem()
+    uyeler = o.yk_kurulu(donem)
+    gun = date(2026, 11, 3)
+    toplanti = _planli(donem, gun)
+    taslak = kurullar.karar_taslagi_olustur(toplanti, kind=DecisionKind.YEDEK_CAGIRMA)
+    kurullar.katilim_toplu_yaz(
+        toplanti, [_satir(u, i) for u, i in zip(uyeler, "+++-o", strict=True)]
+    )
+    with pytest.raises(KuralSert, match="en az dört üyenin katılımıyla"):
+        kurullar.toplanti_yapildi(toplanti, held_at=o.saat(gun))
+    toplanti.refresh_from_db()
+    assert (toplanti.status, toplanti.held_at) == (MeetingStatus.PLANLANDI, None)
+
+    sonuc = kurullar.toplanti_yeter_sayi_yok(toplanti, held_at=o.saat(gun))
+    assert sonuc.status == MeetingStatus.YETER_SAYI_YOK
+    taslak.refresh_from_db()
+    assert taslak.status == DecisionStatus.IPTAL
+    with pytest.raises(ValueError, match="karar taslağı yazılmaz"):
+        kurullar.karar_taslagi_olustur(toplanti, kind=DecisionKind.YEDEK_CAGIRMA)
+
+
+@pytest.mark.kural_davranis(f"{YK}.karar_yeter_sayi")
+def test_2_kabul_oyuyla_karar_alinmadi() -> None:
+    """İki kabul oyuyla kabul yazılmaz (sert, md. 13/3); ileti sakat karar yolunu gösterir (U6), karar
+    taslak kalır; ret yazılır."""
+    donem = o.donem()
+    toplanti = _toplanti(donem, date(2026, 11, 3), o.yk_kurulu(donem), "++++o")
+    karar = kurullar.karar_taslagi_olustur(toplanti, kind=DecisionKind.OLAGAN)
+    with pytest.raises(KuralSert) as hata:
+        kararlar.karar_sonucu_yaz(
+            karar, status=DecisionStatus.KABUL_EDILDI, votes_for=2, votes_against=1
+        )
+    assert "md. 13/3" in str(hata.value.detail)
+    assert "defterde sakat karar olarak girilir" in str(hata.value.detail)
+    karar.refresh_from_db()
+    assert (karar.status, karar.votes_for) == (DecisionStatus.TASLAK, None)
+    sonuc = kararlar.karar_sonucu_yaz(
+        karar, status=DecisionStatus.REDDEDILDI, votes_for=2, votes_against=1
+    )
+    assert sonuc.status == DecisionStatus.REDDEDILDI
+
+
+@pytest.mark.kural_davranis(f"{YK}.karar_yeter_sayi")
+def test_3_kabul_oyuyla_karar_alindi() -> None:
+    """Üç kabul oyu yeter (md. 13/3); uyum satırı yazılmaz."""
+    donem = o.donem()
+    toplanti = _toplanti(donem, date(2026, 11, 3), o.yk_kurulu(donem), "++++o")
+    karar = kurullar.karar_taslagi_olustur(toplanti, kind=DecisionKind.OLAGAN)
+    sonuc = kararlar.karar_sonucu_yaz(
+        karar, status=DecisionStatus.KABUL_EDILDI, votes_for=3, votes_against=1
+    )
+    assert (sonuc.status, sonuc.decision_date) == (
+        DecisionStatus.KABUL_EDILDI,
+        date(2026, 11, 3),
+    )
+    assert not ComplianceItem.objects.filter(rule_id=f"{YK}.karar_yeter_sayi").exists()
+
+
+@pytest.mark.kural_davranis(TASDIK)
+def test_deftere_islemede_tasdik_yeniden_denetlenir() -> None:
+    """Deftere işleme defterin noter tasdikini yeniden denetler (md. 23/2): tasdiksiz defterde gerekçesiz
+    geçmez; gerekçe defter başına birdir, ikinci kararda yeniden sorulmaz."""
+    donem = o.donem()
+    toplanti = _toplanti(donem, date(2026, 11, 3), o.yk_kurulu(donem), "+++++")
+    ilk, ikinci = (
+        kararlar.karar_sonucu_yaz(
+            kurullar.karar_taslagi_olustur(
+                toplanti, kind=DecisionKind.OLAGAN, text="Uydurma karar metni."
+            ),
+            status=DecisionStatus.KABUL_EDILDI,
+            votes_for=5,
+            votes_against=0,
+        )
+        for _ in range(2)
+    )
+    defter = _defter()
+    with o.rol_olarak(AccountRole.SEKRETER):
+        with pytest.raises(GerekceGerekli, match="md. 23/2"):
+            kararlar.deftere_isle(ilk, decision_no=8, page_no=3)
+        ilk.refresh_from_db()
+        assert ilk.status == DecisionStatus.KABUL_EDILDI and _tasdik_satirlari(defter) == []
+        kararlar.deftere_isle(
+            ilk, decision_no=8, page_no=3, gerekce=uyum.Gerekce(metin="Uydurma gerekçe.")
+        )
+        kararlar.deftere_isle(ikinci, decision_no=9, page_no=4)
+    (satir,) = _tasdik_satirlari(defter)
+    assert satir.kind == ComplianceKind.SAPMA and satir.term_id == donem.pk
+
+
+MEM_TASDIKI = "defter.mem_tasdiki"
+
+
+@pytest.mark.kural_davranis(MEM_TASDIKI)
+def test_mem_tasdiki_olmayan_defter_uyari() -> None:
+    """Karar defteri dışındaki defterin il/ilçe millî eğitim müdürlüğü tasdiki yoksa (noter tasdiki de
+    yetmez) kayıt gerekçe ister (md. 23/2; S6 (a)); evrak kaydında yeniden sorulmaz. Tasdikli defter
+    uyarısızdır."""
+    donem = o.donem()
+    with o.rol_olarak(AccountRole.SEKRETER):
+        for makam, gun in (("", None), (BookCertifier.NOTER, TASDIK_GUNU)):
+            with pytest.raises(GerekceGerekli, match="md. 23/2"):
+                gelen_giden_evrak.evrak_defteri_olustur(certified_by=makam, certified_on=gun)
+        assert not OfficialBook.objects.exists()
+        defter = gelen_giden_evrak.evrak_defteri_olustur(
+            gerekce=uyum.Gerekce(metin="Uydurma gerekçe.")
+        )
+        gelen_giden_evrak.evrak_kaydet(direction="GELEN", tarih=date(2026, 11, 3), defter=defter)
+        (satir,) = ComplianceItem.objects.filter(rule_id=MEM_TASDIKI)
+        assert (satir.kind, satir.term_id) == (ComplianceKind.SAPMA, donem.pk)
+        assert satir.subject_id == str(defter.pk)
+        gelen_giden_evrak.evrak_defteri_olustur(
+            certified_by=BookCertifier.IL_ILCE_MEM, certified_on=TASDIK_GUNU
+        )
+    assert ComplianceItem.objects.filter(rule_id=MEM_TASDIKI).count() == 1
+
+
+@pytest.mark.kural_davranis(f"{YK}.toplanti_yeter_sayi")
+def test_4_katilimla_toplanti_gecerli() -> None:
+    """Dört katılım yeter; çağrılmış yedek asıl sayılır; yeter sayı varken "yok" yazılamaz."""
+    donem = o.donem()
+    *asillar, yedek = o.yk_kurulu(donem, asil=4, yedek=1)
+    cagrilan = uyelik_gecisleri.yedek_cagir(
+        yedek, organ="YK", promoted_on=date(2026, 11, 2), gerekce=uyum.Gerekce(metin="Uydurma.")
+    )
+    gun = date(2026, 11, 3)
+    toplanti = _planli(donem, gun)
+    kurullar.katilim_toplu_yaz(
+        toplanti, [_satir(u, i) for u, i in zip([*asillar, cagrilan], "+++-+", strict=True)]
+    )
+    with pytest.raises(ValueError, match="yeter sayısı sağlanmış"):
+        kurullar.toplanti_yeter_sayi_yok(toplanti, held_at=o.saat(gun))
+    assert kurullar.toplanti_yapildi(toplanti, held_at=o.saat(gun)).status == MeetingStatus.YAPILDI
+
+
+@pytest.mark.kural_davranis(f"{YK}.toplanti_yeter_sayi")
+def test_gorev_bolumu_toplantisinda_da_yeter_sayi_aranir() -> None:
+    donem = o.donem()
+    uyeler = o.yk_kurulu(donem)
+    with o.rol_olarak(AccountRole.SEKRETER), pytest.raises(KuralSert):
+        gorev_bolumu.yk_gorev_bolumu(
+            term=donem,
+            held_at=o.saat(date(2026, 10, 17)),
+            gorevler={MembershipRole.BASKAN: uyeler[0]},
+            katilim=[_satir(u, i) for u, i in zip(uyeler, "+++--", strict=True)],
+        )
+    assert not BoardMeeting.objects.exists()
+
+
+def test_dk_toplantisinda_yk_yeter_sayisi_aranmaz() -> None:
+    """md. 13/3 yönetim kurulunundur."""
+    donem = o.donem()
+    uyeler = o.dk_kurulu(donem)
+    gun = date(2026, 11, 3)
+    toplanti = _planli(donem, gun, organ="DK")
+    kurullar.katilim_toplu_yaz(toplanti, [_satir(u, "+") for u in uyeler])
+    with pytest.raises(ValueError, match="yalnız yönetim kurulu"):
+        kurullar.toplanti_yeter_sayi_yok(toplanti, held_at=o.saat(gun))
+    assert kurullar.toplanti_yapildi(toplanti, held_at=o.saat(gun)).status == MeetingStatus.YAPILDI
+
+
+def test_eksik_katilim_satiriyla_sonuc_yazilmaz() -> None:
+    """Kullanıcı kararı S5: iki sonuçta da görevdeki her asılın satırı zorunludur."""
+    donem = o.donem()
+    uyeler = o.yk_kurulu(donem)
+    toplanti = _planli(donem, date(2026, 11, 3))
+    kurullar.katilim_toplu_yaz(toplanti, [_satir(u, "+") for u in uyeler[:4]])
+    for yaz in (kurullar.toplanti_yapildi, kurullar.toplanti_yeter_sayi_yok):
+        with pytest.raises(ValueError, match="katılım satırı"):
+            yaz(toplanti, held_at=o.saat(date(2026, 11, 3)))
+
+
+def test_katilim_kadrosu_toplanti_gunununudur() -> None:
+    """Sonradan girilen toplantıda sonradan düşen üyenin satırı istenir, sonradan çağrılan yedeğinki
+    yazılmaz."""
+    donem = o.donem()
+    *asillar, yedek = o.yk_kurulu(donem, asil=5, yedek=1)
+    uyelik_gecisleri.uyeligi_dusur(asillar[4], drop_kind="ISTIFA", end_date=date(2026, 11, 20))
+    cagrilan = uyelik_gecisleri.yedek_cagir(
+        yedek, organ="YK", promoted_on=date(2026, 11, 21), gerekce=uyum.Gerekce(metin="Uydurma.")
+    )
+    gun = date(2026, 11, 3)
+    toplanti = _planli(donem, gun)
+    with pytest.raises(ValueError, match="toplantı günü görevde"):
+        kurullar.katilim_toplu_yaz(toplanti, [_satir(cagrilan, "+")])
+    kurullar.katilim_toplu_yaz(toplanti, [_satir(u, "+") for u in asillar[:4]])
+    with pytest.raises(ValueError, match="katılım satırı"):
+        kurullar.toplanti_yapildi(toplanti, held_at=o.saat(gun))
+    kurullar.katilim_toplu_yaz(toplanti, [_satir(asillar[4], "-")])
+    kurullar.toplanti_yapildi(toplanti, held_at=o.saat(gun))
+
+
+@pytest.mark.kural_davranis(f"{YK}.toplanti_yeter_sayi")
+def test_planlanandan_baska_gun_yapilan_toplanti_o_gunun_kadrosuyla_sayilir() -> None:
+    """Toplantı 03.11 için planlandı, 17.11'de yapıldı; arada bir üye düştü, bir yedek çağrıldı. Düşenin
+    planlanan güne göre yazılmış "katıldı" satırı sayılmaz; yedeğin satırı toplantının günüyle yazılır."""
+    donem = o.donem()
+    *asillar, yedek = o.yk_kurulu(donem, asil=5, yedek=1)
+    toplanti = _planli(donem, date(2026, 11, 3))
+    kurullar.katilim_toplu_yaz(
+        toplanti, [_satir(u, i) for u, i in zip(asillar, "+++-+", strict=True)]
+    )
+    uyelik_gecisleri.uyeligi_dusur(asillar[4], drop_kind="ISTIFA", end_date=date(2026, 11, 10))
+    cagrilan = uyelik_gecisleri.yedek_cagir(
+        yedek, organ="YK", promoted_on=date(2026, 11, 12), gerekce=uyum.Gerekce(metin="Uydurma.")
+    )
+    gun = date(2026, 11, 17)
+    with pytest.raises(ValueError, match="toplantı günü görevde"):
+        kurullar.katilim_toplu_yaz(toplanti, [_satir(cagrilan, "-")])
+    kurullar.katilim_toplu_yaz(toplanti, [_satir(cagrilan, "-")], gun=gun)
+    with pytest.raises(KuralSert):
+        kurullar.toplanti_yapildi(toplanti, held_at=o.saat(gun))
+    kurullar.katilim_toplu_yaz(toplanti, [_satir(cagrilan, "+")], gun=gun)
+    with pytest.raises(ValueError, match="yeter sayısı sağlanmış"):
+        kurullar.toplanti_yeter_sayi_yok(toplanti, held_at=o.saat(gun))
+    kurullar.toplanti_yapildi(toplanti, held_at=o.saat(gun))
+
+
+def test_toplanti_gunu_cagrilan_yedegin_satiri_aranmaz() -> None:
+    donem = o.donem()
+    *asillar, yedek = o.yk_kurulu(donem, asil=4, yedek=1)
+    gun = date(2026, 11, 3)
+    uyelik_gecisleri.yedek_cagir(
+        yedek, organ="YK", promoted_on=gun, gerekce=uyum.Gerekce(metin="Uydurma.")
+    )
+    toplanti = _planli(donem, gun)
+    kurullar.katilim_toplu_yaz(toplanti, [_satir(u, "+") for u in asillar])
+    kurullar.toplanti_yapildi(toplanti, held_at=o.saat(gun))
+
+
+@pytest.mark.kural_davranis(f"{YK}.toplanti_yeter_sayi")
+def test_ayni_gun_dusen_ve_yerine_cagrilan_tek_koltuktur() -> None:
+    """17.11'de C düştü, yerine Y çağrıldı; ikisi de "katıldı" yazılsa da koltuk bir kez sayılır."""
+    donem = o.donem()
+    *asillar, yedek = o.yk_kurulu(donem, asil=5, yedek=1)
+    gun = date(2026, 11, 17)
+    uyelik_gecisleri.uyeligi_dusur(asillar[2], drop_kind="ISTIFA", end_date=gun)
+    cagrilan = uyelik_gecisleri.yedek_cagir(
+        yedek, organ="YK", promoted_on=gun, gerekce=uyum.Gerekce(metin="Uydurma.")
+    )
+    toplanti = _planli(donem, gun)
+    kurullar.katilim_toplu_yaz(
+        toplanti, [_satir(u, i) for u, i in zip([*asillar, cagrilan], "+++--+", strict=True)]
+    )
+    with pytest.raises(KuralSert):
+        kurullar.toplanti_yapildi(toplanti, held_at=o.saat(gun))
+    kurullar.toplanti_yeter_sayi_yok(toplanti, held_at=o.saat(gun))
+
+
+def test_oylarin_ust_siniri_ekrana_koltuk_sayisiyla_gider() -> None:
+    """Aynı gün düşen ve çağrılan üyenin ikisi de katıldıysa ekrandaki "katıldı" sayısı da oyların üst
+    sınırıdır (`katilan`); oyları girilecek taslak yokken sayılmaz."""
+    donem = o.donem()
+    *asillar, yedek = o.yk_kurulu(donem, asil=5, yedek=1)
+    gun = date(2026, 11, 17)
+    uyelik_gecisleri.uyeligi_dusur(asillar[2], drop_kind="ISTIFA", end_date=gun)
+    cagrilan = uyelik_gecisleri.yedek_cagir(
+        yedek, organ="YK", promoted_on=gun, gerekce=uyum.Gerekce(metin="Uydurma.")
+    )
+    toplanti = _planli(donem, gun)
+    kurullar.katilim_toplu_yaz(
+        toplanti, [_satir(u, i) for u, i in zip([*asillar, cagrilan], "+++++-", strict=True)]
+    )
+    kurullar.katilim_toplu_yaz(toplanti, [_satir(cagrilan, "+")])
+    kurullar.toplanti_yapildi(toplanti, held_at=o.saat(gun))
+    toplanti.refresh_from_db()
+    assert YkToplantisiSerializer(toplanti).data["katilan"] is None
+    kurullar.karar_taslagi_olustur(toplanti, kind="OLAGAN")
+    assert toplanti.attendances.filter(present=True).count() == 6
+    assert YkToplantisiSerializer(toplanti).data["katilan"] == 5
+
+
+def test_olaganustu_secim_gunu_onceki_kurulun_toplantisi_kaydedilir() -> None:
+    """Sabah önceki kurul toplandı, aynı gün olağanüstü genel kurul yeni kurulu seçti: sonuç önceki
+    kurulun satırlarıyla yazılır, yeni üyenin serisine girmez. İki kadro da tam değilse yazılmaz."""
+    donem = o.donem()
+    eskiler = o.yk_kurulu(donem)
+    gun = _GUNLER[0]
+    OrganMembership.objects.filter(pk__in=[u.pk for u in eskiler]).update(
+        status=MembershipStatus.DUSTU, drop_kind=DropKind.OLAGANUSTU_GK_SECIMI, end_date=gun
+    )
+    yeniler = o.yk_kurulu(donem)
+    OrganMembership.objects.filter(pk__in=[u.pk for u in yeniler]).update(start_date=gun)
+    toplanti = _planli(donem, gun)
+    kurullar.katilim_toplu_yaz(toplanti, [_satir(u, "+") for u in eskiler[:4]])
+    with pytest.raises(ValueError, match="katılım satırı"):
+        kurullar.toplanti_yapildi(toplanti, held_at=o.saat(gun))
+    kurullar.katilim_toplu_yaz(toplanti, [_satir(eskiler[4], "-")])
+    kurullar.toplanti_yapildi(toplanti, held_at=o.saat(gun))
+    for sonraki in _GUNLER[1:3]:
+        _toplanti(donem, sonraki, yeniler, "++++-")
+    yeniler[4].refresh_from_db()
+    metinler = [oneri.metin for oneri in uyelik_gecisleri.oneriler(yeniler[4])]
+    assert uyelik_gecisleri.DEVAMSIZLIK_EKSIK_KATILIM not in metinler
+    assert _dusme_onerileri(yeniler[4]) == []
+
+
+def test_donem_disi_toplanti_gerekce_ister() -> None:
+    """Dönemi bitmiş kurula sonraki bir günün toplantısı gerekçesiz yazılmaz."""
+    donem = o.donem()
+    uyeler = o.yk_kurulu(donem)
+    OabTerm.objects.filter(pk=donem.pk).update(
+        status=TermStatus.KAPANISTA, end_date=date(2026, 11, 2)
+    )
+    gun = date(2026, 11, 3)
+    toplanti = _planli(donem, gun)
+    kurullar.katilim_toplu_yaz(toplanti, [_satir(u, "+") for u in uyeler])
+    with pytest.raises(GerekceGerekli):
+        kurullar.toplanti_yapildi(toplanti, held_at=o.saat(gun))
+    kurullar.toplanti_yapildi(toplanti, held_at=o.saat(gun), gerekce=uyum.Gerekce(metin="Uydurma."))
+    assert ComplianceItem.objects.filter(rule_id=kurullar.DONEM_DISI_TOPLANTI_AKISI).exists()
+
+
+def test_gorevde_asil_yokken_sonuc_yazilmaz() -> None:
+    donem = o.donem()
+    o.yk_kurulu(donem)
+    toplanti = _planli(donem, date(2026, 10, 12))  # seçilme 15.10.2026
+    with pytest.raises(ValueError, match="görevde asıl üyesi yok"):
+        kurullar.toplanti_yeter_sayi_yok(toplanti, held_at=o.saat(date(2026, 10, 12)))
+
+
+def test_toplanti_durum_makinesi() -> None:
+    """Son durumdan çıkış yok (model koruması); iptal gerekçe ister ve taslakları iptal eder."""
+    donem = o.donem()
+    uyeler = o.yk_kurulu(donem)
+    yapilan = _toplanti(donem, date(2026, 11, 3), uyeler, "+++++")
+    yapilan.status = MeetingStatus.IPTAL
+    with pytest.raises(ValueError, match="bu duruma geçirilemez"):
+        yapilan.save(update_fields=["status"])
+    with pytest.raises(ValueError, match="planlanmış olarak açılır"):
+        BoardMeeting.objects.create(
+            term=donem, organ="YK", meeting_no=90, kind="AYLIK", status=MeetingStatus.IPTAL
+        )
+    planli = _planli(donem, date(2026, 12, 1))
+    taslak = kurullar.karar_taslagi_olustur(planli, kind=DecisionKind.YEDEK_CAGIRMA)
+    with pytest.raises(ValueError, match="iptal gerekçesi"):
+        kurullar.toplanti_iptal_et(planli, cancel_reason="  ")
+    iptal = kurullar.toplanti_iptal_et(planli, cancel_reason=" Uydurma neden. ")
+    assert (iptal.status, iptal.cancel_reason) == (MeetingStatus.IPTAL, "Uydurma neden.")
+    taslak.refresh_from_db()
+    assert taslak.status == DecisionStatus.IPTAL
+    iz_satiri = AuditTrail.objects.filter(model="oab.BoardMeeting").order_by("-seq")[0]
+    assert iz_satiri.action == "DURUM" and "cancel_reason" not in (iz_satiri.values or {})
+    with pytest.raises(ValueError):
+        kurullar.katilim_toplu_yaz(iptal, [_satir(uyeler[0], "+")])
+
+
+def test_ileri_tarihli_sonuc_gerekce_ister(monkeypatch: pytest.MonkeyPatch) -> None:
+    donem = o.donem()
+    uyeler = o.yk_kurulu(donem)
+    gun = date(2026, 11, 3)
+    o.bugunu_sabitle(monkeypatch, date(2026, 11, 2))
+    toplanti = _planli(donem, gun)
+    kurullar.katilim_toplu_yaz(toplanti, [_satir(u, "+") for u in uyeler])
+    with pytest.raises(GerekceGerekli):
+        kurullar.toplanti_yapildi(toplanti, held_at=o.saat(gun))
+    kurullar.toplanti_yapildi(toplanti, held_at=o.saat(gun), gerekce=uyum.Gerekce(metin="Uydurma."))
+    assert ComplianceItem.objects.filter(rule_id=kurullar.ILERI_TARIHLI_TOPLANTI_AKISI).count() == 1
+
+
+def test_katilim_duzeltmesi_sonucu_degistiremez() -> None:
+    """Sonucu yazılmış toplantıda satır düzeltilir; yeter sayı sonucunu değiştiren düzeltmenin hiçbir
+    satırı yazılmaz."""
+    donem = o.donem()
+    uyeler = o.yk_kurulu(donem)
+    toplanti = _toplanti(donem, date(2026, 11, 3), uyeler, "++++-")
+    kurullar.katilim_toplu_yaz(toplanti, [_satir(uyeler[4], "o")])
+    assert BoardMeetingAttendance.objects.get(membership=uyeler[4]).excused
+    with pytest.raises(ValueError, match="yeter sayı sonucunu değiştirir"):
+        kurullar.katilim_toplu_yaz(toplanti, [_satir(uyeler[0], "-")])
+    assert BoardMeetingAttendance.objects.get(membership=uyeler[0]).present
+
+
+def test_ileri_tarihli_gorev_bolumu_gerekce_ister(monkeypatch: pytest.MonkeyPatch) -> None:
+    donem = o.donem()
+    uyeler = o.yk_kurulu(donem)
+    o.bugunu_sabitle(monkeypatch, date(2026, 10, 16))
+
+    def kaydet(gerekce: uyum.Gerekce | None = None) -> None:
+        with o.rol_olarak(AccountRole.SEKRETER):
+            gorev_bolumu.yk_gorev_bolumu(
+                term=donem,
+                held_at=o.saat(date(2026, 10, 17)),
+                gorevler={MembershipRole.BASKAN: uyeler[0]},
+                katilim=[_satir(u, "+") for u in uyeler],
+                gerekce=gerekce,
+            )
+
+    with pytest.raises(GerekceGerekli):
+        kaydet()
+    assert not BoardMeeting.objects.exists()
+    kaydet(uyum.Gerekce(metin="Uydurma."))
+
+
+# ---------------------------------------------------------------------------
+# F3a-2: devamsızlık (md. 13/6)
+# ---------------------------------------------------------------------------
+_GUNLER = [date(2026, 11, 3), date(2026, 11, 17), date(2026, 12, 1), date(2026, 12, 15)]
+
+
+def _seri(donem: OabTerm, uyeler: list[OrganMembership], isaretler: str) -> None:
+    """Beşinci üyenin sırayla katılımları; öteki dördü katıldı."""
+    for gun, isaret in zip(_GUNLER, isaretler, strict=False):
+        _toplanti(donem, gun, uyeler, "++++" + isaret)
+
+
+def _dusme_onerileri(uyelik: OrganMembership) -> list[uyelik_gecisleri.Oneri]:
+    uyelik.refresh_from_db()
+    return [
+        oneri
+        for oneri in uyelik_gecisleri.oneriler(uyelik)
+        if oneri.drop_kind == DropKind.DEVAMSIZLIK
+    ]
+
+
+@pytest.mark.kural_davranis(f"{YK}.devamsizlik_siniri")
+def test_ust_uste_3_ozursuz_dusme_onerisi() -> None:
+    """Öneri üçüncüde çıkar, kendiliğinden düşürmez; dördüncüde de gün üçüncü toplantınınkidir. Onay
+    gerekçesizdir ve hesabı askıya alan düşme yolundan geçer. Yeter sayısız toplantı da sayılır (U35)."""
+    donem = o.donem()
+    uyeler = o.yk_kurulu(donem)
+    hedef = uyeler[4]
+    _toplanti(donem, _GUNLER[0], uyeler, "++++-")
+    _toplanti(donem, _GUNLER[1], uyeler, "+++o-")
+    assert _dusme_onerileri(hedef) == []
+    _toplanti(donem, _GUNLER[2], uyeler, "++++-")
+    (oneri,) = _dusme_onerileri(hedef)
+    assert (oneri.tur, oneri.gun) == ("DUSURME", _GUNLER[2])
+    assert "üst üste 3 toplantıya katılmadı" in oneri.metin and "md. 13/6" in oneri.metin
+    assert hedef.status == MembershipStatus.SECILDI
+    _toplanti(donem, _GUNLER[3], uyeler, "++++-")
+    (oneri,) = _dusme_onerileri(hedef)
+    assert oneri.gun == _GUNLER[2]
+    dusen = uyelik_gecisleri.uyeligi_dusur(
+        hedef, drop_kind=DropKind.DEVAMSIZLIK, end_date=oneri.gun
+    )
+    assert (dusen.status, dusen.end_date) == (MembershipStatus.DUSTU, _GUNLER[2])
+    assert not ComplianceItem.objects.filter(rule_id=uyelik_gecisleri.DEVAMSIZLIK_AKISI).exists()
+
+
+@pytest.mark.kural_davranis(f"{YK}.devamsizlik_siniri")
+def test_ozurlu_devamsizlik_saymaz() -> None:
+    donem = o.donem()
+    uyeler = o.yk_kurulu(donem)
+    _seri(donem, uyeler, "--o-")
+    assert _dusme_onerileri(uyeler[4]) == []
+
+
+@pytest.mark.kural_davranis(f"{YK}.devamsizlik_siniri")
+def test_araya_katilim_seriyi_bozar() -> None:
+    donem = o.donem()
+    uyeler = o.yk_kurulu(donem)
+    _seri(donem, uyeler, "--+-")
+    assert _dusme_onerileri(uyeler[4]) == []
+
+
+@pytest.mark.kural_davranis(f"{YK}.devamsizlik_siniri")
+def test_sinirdan_sonraki_katilim_oneriyi_kaldirmaz() -> None:
+    """md. 13/6: görev üçüncü toplantıda sona erer; onaylanmamış öneri sonraki katılımla silinmez."""
+    donem = o.donem()
+    uyeler = o.yk_kurulu(donem)
+    _seri(donem, uyeler, "---+")
+    (oneri,) = _dusme_onerileri(uyeler[4])
+    assert oneri.gun == _GUNLER[2]
+
+
+@pytest.mark.kural_davranis(f"{YK}.devamsizlik_siniri")
+def test_devamsizlikla_dusme_gunu_ucuncu_toplantinindir() -> None:
+    """Gün verilmezse üçüncü toplantının günü yazılır; başka gün gerekçe ister."""
+    donem = o.donem()
+    uyeler = o.yk_kurulu(donem)
+    _seri(donem, uyeler, "---")
+    for gun in (date(2026, 11, 5), date(2026, 12, 20)):
+        with pytest.raises(GerekceGerekli):
+            uyelik_gecisleri.uyeligi_dusur(uyeler[4], drop_kind=DropKind.DEVAMSIZLIK, end_date=gun)
+    dusen = uyelik_gecisleri.uyeligi_dusur(uyeler[4], drop_kind=DropKind.DEVAMSIZLIK)
+    assert dusen.end_date == _GUNLER[2]
+
+
+@pytest.mark.kural_davranis(f"{YK}.devamsizlik_siniri")
+def test_yedegin_serisi_cagri_gununden_sonra_baslar() -> None:
+    """Yedek, kendisini çağıran günün toplantısında üye sayılmaz: sonraki iki özürsüz devamsızlık ne
+    öneri ne eksik veri üretir, üçüncüsü önerir."""
+    donem = o.donem()
+    *asillar, yedek = o.yk_kurulu(donem, asil=4, yedek=1)
+    _toplanti(donem, _GUNLER[0], asillar, "++++")
+    cagrilan = uyelik_gecisleri.yedek_cagir(
+        yedek, organ="YK", promoted_on=_GUNLER[0], gerekce=uyum.Gerekce(metin="Uydurma.")
+    )
+    for gun in _GUNLER[1:3]:
+        _toplanti(donem, gun, [*asillar, cagrilan], "++++-")
+    metinler = [oneri.metin for oneri in uyelik_gecisleri.oneriler(cagrilan)]
+    assert uyelik_gecisleri.DEVAMSIZLIK_EKSIK_KATILIM not in metinler
+    assert _dusme_onerileri(cagrilan) == []
+    _toplanti(donem, _GUNLER[3], [*asillar, cagrilan], "++++-")
+    (oneri,) = _dusme_onerileri(cagrilan)
+    assert oneri.gun == _GUNLER[3]
+
+
+@pytest.mark.kural_davranis(f"{YK}.devamsizlik_siniri")
+def test_kayitsiz_toplanti_eksik_veri_uyarisi() -> None:
+    """Satırı olmayan toplantı (servis dışı veri) sınırı belirsiz bırakıyorsa düşme önerilmez, eksik
+    veri hatırlatılır; kalan toplantılar sınıra yetmiyorsa hatırlatma da yoktur."""
+    donem = o.donem()
+    uyeler = o.yk_kurulu(donem)
+    hedef = uyeler[4]
+    _seri(donem, uyeler, "--")
+    BoardMeetingAttendance.objects.filter(
+        membership=hedef, meeting__held_at=o.saat(_GUNLER[1])
+    ).delete()
+    metinler = [oneri.metin for oneri in uyelik_gecisleri.oneriler(hedef)]
+    assert uyelik_gecisleri.DEVAMSIZLIK_EKSIK_KATILIM not in metinler
+    _toplanti(donem, _GUNLER[2], uyeler, "++++-")
+    metinler = [oneri.metin for oneri in uyelik_gecisleri.oneriler(hedef)]
+    assert uyelik_gecisleri.DEVAMSIZLIK_EKSIK_KATILIM in metinler
+    assert _dusme_onerileri(hedef) == []
+
+
+@pytest.mark.kural_davranis(f"{YK}.devamsizlik_siniri")
+def test_dk_de_dusme_yok() -> None:
+    """md. 13/6 yalnız yönetim kurulunundur: öneri yok; `DEVAMSIZLIK` türü gerekçe ister."""
+    donem = o.donem()
+    uyeler = o.dk_kurulu(donem)
+    for gun in _GUNLER[:3]:
+        toplanti = _planli(donem, gun, organ="DK")
+        kurullar.katilim_toplu_yaz(
+            toplanti, [_satir(u, i) for u, i in zip(uyeler, "-++", strict=True)]
+        )
+        kurullar.toplanti_yapildi(toplanti, held_at=o.saat(gun))
+    assert _dusme_onerileri(uyeler[0]) == []
+    with pytest.raises(GerekceGerekli):
+        uyelik_gecisleri.uyeligi_dusur(uyeler[0], drop_kind=DropKind.DEVAMSIZLIK)
+
+
+@pytest.mark.kural_davranis(f"{YK}.devamsizlik_siniri")
+def test_kaydi_olmayan_devamsizlikla_dusurme_gerekce_ister() -> None:
+    donem = o.donem()
+    uyelik = o.yk_kurulu(donem)[0]
+    with pytest.raises(GerekceGerekli):
+        uyelik_gecisleri.uyeligi_dusur(uyelik, drop_kind=DropKind.DEVAMSIZLIK)
+    dusen = uyelik_gecisleri.uyeligi_dusur(
+        uyelik, drop_kind=DropKind.DEVAMSIZLIK, gerekce=uyum.Gerekce(metin="Uydurma.")
+    )
+    assert dusen.status == MembershipStatus.DUSTU
+    assert _satirlar(dusen, uyelik_gecisleri.DEVAMSIZLIK_AKISI)
+
+
+@pytest.mark.kural_davranis(f"{YK}.devamsizlik_siniri")
+def test_katilim_ucu_ucuncu_ozursuzde_oneri() -> None:
+    """Uçlar: planla, toplu katılım, sonuç; üçüncü özürsüzde yanıtta öneri vardır, üyelik düşmez.
+    Bir satırı geçersiz toplu katılımın hiçbir satırı yazılmaz (U5)."""
+    donem = o.donem()
+    uyeler = o.yk_kurulu(donem)
+    yabanci = o.dk_ogretmeni(donem, o.ogretmen())
+    liste = f"/api/v1/oab/terms/{donem.pk}/yk-meetings/"
+    with o.rol_olarak(AccountRole.SEKRETER):
+        istemci = APIClient()
+        for sira, gun in enumerate(_GUNLER[:3]):
+            yanit = istemci.post(liste, {"scheduled_at": o.saat(gun).isoformat()}, format="json")
+            assert yanit.status_code == 201, yanit.content
+            kok = f"/api/v1/oab/yk-meetings/{yanit.json()['toplanti']['id']}"
+            satirlar = [
+                {"membership": u.pk, "present": i == "+"}
+                for u, i in zip(uyeler, "++++-", strict=True)
+            ]
+            if sira == 0:
+                bozuk = [*satirlar, {"membership": yabanci.pk, "present": True}]
+                yanit = istemci.put(f"{kok}/attendance/", {"katilim": bozuk}, format="json")
+                assert yanit.status_code == 400
+                assert not BoardMeetingAttendance.objects.exists()
+            yanit = istemci.put(f"{kok}/attendance/", {"katilim": satirlar}, format="json")
+            assert yanit.status_code == 200, yanit.content
+            yanit = istemci.post(
+                f"{kok}/result/",
+                {"held_at": o.saat(gun).isoformat(), "status": "YAPILDI"},
+                format="json",
+            )
+            assert yanit.status_code == 200, yanit.content
+            oneriler = [s for s in yanit.json()["oneriler"] if s["drop_kind"] == "DEVAMSIZLIK"]
+            assert len(oneriler) == (1 if sira == 2 else 0)
+        assert oneriler[0]["uyelik"] == uyeler[4].pk
+        assert oneriler[0]["gun"] == _GUNLER[2].isoformat()
+        veri = istemci.get(liste).json()
+    assert len(veri["toplantilar"]) == 3 and veri["kural_surumu_guncellenmeli"] is False
+    assert veri["olaganustu_cagri"] is None
+    uyeler[4].refresh_from_db()
+    assert uyeler[4].status == MembershipStatus.SECILDI
+
+
+def test_toplanti_uclari_dk_toplantisini_gormez() -> None:
+    donem = o.donem()
+    dk = _planli(donem, date(2026, 11, 3), organ="DK")
+    yk = _planli(donem, date(2026, 11, 3))
+    with o.rol_olarak(AccountRole.SEKRETER):
+        istemci = APIClient()
+        yanit = istemci.post(
+            f"/api/v1/oab/yk-meetings/{dk.pk}/cancel/", {"cancel_reason": "Uydurma"}, format="json"
+        )
+        assert yanit.status_code == 404
+        yanit = istemci.post(
+            f"/api/v1/oab/terms/{donem.pk}/yk-meetings/",
+            {"kind": "GOREV_BOLUMU", "scheduled_at": o.saat(date(2026, 11, 3)).isoformat()},
+            format="json",
+        )
+        assert yanit.status_code == 400
+        yanit = istemci.post(
+            f"/api/v1/oab/yk-meetings/{yk.pk}/cancel/", {"cancel_reason": "Uydurma"}, format="json"
+        )
+    assert yanit.status_code == 200 and yanit.json()["toplanti"]["status"] == "IPTAL"
+
+
+# ---------------------------------------------------------------------------
+# F3a-2: aylık toplantı (md. 13/3) ve olağanüstü çağrı (md. 13/8)
+# ---------------------------------------------------------------------------
+@pytest.mark.kural_davranis(f"{YK}.toplanti_sikligi")
+def test_toplantisiz_ders_ayi_uyari_yaz_ayi_uyarisiz() -> None:
+    """Dönem 10.10.2026'da başlar, ders yılı 25.06.2027'de biter. Programın ilk ayı (önceki dönem
+    yok) ve yaz ayları denetlenmez; yalnız yeter sayısız toplantının olduğu ayda bilgi vardır."""
+    donem = o.donem()
+    uyeler = o.yk_kurulu(donem)
+    _toplanti(donem, date(2026, 11, 3), uyeler, "+++++")
+    _toplanti(donem, date(2026, 12, 1), uyeler, "+++--")
+
+    def durumlar(bugun: date) -> dict[str, str]:
+        return {
+            f"{a.ay:%m.%Y}": a.durum for a in yk_toplantilari.aylik_toplantilar(donem, bugun=bugun)
+        }
+
+    assert durumlar(date(2027, 1, 10)) == {
+        "11.2026": "TOPLANDI",
+        "12.2026": "YETER_SAYI_YOK",
+        "01.2027": "BEKLENIYOR",
+    }
+    yil_sonu = durumlar(date(2027, 9, 1))
+    assert list(yil_sonu) == [
+        "11.2026", "12.2026", "01.2027", "02.2027", "03.2027", "04.2027", "05.2027", "06.2027",
+    ]  # fmt: skip
+    assert set(list(yil_sonu.values())[2:]) == {"TOPLANTI_YOK"}
+    ocak = yk_toplantilari.aylik_toplantilar(donem, bugun=date(2027, 2, 1))[2]
+    assert "toplantısı kaydı yok" in ocak.metin and "md. 13/3" in ocak.metin
+
+
+@pytest.mark.kural_davranis(f"{YK}.olaganustu_cagri_ay")
+def test_yedeklerle_3_altina_dusunce_1_ay_uyarisi() -> None:
+    """Tetik: görevdeki asıl + çağrılabilir yedek üçün altına indiği gün; süre bir takvim ayı."""
+    donem = o.donem()
+    uyeler = o.yk_kurulu(donem, asil=3, yedek=1)
+    uyelik_gecisleri.uyeligi_dusur(uyeler[0], drop_kind="ISTIFA", end_date=date(2026, 11, 2))
+    assert yk_toplantilari.olaganustu_cagri(donem, bugun=date(2026, 12, 20)) is None
+    uyelik_gecisleri.uyeligi_dusur(uyeler[1], drop_kind="ISTIFA", end_date=date(2026, 11, 10))
+    son = yk_toplantilari.olaganustu_cagri(donem, bugun=date(2026, 12, 10))
+    assert son is not None
+    assert (son.tetik_gunu, son.son_gun) == (date(2026, 11, 10), date(2026, 12, 10))
+    assert (son.sonuc["durum"], son.cagrildi) == ("uygun", False)
+    gec = yk_toplantilari.olaganustu_cagri(donem, bugun=date(2026, 12, 11))
+    assert gec is not None and gec.sonuc["durum"] == "uyari"
+    assert "bu süre geçti" in gec.sonuc["mesaj"] and "13/8" in gec.sonuc["atif"]
+
+
+def _ay_durumlari(donem: OabTerm, bugun: date) -> dict[str, str]:
+    donem.refresh_from_db()
+    return {f"{a.ay:%m.%Y}": a.durum for a in yk_toplantilari.aylik_toplantilar(donem, bugun=bugun)}
+
+
+@pytest.mark.kural_davranis(f"{YK}.toplanti_sikligi")
+def test_genel_kurulun_ayinda_onceki_kurulun_toplantisi_sayilir() -> None:
+    """Önceki dönem varsa genel kurulun ayı da denetlenir; o ay önceki kurul toplandıysa uyarı yoktur.
+    Bitmiş dönem son gününün ayında durur."""
+    donem = o.donem()
+    onceki = OabTerm.objects.create(
+        name="Uydurma önceki dönem",
+        rule_package=donem.rule_package,
+        school_year=donem.school_year,
+        start_date=date(2025, 10, 11),
+        end_date=date(2026, 10, 9),
+        status=TermStatus.KAPANISTA,
+    )
+    assert _ay_durumlari(donem, date(2026, 11, 2))["10.2026"] == "TOPLANTI_YOK"
+    BoardMeeting.objects.create(term=onceki, organ="YK", meeting_no=1, kind="AYLIK")
+    BoardMeeting.objects.filter(term=onceki).update(
+        status=MeetingStatus.YAPILDI, held_at=o.saat(date(2026, 10, 5))
+    )
+    assert _ay_durumlari(donem, date(2026, 11, 2))["10.2026"] == "TOPLANDI"
+    assert max(_ay_durumlari(onceki, date(2027, 3, 1)), key=lambda a: (a[3:], a[:2])) == "10.2026"
+
+
+@pytest.mark.kural_davranis(f"{YK}.toplanti_sikligi")
+def test_programa_ay_ortasinda_baslanan_ay_denetlenmez() -> None:
+    donem = o.donem()
+    OabTerm.objects.filter(pk=donem.pk).update(program_start_date=date(2026, 12, 10))
+    assert _ay_durumlari(donem, date(2027, 2, 2)) == {
+        "01.2027": "TOPLANTI_YOK",
+        "02.2027": "BEKLENIYOR",
+    }
+    OabTerm.objects.filter(pk=donem.pk).update(program_start_date=date(2026, 12, 1))
+    assert "12.2026" in _ay_durumlari(donem, date(2027, 2, 2))
+
+
+@pytest.mark.kural_davranis(f"{YK}.olaganustu_cagri_ay")
+def test_olaganustu_cagrinin_gorunumu(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Uç: süre geçince gecikme metni; yalnız planlanmış ya da iptal edilmiş genel kurul çağrı sayılmaz,
+    çağrılmış olan uyarıyı susturur. Bitmiş dönemde süre dönemin son gününde durur."""
+    donem = o.donem()
+    uyeler = o.yk_kurulu(donem, asil=3)
+    uyelik_gecisleri.uyeligi_dusur(uyeler[0], drop_kind="ISTIFA", end_date=date(2026, 11, 10))
+    o.bugunu_sabitle(monkeypatch, date(2026, 12, 11))
+
+    def cagri() -> dict[str, Any]:
+        with o.rol_olarak(AccountRole.SEKRETER):
+            yanit = APIClient().get(f"/api/v1/oab/terms/{donem.pk}/yk-meetings/")
+        return dict(yanit.json()["olaganustu_cagri"])
+
+    veri = cagri()
+    assert (veri["tetik_gunu"], veri["son_gun"]) == ("2026-11-10", "2026-12-10")
+    assert (veri["cagrildi"], veri["gecikti"]) == (False, True)
+    assert "bu süre geçti" in veri["metin"]
+    kurul = GeneralAssembly.objects.create(
+        term=donem, kind=AssemblyKind.OLAGANUSTU, first_meeting_at=o.saat(date(2026, 12, 20))
+    )
+    for durum in (AssemblyStatus.PLANLANDI, AssemblyStatus.IPTAL):
+        GeneralAssembly.objects.filter(pk=kurul.pk).update(status=durum, cancel_reason="Uydurma.")
+        assert cagri()["gecikti"] is True
+    GeneralAssembly.objects.filter(pk=kurul.pk).update(
+        status=AssemblyStatus.CAGRILDI,
+        called_by=AssemblyCaller.YONETIM_KURULU,
+        call_reason="Uydurma.",
+    )
+    veri = cagri()
+    assert (veri["cagrildi"], veri["gecikti"], veri["metin"]) == (True, False, "")
+    GeneralAssembly.objects.filter(pk=kurul.pk).update(status=AssemblyStatus.IPTAL)
+    OabTerm.objects.filter(pk=donem.pk).update(
+        status=TermStatus.KAPANISTA, end_date=date(2026, 12, 5)
+    )
+    assert cagri()["gecikti"] is False
+
+
+@pytest.mark.kural_davranis(f"{YK}.olaganustu_cagri_ay")
+def test_hepsi_ayni_gun_dusen_kurulda_tetik_vardir() -> None:
+    donem = o.donem()
+    for uyelik in o.yk_kurulu(donem):
+        OrganMembership.objects.filter(pk=uyelik.pk).update(start_date=None)
+        uyelik.refresh_from_db()
+        uyelik_gecisleri.uyeligi_dusur(uyelik, drop_kind="ISTIFA", end_date=date(2026, 11, 10))
+    assert yk_toplantilari.yeter_sayi_alti_gunu(donem, gun=date(2026, 12, 1)) == date(2026, 11, 10)

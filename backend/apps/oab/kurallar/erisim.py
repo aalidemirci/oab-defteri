@@ -45,6 +45,13 @@ _KISA_ADLAR: Final[Mapping[str, str]] = {
     "okul-servisi-calistirma-usul-esaslari.md": "U-E",
     "okul-kantinlerinde-gida-ve-hijyen-denetimi-genelgesi-2020-8.md": "G.2020/8",
     "5510-sosyal-sigortalar-ve-genel-saglik-sigortasi-kanunu.md": "5510",
+    "3065-katma-deger-vergisi-kanunu.md": "KDVK",
+    "tasinir-mal-yonetmeligi.md": "TMY",
+    "ogrenci-kayit-kabullerinde-bagis-alinmamasi-genelgesi-2011-40.md": "G.2011/40",
+}
+#: Tek çapalı genelgede çapa bölüm adı taşımaz; atıfta basılan konum (plan F3 §7 U13).
+_TEK_CAPALI_KONUMLAR: Final[Mapping[str, str]] = {
+    "ogrenci-kayit-kabullerinde-bagis-alinmamasi-genelgesi-2011-40.md#genelge-metni": "(1-2)",
 }
 
 
@@ -196,7 +203,10 @@ def _madde_no(ad: str) -> str | None:
 
 
 def _konum(madde: Mapping[str, Any]) -> str:
-    """Çapa adı ve fıkra-bent zinciri: "9/3", "17/1-a-1", "7/1. paragraf", "A-1/a"."""
+    """Çapa adı ve fıkra-bent zinciri: "9/3", "17/1-a-1", "7/1. paragraf", "A-1/a", "(1-2)"."""
+    tek_capali = _TEK_CAPALI_KONUMLAR.get(madde["capa"])
+    if tek_capali is not None:
+        return tek_capali
     ad = _madde_ad(madde)
     no = _madde_no(ad)
     if no is None:  # genelge bölümü: `bolum-a-1-a` → `A-1/a`
@@ -234,13 +244,16 @@ def _gerekce_konumlari(kayit: Mapping[str, Any]) -> str:
 
 
 def atif_metni(kayit: Mapping[str, Any]) -> str:
-    """Ekrandaki atıf: "md. 9/3" ya da "kullanıcı kararı A-2 (gerekçe md. 14/4)".
+    """Ekrandaki atıf: "md. 9/3", "md. 15/2; G.2011/40 (1-2)" ya da "kullanıcı kararı A-2 (gerekçe
+    md. 14/4)".
 
-    Kullanıcı kararı hiçbir yerde "Yönetmelik gereği" diye basılmaz (altın kural 1).
+    Tek çapalı genelge ek dayanaksa atıfta basılır: hükmün o kolu ana maddede yazmaz (plan F3 §7 U13).
+    Öteki ek dayanaklar basılmaz. Kullanıcı kararı hiçbir yerde "Yönetmelik gereği" diye basılmaz (altın kural 1).
     """
     if kayit["dayanak_turu"] == "kullanici_karari":
         return f"kullanıcı kararı {kayit['karar']['kimlik']} (gerekçe {_gerekce_konumlari(kayit)})"
-    return _tam_konum(kayit["madde"])
+    genelgeler = [ek for ek in kayit.get("ek_madde", ()) if ek["capa"] in _TEK_CAPALI_KONUMLAR]
+    return "; ".join(_tam_konum(madde) for madde in (kayit["madde"], *genelgeler))
 
 
 def ek_fikra_atfi(kayit: Mapping[str, Any], fikra: str) -> str | None:
@@ -303,6 +316,13 @@ def _hepsi(gozlenen: Any, deger: Any) -> bool:
     return set(deger) <= set(gozlenen)
 
 
+def _aralikta(gozlenen: Any, deger: Mapping[str, Any]) -> bool:
+    """Gözlenen değer `{ilk, son}` aralığında mı? İki uç da aralığa dâhildir."""
+    if not isinstance(gozlenen, int | Decimal) or isinstance(gozlenen, bool):
+        raise TypeError("`aralik` karşılaştırmasında gözlenen değer bir sayı olmalıdır.")
+    return bool(deger["ilk"] <= gozlenen <= deger["son"])
+
+
 def _uyuyor(karsilastirma: str, gozlenen: Any, deger: Any) -> bool:
     if isinstance(gozlenen, float):
         raise TypeError("Kural değerleri kayan noktayla karşılaştırılmaz.")
@@ -317,6 +337,8 @@ def _uyuyor(karsilastirma: str, gozlenen: Any, deger: Any) -> bool:
         return bool(sol > sag)
     if karsilastirma == "hepsi":
         return _hepsi(gozlenen, deger)
+    if karsilastirma == "aralik":
+        return _aralikta(gozlenen, deger)
     if karsilastirma == "liste_icinde":
         return (
             all(oge in deger for oge in gozlenen)

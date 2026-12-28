@@ -3316,52 +3316,12 @@ def yillik_is_takvimi(donem: OabTerm) -> dict[str, object]:
     }
 
 
-#: E12'nin evrak kaydı önerisi: giden yazının konusu (RYUE md. 13/1, belgedekiyle aynı).
-GIDEN_KONU: Final = E12_KONU
-
-
-def _resmi_yazi(kayit: GeneratedDocument) -> evrak.ResmiYazi | None:
-    belge = evrak_servisi.yeniden_ciz(kayit)
-    return next((b for b in belge.bloklar if isinstance(b, evrak.ResmiYazi)), None)
-
-
 def giden_kayit_onerisi(kayit: GeneratedDocument) -> dict[str, object]:
-    """Programın ürettiği giden yazının (E12) gelen-giden evrak kaydı önerisi (plan F2 §7 U20, 10.
-    adımın notu: kendiliğinden kaydedilmez, önerilir; kullanıcı onaylayınca `giden_kaydet`). Yazmaz.
-    Karşı taraf belgedeki muhataptır (kişi değil, idaredir), konu belgenin konusudur, tarih belgenin
-    tarihidir; numara kullanımdaki defterin o yılda sıradaki numarasıdır. Kayıtlıysa kaydın yılı ve
-    numarası döner. Defter kayıtlı değilse öneri numarasızdır (`defter` boş)."""
-    if str(kayit.doc_type) not in gelen_giden_evrak.GIDEN_KAYDEDILEN_KODLAR:
+    """E12'nin gelen-giden evrak kaydı önerisi (`gelen_giden_evrak.giden_kayit_onerisi`); yazmaz."""
+    if str(kayit.doc_type) not in KODLAR:
         raise ValueError(gelen_giden_evrak.URETILEN_EVRAK_GECERSIZ)
     _okuma_yetkisi(str(kayit.doc_type))
-    yazi = _resmi_yazi(kayit)
-    try:
-        gun = (
-            datetime.strptime(yazi.tarih, "%d.%m.%Y").date()
-            if yazi is not None
-            else timezone.localdate()
-        )
-    except ValueError:
-        gun = timezone.localdate()
-    karsi_taraf = "" if yazi is None else yazi.muhatap + (f" ({yazi.birim})" if yazi.birim else "")
-    onceki = gelen_giden_evrak.giden_kaydi(kayit)
-    defter = gelen_giden_evrak.evrak_defteri()
-    return {
-        "evrak": kayit.pk,
-        "kod": str(kayit.doc_type),
-        "kayitli": None
-        if onceki is None
-        else {"id": onceki.pk, "yil": onceki.year, "kayit_no": onceki.record_no},
-        "direction": "GIDEN",
-        "tarih": gun.isoformat(),
-        "counterparty": karsi_taraf,
-        "subject": GIDEN_KONU,
-        "defter": None if defter is None else defter.pk,
-        "onerilen_no": None
-        if defter is None
-        else gelen_giden_evrak.beklenen_kayit_no(defter, gun.year),
-        "gecerli": kayit.status == DocumentStatus.GECERLI,
-    }
+    return gelen_giden_evrak.giden_kayit_onerisi(kayit)
 
 
 def giden_kaydet(

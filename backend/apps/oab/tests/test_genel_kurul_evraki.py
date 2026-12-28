@@ -800,7 +800,7 @@ def test_e05_yonetim_kurulu_karari_bagliyken_basilir() -> None:
     from apps.oab.models import DecisionKind, MeetingKind
     from apps.oab.services import kurullar
 
-    # Yönetim kurulunun kararı (karar bağı servisi F3'tedir; bağ testin kurgusu, ORM).
+    # Yönetim kurulunun kararı (bağ testin kurgusu, ORM; servisi `test_kararlar`da).
     kurul = ortak.ilanli(ortak.kurulum(gke.KOL_YK))
     assert kurul.term is not None
     toplanti = kurullar.toplanti_olustur(donem=kurul.term, organ="YK", kind=MeetingKind.AYLIK)
@@ -835,7 +835,7 @@ def test_e05_basvuru_yazisinin_evrak_kaydi_basilir() -> None:
 
     kurul = ortak.kurulum(gke.KOL_YUZDE_10)
     if gelen_giden_evrak.evrak_defteri() is None:
-        gelen_giden_evrak.evrak_defteri_olustur()
+        gelen_giden_evrak.evrak_defteri_olustur(**o.MEM_TASDIKI)
     yazi = gelen_giden_evrak.evrak_kaydet(
         direction="GELEN",
         tarih=date(2026, 9, 25),

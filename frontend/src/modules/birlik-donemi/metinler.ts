@@ -108,6 +108,13 @@ export const GECIS_KARTI_ACIKLAMASI =
   "sayıları ve karar defterinin son sıra no'su geçiş kurulumunda girilir.";
 export const DUGME_GECISI_AC = "Geçiş kurulumunu aç";
 
+/** Defterler kartı (F3a-4b; defterler dönemsizdir, birlik dönemi açılmamışken de çizilir). */
+export const DEFTERLER_KARTI_BASLIGI = "Defterler";
+export const DEFTERLER_KARTI_ACIKLAMASI =
+  "Karar defterinin ve gelen-giden evrak defterinin tasdiki, sayfa sayısı ve durumu. Program bu " +
+  "defterlerin yerine geçmez.";
+export const DUGME_DEFTERLERI_AC = "Defterler'i aç";
+
 /** Dönem iptali (yalnız geçiş dönemi, "Geçiş kurulumu tamamlandı" işaretinden önce). */
 export const DUGME_DONEMI_IPTAL = "Birlik dönemini iptal et";
 export const DONEM_IPTAL_BASLIGI = "Birlik dönemi iptal edilsin mi?";

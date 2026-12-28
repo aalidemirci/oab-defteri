@@ -17,7 +17,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef } from "react";
 
 import { sonEtkinlikGonderimiAni } from "../../lib/api";
-import { KILIT_KAPISI_OLAYI, kilitlendi, oturumAcikSan } from "../../lib/kilit";
+import { KILIT_KAPISI_OLAYI, kilitlendi, oturumAcikSan, oturumHesabiniYaz } from "../../lib/kilit";
 import { oturumApi } from "./api";
 import type { OturumDurumAdi, OturumOzeti } from "./api";
 import { OTURUM_DEGISTI_OLAYI } from "./eylemler";
@@ -78,11 +78,14 @@ export function useOturum(): OturumBilgisi {
 
   // Boşta kilidin ön yüz ayağı (dosya başı notu). Her yeni özet bir kez değerlendirilir.
   const durum = sorgu.data?.durum;
+  const hesapId = sorgu.data?.hesap?.id ?? null;
   useEffect(() => {
     if (durum === undefined) return;
-    if (durum === "acik") oturumAcikSan(true);
-    else kilitlendi("yoklama");
-  }, [durum, sorgu.dataUpdatedAt]);
+    if (durum === "acik") {
+      oturumAcikSan(true);
+      oturumHesabiniYaz(hesapId);
+    } else kilitlendi("yoklama");
+  }, [durum, hesapId, sorgu.dataUpdatedAt]);
 
   return {
     // Yoklama arada bir düşerse son bilinen durum korunur (ekran sıçramaz).

@@ -137,7 +137,7 @@ def test_baglanabilir_kararlar_yalniz_kabul_ya_da_defter() -> None:
     dk_sonuc = o.dk_gorev_bolumu(donem, dk[0], gun=date(2026, 10, 16))
     uc = f"/api/v1/oab/terms/{donem.pk}/linkable-decisions/"
     assert APIClient().get(uc).json() == []
-    # Kabul F3'ün akışıdır: test durumu doğrudan yazar. Denetleme Kurulunun kabul edilmiş kararı
+    # Kabulün akışı `test_kararlar`dadır: test durumu doğrudan yazar. Denetleme Kurulunun kabul edilmiş kararı
     # yönetim kurulu kararı değildir (organ süzgeci).
     BoardDecision.objects.filter(pk__in=[sonuc.karar.pk, dk_sonuc.karar.pk]).update(
         status=DecisionStatus.KABUL_EDILDI
@@ -145,6 +145,8 @@ def test_baglanabilir_kararlar_yalniz_kabul_ya_da_defter() -> None:
     (karar,) = APIClient().get(uc).json()
     assert karar["id"] == sonuc.karar.pk and karar["status"] == DecisionStatus.KABUL_EDILDI
     assert karar["toplanti_gunu"] == "2026-10-16"
+    # Sıra no'su girilmemiş kararı toplantı ekranındaki sırası ("Karar 1") ayırır.
+    assert karar["toplanti_sirasi"] == 1
     assert "text" not in karar
     with o.rol_olarak(AccountRole.MUDUR):
         assert len(APIClient().get(uc).json()) == 1

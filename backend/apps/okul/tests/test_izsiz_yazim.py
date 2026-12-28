@@ -121,9 +121,12 @@ from apps.oab.services import (
     gecis,
     gelen_giden_evrak,
     genel_kurul_evraki,
+    kararlar,
     kisiler,
     kural_bagi,
     kurullar,
+    temsilciler,
+    uyelik_gecisleri,
     uyelikler,
     uyum,
 )
@@ -433,7 +436,8 @@ def _toplanti_gunu(_: pytest.MonkeyPatch) -> Istek:
 
 
 def _kural_surumu_gecisi(monkeypatch: pytest.MonkeyPatch) -> Istek:
-    """Kural sürümü güncellemesi (F2 2. adım; tasarım §6.2-5): `r1`'e bağlı açık dönem `r2`'ye geçer.
+    """Kural sürümü güncellemesi (F2 2. adım; tasarım §6.2-5): `r1`'e bağlı açık dönem en yeni
+    revizyona geçer.
     Dönem satırının `GUNCELLE`'si ve paket-revizyon çiftini taşıyan olay satırı (`GUNCELLE`); hedefin
     kopyası önceden vardır, yeni kopya yazılmaz. Dönem yalnız `r1` dağıtılmışken açılır (F1 kurulumunun
     hâli; hiç bağlanmadığı eski revizyona inilemez, `kural_bagi.hedefler`)."""
@@ -446,7 +450,7 @@ def _kural_surumu_gecisi(monkeypatch: pytest.MonkeyPatch) -> Istek:
     kural_bagi.kopya_dondur(gercek.en_yeni)
     return Istek(
         f"/api/v1/oab/terms/{donem.pk}/rule-revision/",
-        {"paket": "OAB-2023.12", "rev": 2},
+        {"paket": gercek.en_yeni.kimlik, "rev": gercek.en_yeni.rev},
         _turler("GUNCELLE"),
     )
 
@@ -525,6 +529,203 @@ def _rol_oturumu(rol: AccountRole) -> str:
     hesap = rol_hesabi(rol)
     oturumu_ac_test(str(hesap.id), tanitici=hesap.login_name, rol=rol.value)
     return str(hesap.id)
+
+
+def _yk_toplantisi(*, katilimli: bool = False) -> tuple[Any, list[Any], str]:
+    """Planlanmış yönetim kurulu toplantısı, asılları ve sekreterin oturumu (F3a-2)."""
+    donem = _f1c6_donemi()
+    uyeler = [_kurul_uyesi(donem, ad) for ad in ("A", "B", "C", "D", "E")]
+    toplanti = kurullar.toplanti_olustur(
+        donem=donem,
+        organ="YK",
+        kind="AYLIK",
+        scheduled_at=uyelik_ortak.saat(date(2026, 11, 3)),
+    )
+    if katilimli:
+        kurullar.katilim_toplu_yaz(
+            toplanti, [kurullar.KatilimSatiri(uyelik=u, present=True) for u in uyeler]
+        )
+    return toplanti, uyeler, _rol_oturumu(AccountRole.SEKRETER)
+
+
+def _yk_toplantisi_planla(_: pytest.MonkeyPatch) -> Istek:
+    toplanti, _uyeler, hesap = _yk_toplantisi()
+    return Istek(
+        f"/api/v1/oab/terms/{toplanti.term_id}/yk-meetings/",
+        {"scheduled_at": "2026-12-01T15:00:00+03:00", "agenda": "Uydurma gündem."},
+        _turler("OLUSTUR"),
+        hesap=hesap,
+    )
+
+
+def _yk_toplanti_katilimi(_: pytest.MonkeyPatch) -> Istek:
+    toplanti, uyeler, hesap = _yk_toplantisi()
+    return Istek(
+        f"/api/v1/oab/yk-meetings/{toplanti.pk}/attendance/",
+        {"katilim": [{"membership": u.pk, "present": True} for u in uyeler]},
+        _turler("OLUSTUR"),
+        hesap=hesap,
+    )
+
+
+def _yk_toplanti_sonucu(_: pytest.MonkeyPatch) -> Istek:
+    toplanti, _uyeler, hesap = _yk_toplantisi(katilimli=True)
+    return Istek(
+        f"/api/v1/oab/yk-meetings/{toplanti.pk}/result/",
+        {"held_at": "2026-11-03T15:00:00+03:00", "status": "YAPILDI"},
+        _turler("DURUM", "GUNCELLE"),
+        hesap=hesap,
+    )
+
+
+def _yk_toplanti_iptali(_: pytest.MonkeyPatch) -> Istek:
+    toplanti, _uyeler, hesap = _yk_toplantisi()
+    return Istek(
+        f"/api/v1/oab/yk-meetings/{toplanti.pk}/cancel/",
+        {"cancel_reason": "Uydurma neden."},
+        _turler("DURUM", "GUNCELLE"),
+        hesap=hesap,
+    )
+
+
+def _acik_rol_oturumu(rol: AccountRole) -> str:
+    """Rolün kurulumda açılmış hesabıyla oturum (rol başına tek açık hesap)."""
+    hesap = Account.objects.get(role=rol)
+    oturumu_ac_test(str(hesap.id), tanitici=hesap.login_name, rol=rol.value)
+    return str(hesap.id)
+
+
+def _karar(durum: str = "TASLAK", kind: str = "OLAGAN") -> tuple[Any, Any, str]:
+    """Yapılmış toplantı, istenen durumda karar (defteriyle) ve sekreterin oturumu (F3a-3)."""
+    toplanti, _uyeler, hesap = _yk_toplantisi(katilimli=True)
+    kurullar.toplanti_yapildi(toplanti, held_at=uyelik_ortak.saat(date(2026, 11, 3)))
+    karar = kurullar.karar_taslagi_olustur(toplanti, kind=kind, text="Uydurma karar metni.")
+    kurullar.karar_defteri_olustur(certified_by="NOTER", certified_on=date(2026, 9, 1))
+    if durum != "TASLAK":
+        kararlar.karar_sonucu_yaz(karar, status="KABUL_EDILDI", votes_for=5, votes_against=0)
+    if durum == "DEFTERE_ISLENDI":
+        with uyelik_ortak.rol_olarak(AccountRole.SEKRETER):
+            kararlar.deftere_isle(karar, decision_no=1, page_no=1)
+        _acik_rol_oturumu(AccountRole.SEKRETER)
+    return toplanti, karar, hesap
+
+
+def _karar_istegi(
+    ek: str, govde: dict[str, Any], *turler: str, durum: str = "TASLAK"
+) -> Callable[[pytest.MonkeyPatch], Istek]:
+    def kur(_: pytest.MonkeyPatch) -> Istek:
+        _toplanti, karar, hesap = _karar(durum)
+        return Istek(f"/api/v1/oab/decisions/{karar.pk}/{ek}", govde, _turler(*turler), hesap=hesap)
+
+    return kur
+
+
+def _karar_taslagi(_: pytest.MonkeyPatch) -> Istek:
+    toplanti, _taslak, hesap = _karar()
+    return Istek(
+        f"/api/v1/oab/yk-meetings/{toplanti.pk}/decisions/",
+        {"text": "Uydurma karar."},
+        _turler("OLUSTUR"),
+        hesap=hesap,
+    )
+
+
+def _sakat_karar(_: pytest.MonkeyPatch) -> Istek:
+    toplanti, _taslak, hesap = _karar()
+    return Istek(
+        f"/api/v1/oab/yk-meetings/{toplanti.pk}/defective-decisions/",
+        {
+            "decision_no": 1,
+            "page_no": 1,
+            "votes_for": 2,
+            "votes_against": 3,
+            "aciklama": "Uydurma açıklama.",
+        },
+        _turler("OLUSTUR"),
+        hesap=hesap,
+    )
+
+
+def _karar_sayfasi(_: pytest.MonkeyPatch) -> Istek:
+    _toplanti, karar, hesap = _karar("DEFTERE_ISLENDI")
+    return Istek(
+        f"/api/v1/oab/decisions/{karar.pk}/page-photo/",
+        None,
+        _turler("OLUSTUR", "GUNCELLE"),
+        hesap=hesap,
+        dosya=("sayfa.pdf", _PDF),
+    )
+
+
+def _karar_defteri_istegi(
+    ek: str, govde: dict[str, Any], *turler: str
+) -> Callable[[pytest.MonkeyPatch], Istek]:
+    def kur(_: pytest.MonkeyPatch) -> Istek:
+        hesap = _rol_oturumu(AccountRole.SEKRETER)
+        defter = kurullar.karar_defteri_olustur() if ek else None
+        yol = f"{defter.pk}/{ek.removeprefix('.')}" if defter is not None else ""
+        return Istek(f"/api/v1/oab/decision-books/{yol}", govde, _turler(*turler), hesap=hesap)
+
+    return kur
+
+
+def _evrak_defteri_istegi(
+    ek: str, govde: dict[str, Any], *turler: str
+) -> Callable[[pytest.MonkeyPatch], Istek]:
+    def kur(_: pytest.MonkeyPatch) -> Istek:
+        defter = gelen_giden_evrak.evrak_defteri_olustur(**uyelik_ortak.MEM_TASDIKI)
+        return Istek(f"/api/v1/oab/document-books/{defter.pk}/{ek}", govde, _turler(*turler))
+
+    return kur
+
+
+def _yedek_karar_bagi(_: pytest.MonkeyPatch) -> Istek:
+    """Kararsız yedek çağrısına karar bağı: üyelik `GUNCELLE`, açık akış satırı `DURUM`."""
+    toplanti, karar, hesap = _karar("KABUL_EDILDI", "YEDEK_CAGIRMA")
+    yedek = _kurul_uyesi(toplanti.term, "Y", seat_type="YEDEK", seat_order=1)
+    uyelik_gecisleri.yedek_cagir(
+        yedek,
+        organ="YK",
+        promoted_on=date(2026, 11, 4),
+        gerekce=uyum.Gerekce(metin="Uydurma gerekçe."),
+    )
+    return Istek(
+        f"/api/v1/oab/memberships/{yedek.pk}/call-decision/",
+        {"karar": karar.pk},
+        _turler("GUNCELLE", "DURUM"),
+        hesap=hesap,
+    )
+
+
+def _temsilci_karar_bagi(_: pytest.MonkeyPatch) -> Istek:
+    toplanti, karar, hesap = _karar("KABUL_EDILDI")
+    temsilci = temsilciler.temsilci_ekle(
+        term=toplanti.term,
+        person=uyelik_ortak.kisi(),
+        representation="SOSYAL_ETKINLIKLER_KURULU",
+        gerekce=uyum.Gerekce(metin="Uydurma gerekçe."),
+    )
+    return Istek(
+        f"/api/v1/oab/memberships/{temsilci.pk}/representative-decision/",
+        {"karar": karar.pk},
+        _turler("GUNCELLE"),
+        hesap=hesap,
+    )
+
+
+def _gk_karar_bagi(_: pytest.MonkeyPatch) -> Istek:
+    """Kararsız çağrılmış genel kurula çağrı kararı (kabul ORM'le: kurul kurulmadı)."""
+    donem = g.acik_donem()
+    kurul = g.olagan_cagir(g.planla())
+    toplanti = kurullar.toplanti_olustur(donem=donem, organ="YK", kind="AYLIK")
+    karar = kurullar.karar_taslagi_olustur(toplanti, kind="GK_CAGRISI")
+    type(karar).objects.filter(pk=karar.pk).update(status="KABUL_EDILDI")
+    return Istek(
+        f"{_GK}/{kurul.pk}/call-decision/",
+        {"karar": karar.pk},
+        _turler("GUNCELLE", "DURUM"),
+        hesap=_acik_rol_oturumu(AccountRole.SEKRETER),
+    )
 
 
 def _yk_gorev_bolumu(_: pytest.MonkeyPatch) -> Istek:
@@ -676,6 +877,30 @@ def _gorev_evraki(
         return Istek(
             f"/api/v1/oab/terms/{donem.pk}/documents/{kod}/", {}, _turler("OLUSTUR"), hesap=hesap
         )
+
+    return kur
+
+
+def _yk_evraki(kod: str) -> Callable[[pytest.MonkeyPatch], Istek]:
+    """Yönetim kurulu evrakının üretimi (F3a-4a): evrak kaydı ve ekleri `OLUSTUR` (sekreter)."""
+
+    def kur(_: pytest.MonkeyPatch) -> Istek:
+        toplanti, _uyeler, hesap = _yk_toplantisi()
+        donem = toplanti.term
+        govde: dict[str, Any] = {}
+        if kod == "e15":
+            yol = f"yk-meetings/{toplanti.pk}"
+        elif kod == "e16":
+            yol = f"terms/{donem.pk}"
+        elif kod == "e23":
+            defter = gelen_giden_evrak.evrak_defteri_olustur(**uyelik_ortak.MEM_TASDIKI)
+            gelen_giden_evrak.evrak_kaydet(direction="GELEN", tarih=date(2026, 10, 1))
+            yol, govde = f"document-books/{defter.pk}", {"yil": 2026}
+        else:
+            yedek = _kurul_uyesi(donem, "Y", seat_type="YEDEK", seat_order=1)
+            OrganMembership.objects.filter(pk=yedek.pk).update(promoted_on=date(2026, 11, 2))
+            yol = f"memberships/{yedek.pk}"
+        return Istek(f"/api/v1/oab/{yol}/documents/{kod}/", govde, _turler("OLUSTUR"), hesap=hesap)
 
     return kur
 
@@ -877,7 +1102,7 @@ def _gk_dk_cagrisi(_: pytest.MonkeyPatch) -> Istek:
 
 def _evrak_defteri_ve_gelen() -> DocumentRecord:
     """Kullanımdaki gelen-giden evrak defteri ve bir gelen evrak (açık dönemde)."""
-    gelen_giden_evrak.evrak_defteri_olustur()
+    gelen_giden_evrak.evrak_defteri_olustur(**uyelik_ortak.MEM_TASDIKI)
     return gelen_giden_evrak.evrak_kaydet(
         direction="GELEN",
         tarih=date(2026, 10, 1),
@@ -1266,7 +1491,7 @@ def _evrak_defteri(_: pytest.MonkeyPatch) -> Istek:
 
 def _evrak_kaydi(_: pytest.MonkeyPatch) -> Istek:
     g.acik_donem()
-    gelen_giden_evrak.evrak_defteri_olustur()
+    gelen_giden_evrak.evrak_defteri_olustur(**uyelik_ortak.MEM_TASDIKI)
     return Istek(
         "/api/v1/oab/document-records/",
         {
@@ -1300,7 +1525,7 @@ def _giden_evrak_kaydi(_: pytest.MonkeyPatch) -> Istek:
         unaudited_documents_note="Uydurma: 2026 yılı kasa defteri.",
     )
     e12 = genel_kurul_evraki.uret("E12", kurul).kayit
-    gelen_giden_evrak.evrak_defteri_olustur()
+    gelen_giden_evrak.evrak_defteri_olustur(**uyelik_ortak.MEM_TASDIKI)
     return Istek(
         f"/api/v1/oab/documents/{e12.pk}/outgoing-record/",
         {
@@ -1413,6 +1638,61 @@ IZLI_UCLAR: dict[tuple[str, str], Senaryo] = {
     # F1c 6. adım: görev bölümü, yedek çağrısı, düşme, iptal, görev alma engeli, temsilci, alım
     # komisyonu. Rol daraltmalı uçların senaryosu o rolün oturumundadır.
     ("oab-yk-duty-assignment", "POST"): Senaryo(_yk_gorev_bolumu),
+    # F3a-2: yönetim kurulu toplantısı, toplu katılım, sonuç ve iptal.
+    ("oab-yk-meeting-list", "POST"): Senaryo(_yk_toplantisi_planla),
+    ("oab-yk-meeting-attendance", "PUT"): Senaryo(_yk_toplanti_katilimi),
+    ("oab-yk-meeting-result", "POST"): Senaryo(_yk_toplanti_sonucu),
+    ("oab-yk-meeting-cancel", "POST"): Senaryo(_yk_toplanti_iptali),
+    # F3a-3: karar, deftere işleme, sakat karar, defterler ve karar bağı.
+    ("oab-yk-meeting-decisions", "POST"): Senaryo(_karar_taslagi),
+    ("oab-yk-meeting-defective-decision", "POST"): Senaryo(_sakat_karar),
+    ("oab-decision-detail", "PATCH"): Senaryo(
+        _karar_istegi("", {"text": "Uydurma metin."}, "GUNCELLE")
+    ),
+    ("oab-decision-result", "POST"): Senaryo(
+        _karar_istegi(
+            "result/",
+            {"status": "KABUL_EDILDI", "votes_for": 5, "votes_against": 0},
+            "GUNCELLE",
+            "DURUM",
+        )
+    ),
+    ("oab-decision-cancel", "POST"): Senaryo(_karar_istegi("cancel/", {}, "GUNCELLE", "DURUM")),
+    ("oab-decision-book-entry", "POST"): Senaryo(
+        _karar_istegi(
+            "book-entry/",
+            {"decision_no": 1, "page_no": 1},
+            "GUNCELLE",
+            "DURUM",
+            durum="KABUL_EDILDI",
+        )
+    ),
+    ("oab-decision-book-entry", "PATCH"): Senaryo(
+        _karar_istegi(
+            "book-entry/",
+            {"decision_no": 1, "page_no": 2, "gerekce": "Uydurma gerekçe."},
+            "GUNCELLE",
+            "OLUSTUR",
+            durum="DEFTERE_ISLENDI",
+        )
+    ),
+    ("oab-decision-page-photo", "POST"): Senaryo(_karar_sayfasi),
+    ("oab-decision-book-list", "POST"): Senaryo(_karar_defteri_istegi("", {}, "OLUSTUR")),
+    ("oab-decision-book-detail", "PATCH"): Senaryo(
+        _karar_defteri_istegi(".", {"page_count": 100}, "GUNCELLE")
+    ),
+    ("oab-decision-book-status", "POST"): Senaryo(
+        _karar_defteri_istegi("status/", {"status": "DOLDU"}, "GUNCELLE", "DURUM")
+    ),
+    ("oab-document-book-detail", "PATCH"): Senaryo(
+        _evrak_defteri_istegi("", {"page_count": 100}, "GUNCELLE")
+    ),
+    ("oab-document-book-status", "POST"): Senaryo(
+        _evrak_defteri_istegi("status/", {"status": "DOLDU"}, "GUNCELLE", "DURUM")
+    ),
+    ("oab-membership-call-decision", "POST"): Senaryo(_yedek_karar_bagi),
+    ("oab-membership-representative-decision", "POST"): Senaryo(_temsilci_karar_bagi),
+    ("oab-assembly-call-decision", "POST"): Senaryo(_gk_karar_bagi),
     ("oab-dk-duty-assignment", "POST"): Senaryo(_dk_gorev_bolumu),
     ("oab-membership-substitute-call-yk", "POST"): Senaryo(_yk_yedek_cagrisi),
     ("oab-membership-substitute-call-dk", "POST"): Senaryo(_dk_yedek_cagrisi),
@@ -1424,6 +1704,10 @@ IZLI_UCLAR: dict[tuple[str, str], Senaryo] = {
     ("oab-document-e01", "POST"): Senaryo(_gorev_evraki("e01")),
     ("oab-document-e02", "POST"): Senaryo(_gorev_evraki("e02", AccountRole.DENETLEME_KURULU)),
     ("oab-document-e03", "POST"): Senaryo(_gorev_evraki("e03")),
+    ("oab-document-e15", "POST"): Senaryo(_yk_evraki("e15")),
+    ("oab-document-e16", "POST"): Senaryo(_yk_evraki("e16")),
+    ("oab-document-e23", "POST"): Senaryo(_yk_evraki("e23")),
+    ("oab-document-e65", "POST"): Senaryo(_yk_evraki("e65")),
     # F1c 11. adım: geçiş kurulumunun uçları (etiket `GECIS`; §7.9).
     ("oab-term-cancel", "POST"): Senaryo(_gecis_iptali),
     ("oab-term-meeting-day", "PUT"): Senaryo(_toplanti_gunu),

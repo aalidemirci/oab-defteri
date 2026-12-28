@@ -24,10 +24,14 @@ from __future__ import annotations
 import io
 import re
 import zipfile
+from dataclasses import replace
 from html.parser import HTMLParser
+from pathlib import Path
 from typing import Any
 
 import pytest
+from django.conf import settings
+from pypdf import PdfReader
 
 from shared import docx as cizici
 from shared import evrak
@@ -625,3 +629,50 @@ def test_tfb_tasarimdaki_metindir() -> None:
     )
     assert evrak.metin_akisi(belge)[3:4] == [evrak.TFB]
     assert evrak.TFB.endswith("TEFBİS kaydının yerine geçmez.")
+
+
+def test_her_blok_turunun_pdf_kalibinda_kolu_var() -> None:
+    """Kalıp tanımadığı türü sessizce atlar: eşlemeye giren her tür adı kalıpta da geçmelidir (E65'in
+    başı bu yüzden bir kez PDF'e basılmadı)."""
+    kalip = (Path(settings.BASE_DIR) / "templates/documents/evrak.html").read_text(encoding="utf-8")
+    assert [tur for tur in evrak._BLOK_TURLERI if f'"{tur}"' not in kalip] == []
+
+
+def test_gercek_kisiye_resmi_yazi_iki_cizicide() -> None:
+    """RYUE md. 14/3: "Sayın Ad SOYAD" harfleri değiştirilmeden, sayı ve konuyla birlikte basılır;
+    başka biçimde muhatap ve birim reddedilir."""
+    ornek = evrak.ornek_resmi_yazi()
+    bas = evrak.KisiyeResmiYazi(
+        sayi="2026/4",
+        tarih="01.11.2026",
+        konu="Uydurma Konu",
+        muhatap=evrak.kisi_muhatabi(evrak.ad_soyad("ışıl", "örnek")),
+    )
+    belge = replace(ornek, bloklar=(bas, *ornek.bloklar[1:]))
+    assert evrak.belge_coz(evrak.kanonik_json(belge)) == belge
+    pdf = "".join(s.extract_text() for s in PdfReader(io.BytesIO(evrak.pdf_ciz(belge))).pages)
+    word = "\n".join(cizici.govde_metin_akisi(cizici.ac(evrak.docx_ciz(belge))))
+    for metin in ("2026/4", "01.11.2026", "Uydurma Konu", "Sayın Işıl ÖRNEK"):
+        assert metin in pdf and metin in word, metin
+    for alanlar in ({"muhatap": "Işıl ÖRNEK"}, {"birim": "Uydurma"}):
+        with pytest.raises(ValueError, match="14/3"):
+            replace(bas, **alanlar)
+
+
+def test_tablo_satiri_iki_sayfaya_bolunmez() -> None:
+    """Çok satırlı hücreleri olan satır bütünüyle sonraki sayfaya geçer: PDF'te her satırın bütün
+    parçaları aynı sayfadadır, Word'de satır `cantSplit` taşır."""
+    ornek = evrak.ornek_belge()
+    tablo = evrak.Tablo(
+        basliklar=("No", "Metin"),
+        satirlar=tuple((f"no{i}", " ".join([f"par{i}x"] * 70)) for i in range(20)),
+    )
+    belge = replace(ornek, bloklar=(ornek.bloklar[0], tablo))
+    sayfalar = [s.extract_text() for s in PdfReader(io.BytesIO(evrak.pdf_ciz(belge))).pages]
+    assert len(sayfalar) > 1
+    for i in range(20):
+        assert [s.count(f"par{i}x") for s in sayfalar if f"par{i}x" in s] == [70], i
+    word = cizici.ac(evrak.docx_ciz(belge))
+    satirlar = word.tables[-1].rows
+    assert len(satirlar) == 21
+    assert all("w:cantSplit" in satir._tr.xml for satir in satirlar)

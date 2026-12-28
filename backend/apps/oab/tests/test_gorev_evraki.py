@@ -324,7 +324,7 @@ def test_bos_kurulda_uyarilar() -> None:
 
 
 def test_deftere_islenen_kararin_sira_no_ve_sayfasi_basilir() -> None:
-    """Karar `TASLAK` iken "………"; deftere işlenince (F3 akışı; burada ORM'le) sıra no ve sayfa."""
+    """Karar `TASLAK` iken "………"; deftere işlenince (`kararlar.deftere_isle`; burada ORM'le) sıra no ve sayfa."""
     kurulum = ge_ortak.tam_kurulum()
     karar = BoardDecision.objects.get(
         meeting__term=kurulum.donem, meeting__organ="YK", meeting__status="YAPILDI"
@@ -345,6 +345,13 @@ def test_deftere_islenen_kararin_sira_no_ve_sayfasi_basilir() -> None:
     belge, _ = gorev_evraki.e01_belgesi(kurulum.donem)
     toplanti = next(b for b in belge.bloklar if isinstance(b, evrak.Tablo))
     assert {s[0]: s[1] for s in toplanti.satirlar}[gorev_evraki.KARAR_DEFTERI] == "42 / 13"
+    # Sonradan yazılan taslak, kabul edilmiş ya da reddedilmiş karar da defterdekinin yerine geçmez.
+    sonraki = kurullar.karar_taslagi_olustur(karar.meeting, kind=DecisionKind.GOREV_BOLUMU)
+    for durum in (DecisionStatus.TASLAK, DecisionStatus.KABUL_EDILDI, DecisionStatus.REDDEDILDI):
+        BoardDecision.objects.filter(pk=sonraki.pk).update(status=durum)
+        belge, _ = gorev_evraki.e01_belgesi(kurulum.donem)
+        toplanti = next(b for b in belge.bloklar if isinstance(b, evrak.Tablo))
+        assert {s[0]: s[1] for s in toplanti.satirlar}[gorev_evraki.KARAR_DEFTERI] == "42 / 13"
 
 
 def test_dk_veli_koltugundaki_kursiyer() -> None:
@@ -382,7 +389,7 @@ def test_dk_yedekten_cagrilan_asil_cagri_gunuyle() -> None:
 
 
 def test_yk_baskani_duser_yedek_cagrilir_e01() -> None:
-    """E01 (md. 13/6): başkan düşer, birinci yedek çağrılır (karar bağı F3'e dek yok: gerekçeyle).
+    """E01 (md. 13/6): başkan düşer, birinci yedek çağrılır (karar bağı yok: gerekçeyle).
     Yeni görev bölümüne dek tablo ve imza beş satırdır (başkanın boş satırı açılmaz, çağrılan "Üye");
     yedek tablosunda çağrılanın "Çağrılma tarihi" çağrı günüdür, ötekilerinde boş."""
     kurulum = ge_ortak.tam_kurulum()

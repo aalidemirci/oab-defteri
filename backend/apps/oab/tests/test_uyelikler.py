@@ -464,7 +464,7 @@ def test_katilim_yalniz_gorevdeki_asila() -> None:
     with pytest.raises(ValueError, match="çağrılmamış yedeğe"):
         kurullar.katilim_yaz(toplanti, yedek, present=True)
     assert not BoardMeetingAttendance.objects.exists()
-    # Yedek çağrısı (6. adım): karar bağı F3'e dek yoksa uyarı + gerekçedir.
+    # Yedek çağrısı (6. adım): karar bağı yoksa uyarı + gerekçedir.
     yedek = uyelik_gecisleri.yedek_cagir(
         yedek, organ="YK", promoted_on=date(2026, 11, 2), gerekce=uyum.Gerekce(metin="Uydurma.")
     )
@@ -473,7 +473,7 @@ def test_katilim_yalniz_gorevdeki_asila() -> None:
     assert [u.pk for u in selectors.gorevdeki_asillar(donem, "YK")] == [yedek.pk]
 
 
-def test_karar_taslagi_varsayilan_ve_f1c_turleri() -> None:
+def test_karar_taslagi_varsayilan_ve_turleri() -> None:
     donem = o.donem()
     toplanti = kurullar.toplanti_olustur(donem=donem, organ="YK", kind=MeetingKind.GOREV_BOLUMU)
     karar = kurullar.karar_taslagi_olustur(
@@ -482,8 +482,8 @@ def test_karar_taslagi_varsayilan_ve_f1c_turleri() -> None:
     assert karar.status == DecisionStatus.TASLAK
     assert (karar.book_id, karar.decision_no, karar.page_no) == (None, None, None)
     kurullar.karar_taslagi_olustur(toplanti, kind=DecisionKind.YEDEK_CAGIRMA)
-    with pytest.raises(ValueError, match="bu sürümde"):
-        kurullar.karar_taslagi_olustur(toplanti, kind=DecisionKind.HARCAMA)
+    with pytest.raises(ValueError, match="türü geçersiz"):
+        kurullar.karar_taslagi_olustur(toplanti, kind="BASKA")
     iz = AuditTrail.objects.get(model="oab.BoardDecision", object_id=str(karar.pk))
     assert iz.term_id == donem.pk and "text" in iz.changed_fields and "text" not in iz.values
     # Defterdeki (defter, sıra no) tekildir; deftere işlenen kararın defter bilgisi vardır.
@@ -500,5 +500,7 @@ def test_karar_taslagi_varsayilan_ve_f1c_turleri() -> None:
     dk = kurullar.toplanti_olustur(donem=donem, organ="DK", kind=MeetingKind.GOREV_BOLUMU)
     with pytest.raises(ValueError, match="yalnız yönetim kurulu"):
         kurullar.karar_taslagi_olustur(dk, kind=DecisionKind.YEDEK_CAGIRMA)
+    with pytest.raises(ValueError, match="yalnız görev bölümü kararı"):
+        kurullar.karar_taslagi_olustur(dk, kind=DecisionKind.HARCAMA)
     assert not BoardDecision.objects.filter(meeting=dk).exists()
     assert kurullar.karar_taslagi_olustur(dk, kind=DecisionKind.GOREV_BOLUMU).meeting_id == dk.pk

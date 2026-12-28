@@ -78,6 +78,8 @@ R1_DOSYA = "OAB-2023.12.r1.json"
 R1: dict[str, Any] = paket_ortak.oku(R1_DOSYA)
 R2_DOSYA = "OAB-2023.12.r2.json"
 R2: dict[str, Any] = paket_ortak.oku(R2_DOSYA)
+R3_DOSYA = "OAB-2023.12.r3.json"
+R3: dict[str, Any] = paket_ortak.oku(R3_DOSYA)
 #: Programla gelen bütün revizyonlar ve en yenisi: değer, atıf ve kapsam testleri en yenisine bakar
 #: (plan F2 §3.3); yeni revizyon eklenince bu testler kendiliğinden ona geçer.
 GERCEK = paket_ortak.REVIZYONLAR
@@ -105,6 +107,13 @@ _KISA_DOSYA = {
     "UE": ("okul-servisi-calistirma-usul-esaslari.md", "madde-", False),
     "G2020": ("okul-kantinlerinde-gida-ve-hijyen-denetimi-genelgesi-2020-8.md", "bolum-a-1-", True),
     "K5510": ("5510-sosyal-sigortalar-ve-genel-saglik-sigortasi-kanunu.md", "madde-", True),
+    "KDVK": ("3065-katma-deger-vergisi-kanunu.md", "madde-", False),
+    "TMY": ("tasinir-mal-yonetmeligi.md", "madde-", False),
+    "G2011": (
+        "ogrenci-kayit-kabullerinde-bagis-alinmamasi-genelgesi-2011-40.md",
+        "genelge-",
+        False,
+    ),
 }
 
 
@@ -138,6 +147,7 @@ class B:
     karar: str | None = None
     eksik_veri: str = "tamamlanacak"
     giris: str = "F1c"
+    olay_tarihi: str | None = None
 
 
 HB, HD, HG, KK = "hesap_butunlugu", "hesaplanan_deger", "hukuki_gecersizlik", "kullanici_karari"
@@ -187,9 +197,13 @@ DEGER_TABLOSU: dict[str, B] = {
     "uyelik.ayrilan_veli_devam": B(True, "mantiksal", "esit", None, "lafiz", ("Y 7/2",), _2023),
     "yonetim_kurulu.yedek_cagirma": B(["OY_SIRASI"], "liste", "parametre", None, "lafiz", ("Y 13/6",), _2012),
     "yonetim_kurulu.toplanti_yeter_sayi": B(4, "kisi", "en_az", HB, "lafiz", ("Y 13/3",), _2012, "F3"),
-    "yonetim_kurulu.karar_yeter_sayi": B(3, "kisi", "en_az", HB, "lafiz", ("Y 13/3",), _2012, "F3"),
-    "yonetim_kurulu.devamsizlik_siniri": B(3, "adet", "kucuktur", None, "lafiz", ("Y 13/6",), _2012, "F3"),
+    "yonetim_kurulu.karar_yeter_sayi": B(3, "kisi", "en_az", HB, "yorum", ("Y 13/3",), _2012, "F3"),
+    "yonetim_kurulu.devamsizlik_siniri": B(3, "adet", "kucuktur", None, "yorum", ("Y 13/6",), _2012, "F3"),
+    # `r3` (F3): on altı ekleme; değeri aynı yedi düzeltme (plan F3 §3, §9 S6 ve S7).
+    "yonetim_kurulu.toplanti_sikligi": B(1, "adet", "en_az", None, "yorum", ("Y 13/3",), _2012, "F3", eksik_veri="sapma", giris="F3"),
+    "yonetim_kurulu.olaganustu_cagri_ay": B(1, "ay", "en_cok", None, "lafiz", ("Y 13/8",), _2012, "F3", giris="F3"),
     "yonetim_kurulu.karar_defteri_noter_tasdiki": B(["NOTER"], "liste", "liste_icinde", None, "lafiz", ("Y 23/2",), _2012, eksik_veri="sapma"),
+    "defter.mem_tasdiki": B(["IL_ILCE_MEM"], "liste", "liste_icinde", None, "lafiz", ("Y 23/2",), _2012, "F3", eksik_veri="sapma", giris="F3"),
     # §6.4.3 Denetleme Kurulu (Y:224-237)
     "denetleme_kurulu.asil_uye": B(3, "kisi", "esit", None, "lafiz", _DK_KOLTUK, _2012),
     "denetleme_kurulu.yedek_uye": B(3, "kisi", "esit", None, "lafiz", _DK_KOLTUK, _2012),
@@ -212,17 +226,31 @@ DEGER_TABLOSU: dict[str, B] = {
     "temsilci.kantin_denetim_komisyonu": B(1, "kisi", "esit", None, "lafiz", ("G2020 a", "G2020 b"), "10.11.2020", kosul={"okul.kantin": ["KIRAYA_VERILIYOR", "BIRLIKCE_ISLETILIYOR"]}),
     # §6.4.5 Gelir, bağış, makbuz (Y:265, 269)
     "bagis.elden_yatirma_is_gunu": B(5, "is_gunu", "en_cok", None, "yorum", ("Y 16/3",), _2012, "F3"),
-    "makbuz.cilt_yaprak": B({"asil": 50, "kocan": 50}, "adet", "esit", None, "lafiz", ("Y 16/5",), _2012, "F3"),
+    "bagis.kayit_doneminde_toplanmaz": B(True, "mantiksal", "esit", None, "yorum", ("Y 15/2", "G2011 metni"), _2012, "F3", giris="F3"),
+    "bagis.sartli_amac": B(True, "mantiksal", "esit", HB, "lafiz", ("Y 16/4",), _2012, "F3", giris="F3"),
+    "bagis.ayni_teslim": B(True, "mantiksal", "esit", None, "yorum", ("Y 16/2", "TMY 16/1"), _2012, "F3", giris="F3"),
+    "gelir.bankada_toplanir": B(True, "mantiksal", "esit", None, "yorum", ("Y 16/1", "Y 18/2"), _2012, "F3", giris="F3"),
+    "makbuz.cilt_yaprak": B({"asil": 50, "kocan": 50}, "adet", "esit", None, "yorum", ("Y 16/5",), _2012, "F3"),
+    "makbuz.seri_cilt_sira_tekil": B(True, "mantiksal", "esit", HB, "yorum", ("Y 16/5",), _2012, "F3", giris="F3"),
+    "makbuz.muhur_ve_karar_kaydi": B(["MUHUR", "KARAR_KAYDI"], "liste", "hepsi", None, "yorum", ("Y 16/5", "Y 16/7"), _2012, "F3", giris="F3"),
     # §6.4.6 Harcama (Y:287)
     "harcama.alim_komisyonu_en_az": B(3, "kisi", "en_az", None, "lafiz", ("Y 18/1",), _2012),
     "harcama.alim_komisyonu_uyeleri": B(["YK_UYESI", "BIRLIK_UYESI"], "liste", "liste_icinde", None, "lafiz", ("Y 18/1",), _2012, "F4"),
     # §6.4.7 Kantin: arz bedeli ve pay (Y:280-282; EK-2 md. 7)
-    "arz_bedeli.kira_oran": B("0.03", "oran", "parametre", HD, "lafiz", ("Y 17/1-a-1", "E2 7/1"), _2012, "F3", kosul=_KIRA),
+    "arz_bedeli.kira_oran": B("0.03", "oran", "parametre", HD, "yorum", ("Y 17/1-a-1", "E2 7/1"), _2012, "F3", kosul=_KIRA),
     "arz_bedeli.isletme_oran": B("0.01", "oran", "parametre", HD, "lafiz", ("Y 17/1-b-1",), _2012, "F5", kosul=_ISLETME),
     "arz_bedeli.sozlesme_vade_gunu": B(10, "ayin_gunu", "en_cok", None, "lafiz", ("E2 7/1",), _2023, "F3", kosul=_KIRA),
-    "arz_bedeli.yonetmelik_vade_gunu": B(20, "ayin_gunu", "en_cok", None, "lafiz", ("Y 17/1-a-1", "Y 17/1-b-1"), _2012, "F3"),
+    "arz_bedeli.yonetmelik_vade_gunu": B(20, "ayin_gunu", "en_cok", None, "yorum", ("Y 17/1-a-1", "Y 17/1-b-1"), _2012, "F3"),
+    "arz_bedeli.donem_ay": B(3, "ay", "parametre", HD, "yorum", ("Y 17/1-a-1", "Y 17/1-b-1", "E2 7/1"), _2012, "F3", giris="F3"),
+    "arz_bedeli.takip_sorumlulari": B(["OKUL_MUDURU", "BIRLIK_BASKANI"], "liste", "hepsi", None, "yorum", ("Y 17/1-b-5",), _2012, "F3", giris="F3"),
     "pay_dagitimi.genel": B({"birlik": "0.80", "ilce": "0.10", "il": "0.10"}, "oran", "tablo", HD, "lafiz", ("Y 17/1-a-2", "Y 17/1-b-2", "E2 7/2"), _2012, "F3", kosul={"okul.yerlesim_turu": ["BUYUKSEHIR", "DIGER"]}),
     "pay_dagitimi.il_merkezi": B({"birlik": "0.80", "ilce": "0.00", "il": "0.20"}, "oran", "tablo", HD, "yorum", ("Y 17/1-a-2", "Y 17/1-b-2"), _2012, "F3", kosul={"okul.yerlesim_turu": ["IL_MERKEZI_BUYUKSEHIR_DEGIL"]}),
+    "kira.odeme_gunleri": B({"ilk": 5, "son": 15}, "ayin_gunu", "aralik", None, "yorum", ("E2 4/1", "E2 7/2"), _2023, "F3", giris="F3"),
+    "kira.yariyil_ayi_carpani": B("0.5", "oran", "carpan", HD, "yorum", ("E2 4/1",), _2023, "F3", giris="F3"),
+    "kira.ay_sayisi": B([9, 12], "ay", "liste_icinde", None, "lafiz", ("E2 4/1", "Y 19/3"), _2023, "F3", giris="F3", olay_tarihi="imza_gunu"),
+    "kira.dekont_teslimi": B(True, "mantiksal", "esit", None, "lafiz", ("E2 7/2", "E2 7/1"), _2023, "F3", giris="F3"),
+    # 7103 sayılı Kanunun 30. maddesi yayımı günü yürürlüğe girdi (RG 27.03.2018, 2. mükerrer; md. 93/1-g).
+    "kantin.kdv_istisnasi": B(True, "mantiksal", "esit", HD, "lafiz", ("KDVK 17/4-d",), "27.03.2018", "F3", kosul=_KIRA, giris="F3"),
     # §6.4.8 Kantin (Y:398)
     "kantin.isletmede_vergi_uyarisi": B(True, "mantiksal", "esit", None, "lafiz", ("Y 23/3",), _2012, kosul=_ISLETME),
     # §6.4.10 Personel (5510:60, 43; Y:72)
@@ -356,6 +384,93 @@ def test_r2_degisiklikleri_sekiz_ekleme_ve_bir_duzeltme() -> None:
     assert "birinci toplantının günü" in simdi["uyari_metni"]
 
 
+#: `r3`'ün (F3) on altı eklemesi: tasarımda girişi F3 olan on üç kural ve plan F3 §9 S6'nın üç uyarısı.
+R3_EKLENEN = frozenset(
+    {
+        "yonetim_kurulu.toplanti_sikligi",
+        "yonetim_kurulu.olaganustu_cagri_ay",
+        "bagis.kayit_doneminde_toplanmaz",
+        "bagis.sartli_amac",
+        "bagis.ayni_teslim",
+        "makbuz.seri_cilt_sira_tekil",
+        "makbuz.muhur_ve_karar_kaydi",
+        "arz_bedeli.donem_ay",
+        "arz_bedeli.takip_sorumlulari",
+        "kira.odeme_gunleri",
+        "kira.yariyil_ayi_carpani",
+        "kira.ay_sayisi",
+        "kantin.kdv_istisnasi",
+        "defter.mem_tasdiki",
+        "gelir.bankada_toplanir",
+        "kira.dekont_teslimi",
+    }
+)
+#: `r3`'ün yalnız uyarı metni değişen düzeltmesi: metin ödenmemiş bedeli de anlatır (F3a-1 denetimi).
+R3_METNI_DUZELTILEN = "arz_bedeli.sozlesme_vade_gunu"
+#: `r3`'ün yedi düzeltmesi: değer ve yürürlük aynı; altısının dayanağı yorum (plan F3 §9 S7).
+R3_DUZELTILEN = frozenset(
+    {
+        R3_METNI_DUZELTILEN,
+        "yonetim_kurulu.karar_yeter_sayi",
+        "yonetim_kurulu.devamsizlik_siniri",
+        "makbuz.cilt_yaprak",
+        "arz_bedeli.kira_oran",
+        "arz_bedeli.yonetmelik_vade_gunu",
+        "pay_dagitimi.il_merkezi",
+    }
+)
+
+
+def test_r3_kural_sayimi() -> None:
+    """Plan F3 §3 ve §9 S6 (a): r3 = 79 kural (63 + 16); 23 sert, 56 uyarı; giriş F1c 55, F2 8, F3 16;
+    davranış fazı F1c 37, F2 13, F3 26, F4 1, F5 1, F8 1."""
+    kurallar = R3["kurallar"]
+    assert (R3["rev"], len(kurallar)) == (3, 79)
+    assert _dagilim([k["tur"] for k in kurallar]) == {"sert": 23, "uyari": 56}
+    assert _dagilim([k["giris"] for k in kurallar]) == {"F1c": 55, "F2": 8, "F3": 16}
+    assert {k["id"] for k in kurallar if k["giris"] == "F3"} == R3_EKLENEN
+    assert _dagilim([k["davranis_fazi"] for k in kurallar]) == {
+        "F1c": 37,
+        "F2": 13,
+        "F3": 26,
+        "F4": 1,
+        "F5": 1,
+        "F8": 1,
+    }
+    sertler = {k["id"] for k in kurallar if k["tur"] == "sert"}
+    assert sertler - {k["id"] for k in R2["kurallar"] if k["tur"] == "sert"} == {
+        "bagis.sartli_amac",
+        "makbuz.seri_cilt_sira_tekil",
+        "arz_bedeli.donem_ay",
+        "kira.yariyil_ayi_carpani",
+        "kantin.kdv_istisnasi",
+    }
+
+
+def test_r3_degisiklikleri_on_alti_ekleme_ve_yedi_duzeltme() -> None:
+    """`r2`'nin düzeltilmeyen her kuralı aynen taşınır; düzeltilenin yalnız metinleri ve dayanak türü
+    değişir: hesaba ve uyarının doğmasına giren alanlar aynıdır (plan F3 §9 S7)."""
+    beyan = {(s["id"], s["tur"]) for s in R3["degisiklikler"]}
+    assert beyan == {(kid, "ekleme") for kid in R3_EKLENEN} | {
+        (kid, "duzeltme") for kid in R3_DUZELTILEN
+    }
+    assert len(R3["degisiklikler"]) == len(beyan) == 23
+    assert denetimler.d2_kimlik(R3, R2) == []
+    r3 = {k["id"]: k for k in R3["kurallar"]}
+    for once in R2["kurallar"]:
+        simdi = r3[once["id"]]
+        if once["id"] not in R3_DUZELTILEN:
+            assert simdi == once, once["id"]
+            continue
+        degisen = {ad for ad in once.keys() | simdi.keys() if once.get(ad) != simdi.get(ad)}
+        if once["id"] == R3_METNI_DUZELTILEN:
+            assert degisen == {"uyari_metni"}
+            continue
+        assert "yorum" in degisen, once["id"]
+        assert degisen <= {"aciklama", "dayanak_turu", "uyari_metni", "yorum"}, once["id"]
+        assert simdi["dayanak_turu"] == "yorum", once["id"]
+
+
 # ======================================================================= değer tablosu
 
 
@@ -378,6 +493,7 @@ def test_deger_tablosu(kid: str) -> None:
     assert (k["giris"], k["davranis_fazi"]) == (b.giris, b.davranis_fazi)
     assert k.get("kosul") == b.kosul
     assert (k.get("karar") or {}).get("kimlik") == b.karar
+    assert k.get("olay_tarihi") == b.olay_tarihi
     assert k["eksik_veri"] == b.eksik_veri and k["toplu_gerekce"] is True
 
 
@@ -389,7 +505,7 @@ def test_sema_gecerli() -> None:
     (`hepsi`, `buyuktur`; `sema_surumu` 1'de kalır, plan F2 §3.3)."""
     jsonschema.Draft202012Validator.check_schema(SEMA)
     assert [icerik["rev"] for icerik in GERCEK] == list(range(1, len(GERCEK) + 1))
-    assert len(GERCEK) >= 2
+    assert len(GERCEK) >= 3
     for icerik in GERCEK:
         assert icerik["sema_surumu"] == 1
         assert not list(jsonschema.Draft202012Validator(SEMA).iter_errors(icerik))
@@ -411,6 +527,34 @@ def test_sema_hepsi_ve_buyuktur_karsilastirmalarini_tanir() -> None:
         assert sema_hatalari(icerik, SEMA) == [], (kid, ad)
         assert not list(jsonschema.Draft202012Validator(SEMA).iter_errors(icerik)), (kid, ad)
         assert _d1(icerik) == [], (kid, ad)
+
+
+def test_sema_aralik_ve_tamsayi_listesini_tanir() -> None:
+    """`r3`'ün iki yeni değer biçimi (plan F3 §3.3): `aralik` yalnız `{ilk, son}` tamsayı nesnesiyle,
+    tamsayı listesi yalnız `liste_icinde` ile geçerlidir."""
+    for kars, deger, gecerli in (
+        ("aralik", {"ilk": 5, "son": 15}, True),
+        ("aralik", {"ilk": 5}, False),
+        ("aralik", {"ilk": 5, "son": 15, "orta": 10}, False),
+        ("aralik", {"ilk": "5", "son": "15"}, False),
+        ("aralik", 5, False),
+        ("aralik", [5, 15], False),
+        ("liste_icinde", [9, 12], True),
+        ("liste_icinde", [9, 9], False),
+        ("liste_icinde", [9, "ON_IKI"], False),
+        ("liste_icinde", [True], False),
+        ("hepsi", [9, 12], False),
+        ("esit", [9, 12], False),
+        ("parametre", [9, 12], False),
+    ):
+        icerik = _kopya()
+        _kural0(icerik).update(karsilastirma=kars, deger=deger)
+        hatalar = sema_hatalari(icerik, SEMA)
+        assert (hatalar == []) is gecerli, (kars, deger, hatalar)
+        jsonschema_hatali = bool(list(jsonschema.Draft202012Validator(SEMA).iter_errors(icerik)))
+        assert jsonschema_hatali is not gecerli, (kars, deger)
+        if not gecerli:
+            assert any(".deger" in satir for satir in hatalar), (kars, deger)
 
 
 #: Karşılaştırmayla değer türünün uyuşmadığı yazımlar; `denetle`ye kalmadan açılışta (D1) düşer.
@@ -530,7 +674,7 @@ def test_kucuk_dogrulayici_jsonschema_ile_ayni_sonucu_verir(ad: str) -> None:
 
 @pytest.mark.parametrize(
     "ornek",
-    [1, 1.0, True, None, "0.03", [], {}, {"a": 1}, {"a": {"b": "0.1"}}, ["A", "A"], ["A"]],
+    [1, 1.0, True, None, "0.03", [], {}, {"a": 1}, {"a": {"b": "0.1"}}, ["A", "A"], ["A"], [9, 12]],
 )
 def test_kucuk_dogrulayici_deger_tanimini_jsonschema_gibi_okur(ornek: Any) -> None:
     sema = {**SEMA, "$ref": "#/$defs/deger"}
@@ -839,6 +983,30 @@ def test_paragraf_bicimli_fikra() -> None:
     )
 
 
+def test_kanunun_numarali_fikrasi() -> None:
+    """KDVK md. 17 `(n)` taşımaz: `4. Diğer İstisnalar:` fıkradır, d bendi onun penceresindedir."""
+    assert atif_ortak.d4_fikra_hatalari(_madde("KDVK 17/4-d"), KORPUS) == []
+    for kisa in ("KDVK 17/3-d", "KDVK 17/4-e"):
+        assert atif_ortak.d4_fikra_hatalari(_madde(kisa), KORPUS), kisa
+    # Başka kanunda numaralı satır bent ya da alt satırdır, fıkra sayılmaz.
+    for capa, fikra in (
+        ("193-gelir-vergisi-kanunu.md#madde-94", "6"),
+        ("2429-ulusal-bayram-ve-genel-tatiller-hakkinda-kanun.md#madde-2", "1"),
+    ):
+        assert atif_ortak.d4_fikra_hatalari({"capa": capa, "fikra": fikra}, KORPUS), capa
+
+
+def test_fikrasiz_genelge_atfi_yalniz_tek_capali_listede(tmp_path: Path) -> None:
+    """Plan F3 §7 U13: `1-`, `2-` maddeli genelgeye fıkrasız atıf yalnız adı yazılı genelgede geçer."""
+    assert atif_ortak.d4_fikra_hatalari(_madde("G2011 metni"), KORPUS) == []
+    kok = _sentetik(tmp_path, "1- Birinci.\n\n2- İkinci.")
+    hatalar = atif_ortak.d4_fikra_hatalari({"capa": "s.md#madde-1"}, kok)
+    assert any("fıkra boş olamaz" in satir for satir in hatalar)
+    assert atif_ortak.d4_fikra_hatalari({"capa": "s.md#madde-1", "fikra": "2"}, kok)
+    # Fıkrasız geçilebilen her çapanın atıfta basılacak konumu yazılıdır, fazlası da yoktur.
+    assert set(erisim._TEK_CAPALI_KONUMLAR) == set(atif_ortak.TEK_CAPALI_GENELGELER)
+
+
 def test_mulga_fikraya_atif_yakalanir() -> None:
     hatalar = atif_ortak.d4_fikra_hatalari({"capa": f"{Y}#madde-20", "fikra": "10"}, KORPUS)
     assert any("mülga" in satir for satir in hatalar)
@@ -927,6 +1095,20 @@ def test_arz_vadeleri_sirali() -> None:
     icerik = _kopya()
     _bul(icerik, "arz_bedeli.sozlesme_vade_gunu")["deger"] = 20
     assert any("vade" in s for s in denetimler.d5_tutarlilik(icerik))
+
+
+def test_kira_odeme_gunleri_sirali() -> None:
+    for ilk, gecerli in ((14, True), (15, False), (16, False)):
+        icerik = deepcopy(R3)
+        _bul(icerik, "kira.odeme_gunleri")["deger"]["ilk"] = ilk
+        assert (denetimler.d5_tutarlilik(icerik) == []) is gecerli, ilk
+
+
+def test_arz_donemi_yili_tam_boler() -> None:
+    for ay, gecerli in ((3, True), (12, True), (5, False), (24, False), (0, False)):
+        icerik = deepcopy(R3)
+        _bul(icerik, "arz_bedeli.donem_ay")["deger"] = ay
+        assert (denetimler.d5_tutarlilik(icerik) == []) is gecerli, ay
 
 
 def test_yeter_sayi_carpani_kucuk_okul_carpanindan_buyuk() -> None:
@@ -1101,6 +1283,8 @@ def test_kimliksiz_isaret_yazim_hatasidir() -> None:
 #: üretilse de bu satır tutmalıdır. Yeni revizyon program sürümüyle yayımlanınca buraya eklenir.
 YAYIMLANMIS_OZETLER = {
     R1_DOSYA: "e0ba5c776da96b5aa9bec39f6a5f9152c53101f9334f64fdecee32011228b68a",
+    R2_DOSYA: "a27dc43ea26ff8a7d312e06428c0a4604863d775f87e55b52fea064a63211e22",
+    R3_DOSYA: "286443ffdfcce54386a4c5d7010cde86b20a2930310b61fc7ac97d68f6ff5c0a",
 }
 
 
@@ -1110,7 +1294,7 @@ def test_dagitilan_paket_ozeti() -> None:
     diskteki = sorted(
         (yol.name for yol in yk.PAKETLER_DIZINI.glob("OAB-*.r*.json")), key=yk._ad_parcalari
     )
-    assert diskteki == list(paket_ortak.DOSYALAR) and R2_DOSYA in diskteki
+    assert diskteki == list(paket_ortak.DOSYALAR) and set(YAYIMLANMIS_OZETLER) == set(diskteki)
     assert manifest["paketler"] == [
         {"dosya": ad, "sha256": hashlib.sha256((yk.PAKETLER_DIZINI / ad).read_bytes()).hexdigest()}
         for ad in diskteki
@@ -1263,8 +1447,8 @@ def test_sabit_taramasi_kaliplari_yakalar() -> None:
         'b = "0.80"\n'
         "c = timedelta(days=15)\n"
         "d = taban * 4\n"
-        "e = timedelta(days=9)\n"
-        "f = x * 9\n"
+        "e = timedelta(days=37)\n"
+        "f = x * 37\n"
     )
     assert isaret_ortak.sabit_bulgulari(kaynak, tamsayilar, ondaliklar) == [
         (1, '"0.03"'),
@@ -1448,10 +1632,23 @@ def test_kullanici_karari_atfi_yonetmelik_geregi_demez() -> None:
         ("temsilci.kantin_denetim_komisyonu", "G.2020/8 A-1/a"),
         ("genel_kurul.olaganustu_cagiranlar", "md. 9/6"),
         ("genel_kurul.secim_bicimi", "md. 10/1-d"),
+        ("kantin.kdv_istisnasi", "KDVK md. 17/4-d"),
+        ("kira.odeme_gunleri", "EK-2 md. 4/1. paragraf"),
+        ("arz_bedeli.takip_sorumlulari", "md. 17/1-b-5"),
+        ("defter.mem_tasdiki", "md. 23/2"),
     ],
 )
 def test_atif_metni(kid: str, beklenen: str) -> None:
     assert erisim.atif_metni(KURALLAR[kid]) == beklenen
+
+
+def test_ek_atif_metinleri_kisa_adla_basilir() -> None:
+    """OAB Yönetmeliği dışındaki ek dayanak kısa adıyla basılır; tek çapalı genelge "(1-2)" (U13)."""
+    for kid, beklenen in (
+        ("bagis.kayit_doneminde_toplanmaz", "G.2011/40 (1-2)"),
+        ("bagis.ayni_teslim", "TMY md. 16/1"),
+    ):
+        assert [erisim._tam_konum(m) for m in KURALLAR[kid]["ek_madde"]] == [beklenen]
 
 
 def test_her_atif_dosyasinin_kisa_adi_var() -> None:
@@ -1481,6 +1678,20 @@ def test_her_atif_dosyasinin_kisa_adi_var() -> None:
         ("genel_kurul.yeni_okul_ay", 3, "uyari"),
         ("genel_kurul.olaganustu_cagiranlar", "MUDUR_25_2", "uygun"),
         ("genel_kurul.olaganustu_cagiranlar", "MUDUR_YENI_OKUL", "uyari"),
+        ("kira.odeme_gunleri", 4, "uyari"),
+        ("kira.odeme_gunleri", 5, "uygun"),
+        ("kira.odeme_gunleri", 15, "uygun"),
+        ("kira.odeme_gunleri", 16, "uyari"),
+        ("kira.ay_sayisi", 9, "uygun"),
+        ("kira.ay_sayisi", 10, "uyari"),
+        ("kira.ay_sayisi", 12, "uygun"),
+        ("yonetim_kurulu.toplanti_sikligi", 1, "uygun"),
+        ("yonetim_kurulu.toplanti_sikligi", 0, "uyari"),
+        ("yonetim_kurulu.olaganustu_cagri_ay", 1, "uygun"),
+        ("yonetim_kurulu.olaganustu_cagri_ay", 2, "uyari"),
+        ("defter.mem_tasdiki", "IL_ILCE_MEM", "uygun"),
+        ("defter.mem_tasdiki", "NOTER", "uyari"),
+        ("makbuz.muhur_ve_karar_kaydi", ["MUHUR"], "uyari"),
     ],
 )
 def test_denetle_sinirin_iki_yani(kid: str, gozlenen: Any, durum: str) -> None:
@@ -1616,6 +1827,23 @@ def test_hepsi_tek_degeri_kume_saymaz() -> None:
         denetle("genel_kurul.secim_bicimi", "LISTE")
     assert erisim._uyuyor("hepsi", ["B", "A", "C"], ["A", "B"]) is True
     assert erisim._uyuyor("hepsi", ["A"], ["A", "B"]) is False
+
+
+def test_aralik_iki_ucu_da_kapsar_sayi_ister() -> None:
+    """Plan F3 §3.3: `aralik` ilk ≤ gözlenen ≤ son; sayı olmayan gözlenen programlama hatasıdır."""
+    deger = {"ilk": 5, "son": 15}
+    assert [g for g in range(1, 32) if erisim._uyuyor("aralik", g, deger)] == list(range(5, 16))
+    for bozuk in (True, "10", [10], {"ilk": 5}, 10.0):
+        with pytest.raises(TypeError):
+            erisim._uyuyor("aralik", bozuk, deger)
+
+
+def test_r3_sapma_kurallarinda_eksik_veri_metni_yer_tutucusuzdur() -> None:
+    """`eksik_veri: sapma` metni veri yokken biçimlenmeden gösterilir (`denetle`): yer tutucu kalmaz."""
+    for k in EN_YENI["kurallar"]:
+        if k["eksik_veri"] == "sapma":
+            sonuc = denetle(k["id"])
+            assert sonuc["durum"] == "uyari" and "{" not in sonuc["mesaj"], k["id"]
 
 
 def test_eksik_veri_gerekce_istemeden_eksik_doner() -> None:
@@ -1983,6 +2211,23 @@ def test_r2_yalniz_ekleme_ve_hesap_degistirmez(monkeypatch: pytest.MonkeyPatch) 
     assert genel_kurul_hesabi.genel_kurul_yeter_sayisi(120, tarih=GUN, donem=sonra).gerekli == once
     assert GeneralAssembly.objects.get(pk=kurul.pk).quorum_required == kurul.quorum_required
     assert kural(_R2_DUZELTME, tarih=GUN, donem=sonra) == _kayit_al(R1, _R2_DUZELTME)["deger"]
+
+
+@pytest.mark.django_db
+def test_r3_e_gecis_hesap_degistirmez_onay_istemez(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Plan F3 §7 U1: `r2`'ye bağlı açık dönem `r3`'e on altı ekleme ve yedi düzeltmeyle geçer;
+    düzeltilen kuralların hesaba giren alanları aynı, etkilenen kayıt yok, onay istenmez."""
+    _dagit(monkeypatch, R1, R2)
+    donem = _ilk_donem()
+    kurul = genel_kurul.yeter_sayiyi_dondur(_kurul(donem), tarih=GUN)
+    _dagit(monkeypatch, R1, R2, R3)
+    fark = kural_bagi.revizyon_gecisi(donem, paket=PAKET, rev=3)
+    assert set(fark.eklenen) == R3_EKLENEN and set(fark.duzeltilen) == R3_DUZELTILEN
+    assert (fark.cikarilan, fark.biten, fark.deger_degisen, fark.kayitlar) == ((), (), (), ())
+    for kid in R3_DUZELTILEN:
+        assert _hesap_alanlari(R3, kid) == _hesap_alanlari(R2, kid), kid
+    assert _bag(donem) == (PAKET, 3)
+    assert GeneralAssembly.objects.get(pk=kurul.pk).quorum_required == kurul.quorum_required
 
 
 @pytest.mark.django_db

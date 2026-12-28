@@ -1,7 +1,8 @@
 // Kullanım Kılavuzu — kabuk, bölüm dizilişi ve sözlük kilitleri (aile kalıbı). Aile iskeletinin
 // kütüphane içeriği ve onu ekran metinleriyle eşleyen testler F1a-2'de silindi. F1c'nin bölümleri
 // (13. adım) aynı kilitlere bağlandı: ekran, sekme, düğme ve belge adları ekran sabitlerinden okunur.
-// F2'nin bölümleri (Genel Kurul, Gelen-Giden Evrak) ve güncellenen bölümler de aynı kilitlerdedir.
+// F2'nin bölümleri (Genel Kurul, Gelen-Giden Evrak) ve F3a'nınkiler (Yönetim Kurulu Toplantıları,
+// Defterler) ve güncellenen bölümler de aynı kilitlerdedir.
 //
 // Üç tür kilit var:
 // 1. Ekran adları DEPODAN gelir: sekme, başlık ve düğme adları ekran sabitlerinden okunur;
@@ -26,6 +27,8 @@ import { TAB_ITEMS as AYAR_SEKMELERI } from "../ayarlar/AyarlarPage";
 import {
   ACILIS_HAZIRLIK,
   BIRLIK_DONEMI_BASLIGI,
+  DEFTERLER_KARTI_BASLIGI,
+  DUGME_DEFTERLERI_AC,
   DONEM_YOK_YENI_OKUL_ACIKLAMASI,
   DUGME_DONEMI_IPTAL,
   DUGME_SURUMU_GUNCELLE,
@@ -39,6 +42,16 @@ import {
   EKSIK_EKLER_KARTI_BASLIGI,
   GERI_YUKLEME_KARTI_BASLIGI,
 } from "../butunluk/metinler";
+import {
+  BOLUM_BASLIGI,
+  DEFTERLER_BASLIGI,
+  DUGME_ARSIV,
+  DUGME_DOLDU,
+  DUGME_DUZELT as DUGME_DEFTER_DUZELT,
+  DUGME_IPTAL as DUGME_DEFTER_IPTAL,
+  DUGME_KARAR_DEFTERI,
+  TASDIK_UYARISI_BASLIGI,
+} from "../defterler/metinler";
 import { ERISIM_GUNLUGU_BASLIGI } from "../erisim/metinler";
 import {
   DUGME_OLUSTUR,
@@ -76,6 +89,7 @@ import {
 } from "../gecis-kurulumu/metinler";
 import {
   DEFTER_YOK,
+  DOKUM_ADI,
   DUGME_DEFTER,
   DUGME_YENI_KAYIT,
   GELEN_GIDEN_BASLIGI,
@@ -89,6 +103,7 @@ import {
   ADIM_SONRASI,
   ADIM_TOPLANTI,
   ADIM_TUTANAK,
+  ALAN_CAGRI_KARARI,
   BELGELER_BASLIGI,
   DK_CAGRI_BOLUM_BASLIGI,
   DK_RAPORU_EKI_BASLIGI,
@@ -138,18 +153,23 @@ import {
   DUGME_KAPAT,
   DUGME_SIFIRLA,
   KULLANICILAR_BASLIGI,
+  GOREV_BOLUMUNU_GIR,
   ORGANLARA_GIT,
   YENI_HESAP_BASLIGI,
 } from "../kullanicilar/metinler";
 import { ADIMLAR as SIHIRBAZ_ADIMLARI } from "../kurulum/KurulumPage";
 import {
+  CAGRI_YAZISI_ADI,
+  DUGME_CAGRI_KARARI_BAGLA,
   DUGME_DAYANAK,
   DUGME_DK_GOREV_BOLUMU,
   DUGME_DUSUR,
   DUGME_ENGEL,
   DUGME_GOREV_BOLUMU,
+  DUGME_KARAR_BAGLA,
   DUGME_KAYDI_IPTAL,
   DUGME_YEDEK_CAGIR,
+  DUGME_YK_TOPLANTILARI,
   ORGANLAR_BASLIGI,
   TOPLANTI_GUNU_BASLIGI,
 } from "../organlar/metinler";
@@ -161,6 +181,8 @@ import type { Yetki } from "../oturum/yetki";
 import { GENEL_KURUL_MADDESI, YOL_HARITASI_MADDELERI } from "../pano/BaslangicYolHaritasi";
 import {
   AY_BASLIGI,
+  DEFTERE_ISLENECEK_BASLIGI,
+  DEFTER_ADI,
   DONEM_ONAYI_BASLIGI,
   GK_IKINCI_TOPLANTI_BASLIGI,
   GK_ILAN_BASLIGI,
@@ -178,9 +200,32 @@ import {
   VERI_SORUMLUSU_TAMAMLANACAK,
   YAPILDI_PENCERESI_BASLIGI,
   YARIM_TASLAK_BASLIGI,
+  YK_AYLIK_TOPLANTI_BASLIGI,
+  YK_DEVAMSIZLIK_BASLIGI,
   YK_GOREV_BOLUMU_BASLIGI,
+  YK_OLAGANUSTU_CAGRI_BASLIGI,
+  YK_SONUC_BEKLIYOR_BASLIGI,
+  YK_TOPLANTISI_BASLIGI,
 } from "../pano/metinler";
 import { CIZELGE_BASLIGI, DUGME_TEMSILCI_EKLE, TEMSILCILER_BASLIGI } from "../temsilciler/metinler";
+import {
+  AYLAR_BASLIGI,
+  CAGRI_BASLIGI,
+  CIZELGE_ADI,
+  DEVAMSIZLIK_BASLIGI,
+  DUGME_DUZELTME_KARARI,
+  DUGME_ISLENDI,
+  DUGME_KARAR_SONUCU,
+  DUGME_KATILIM,
+  DUGME_PLANLA as DUGME_TOPLANTI_PLANLA,
+  DUGME_SAKAT,
+  DUGME_SONUC as DUGME_TOPLANTI_SONUCU,
+  DUGME_TASLAK_EKLE,
+  DUGME_TOPLANTI_IPTAL,
+  DUGME_YER_DUZELT,
+  SAYFA_BASLIGI as YK_TOPLANTILARI_BASLIGI,
+  TOPLANTI_BELGESI_ADI,
+} from "../yonetim-kurulu/metinler";
 import { KILAVUZ_SIHIRBAZ_KAPALI_METNI } from "./bolumler/PrograminKonumu";
 import {
   AltBaslik,
@@ -241,8 +286,11 @@ const BEKLENEN_BOLUMLER: ReadonlyArray<readonly [id: string, baslik: string]> = 
   // F2: genel kurul (birlik dönemini açar, organları seçer) ve gelen-giden evrak.
   ["genel-kurul", GENEL_KURUL_BASLIGI],
   ["organlar", ORGANLAR_BASLIGI],
+  // F3a: yönetim kurulunun toplantıları ve kararları, tasdikli defterler.
+  ["yk-toplantilari", YK_TOPLANTILARI_BASLIGI],
   ["temsilciler", TEMSILCILER_BASLIGI],
   ["gelen-giden-evrak", GELEN_GIDEN_BASLIGI],
+  ["defterler", DEFTERLER_BASLIGI],
   ["yedek-ve-geri-yukleme", "Yedek ve Geri Yükleme"],
   ["guvenlik-ve-kvkk", "Güvenlik ve Kişisel Veriler"],
   ["guncelleme", sekmeAdi(AYAR_SEKMELERI, "guncelleme")],
@@ -261,9 +309,13 @@ const MEVZUAT_ALINTILARI: Readonly<Record<string, string>> = {
     "Genel kurul toplantılarının yeri, zamanı ve gündemi en az onbeş gün önceden üyelere elden yazılı olarak bildirilir, okul ilan panosu ile okulun internet sayfasında duyurulur.",
   "Yönetmelik md. 11/1-ç":
     "Genel kurulda hesaplar ibra edilmediğinde diğer gündem maddelerinin görüşülmesine devam edilir. Divan, ibra edilmeyen muhasebe evraklarını tutanak altına alarak seçilen yeni yönetim ve denetleme kuruluna teslim eder. Bu durum, yeni yönetim kurulu ve okul yönetimi tarafından il/ilçe millî eğitim müdürlüğüne resmî yazıyla bildirilir.",
+  "Yönetmelik md. 13/3":
+    "Eğitim ve öğretim yılı içinde en az dört üyenin katılımı ile ayda bir toplanır ve karar yeter sayısı üçtür. Toplantılar gerektiğinde okulun eğitim ve öğretime açık olmadığı zamanlarda da yapılabilir.",
   "Yönetmelik md. 13/5": "Yönetim kurulu kararları, karar defterine el ile yazılarak imzalanır.",
   "Yönetmelik md. 13/6":
     "Özürsüz olarak üst üste üç toplantıya katılmayan yönetim kurulu üyesinin görevi sona erer. Bu şekilde görevi sona erenler ile öğrencisinin okuldan ayrılması veya öğrenciliğin sona ermesi nedenleriyle yönetim kurulu üyeliği sona eren velinin yerine yedek üyeler, aldıkları oy sırasına göre asıl üye olarak göreve çağırılır.",
+  "Yönetmelik md. 13/8":
+    "Yönetim kurulu üye sayısının, yedeklerle birlikte karar yeter sayısının altına düşmesi hâlinde, öncelikle başkan veya okul müdürü tarafından bir ay içinde genel kurul olağanüstü toplantıya çağrılır.",
   "Yönetmelik md. 14/5":
     "Denetleme kurulu, yaptığı denetimler sonucu, yönetim kurulunun 6 ncı maddede sayılan birliğin görev ve yetkilerine aykırı faaliyetlerini tespit etmesi hâlinde genel kurulu olağanüstü toplantıya çağırır.",
   "Yönetmelik md. 23/2":
@@ -287,7 +339,9 @@ const SAYFA_ADRESLERI = [
   "/",
   "/birlik-donemi",
   "/birlik-donemi/gecis-kurulumu",
+  "/birlik-donemi/defterler",
   "/genel-kurul",
+  "/yk-toplantilari",
   "/gelen-giden-evrak",
   "/kisiler",
   "/organlar",
@@ -667,6 +721,15 @@ describe("KilavuzPage — bölüm içerikleri", () => {
       VERI_SORUMLUSU_TAMAMLANACAK,
       E14_ADI,
       GENEL_KURUL_MADDESI.baslik,
+      // F3a: yönetim kurulunun toplantı ve karar işleri, tasdiki eksik defterler.
+      YK_AYLIK_TOPLANTI_BASLIGI,
+      YK_TOPLANTISI_BASLIGI,
+      YK_SONUC_BEKLIYOR_BASLIGI,
+      DEFTERE_ISLENECEK_BASLIGI,
+      YK_DEVAMSIZLIK_BASLIGI,
+      YK_OLAGANUSTU_CAGRI_BASLIGI,
+      DEFTER_ADI.KARAR_DEFTERI,
+      DEFTER_ADI.GELEN_GIDEN_EVRAK_DEFTERI,
     ],
     "hesaplar-ve-oturum": [
       KILIT_EKRANI_BASLIGI,
@@ -681,6 +744,7 @@ describe("KilavuzPage — bölüm içerikleri", () => {
       DUGME_KAPAT,
       ALAN_UYELIK,
       ORGANLARA_GIT,
+      GOREV_BOLUMUNU_GIR,
     ],
     "okul-karti": [sekmeAdi(AYAR_SEKMELERI, "okul")],
     "ders-yili-kapali-gunler": [
@@ -705,6 +769,37 @@ describe("KilavuzPage — bölüm içerikleri", () => {
       DONEM_YOK_YENI_OKUL_ACIKLAMASI,
       KURAL_GUNCELLEME_BASLIGI,
       DUGME_SURUMU_GUNCELLE,
+      DEFTERLER_KARTI_BASLIGI,
+      DUGME_DEFTERLERI_AC,
+    ],
+    "yk-toplantilari": [
+      YK_TOPLANTILARI_BASLIGI,
+      AYLAR_BASLIGI,
+      DUGME_TOPLANTI_PLANLA,
+      DUGME_KATILIM,
+      DUGME_TOPLANTI_SONUCU,
+      DUGME_TOPLANTI_IPTAL,
+      DUGME_TASLAK_EKLE,
+      DUGME_KARAR_SONUCU,
+      DUGME_ISLENDI,
+      DUGME_YER_DUZELT,
+      DUGME_DUZELTME_KARARI,
+      DUGME_SAKAT,
+      DEVAMSIZLIK_BASLIGI,
+      CAGRI_BASLIGI,
+      TOPLANTI_BELGESI_ADI,
+      CIZELGE_ADI,
+    ],
+    defterler: [
+      DEFTERLER_BASLIGI,
+      ...Object.values(BOLUM_BASLIGI),
+      DUGME_KARAR_DEFTERI,
+      DUGME_DEFTER,
+      DUGME_DEFTER_DUZELT,
+      DUGME_DOLDU,
+      DUGME_ARSIV,
+      DUGME_DEFTER_IPTAL,
+      TASDIK_UYARISI_BASLIGI,
     ],
     "genel-kurul": [
       GENEL_KURUL_BASLIGI,
@@ -747,9 +842,13 @@ describe("KilavuzPage — bölüm içerikleri", () => {
       DUGME_PDF,
       DUGME_WORD,
       URETIM_UYARILARI_BASLIGI,
+      ALAN_CAGRI_KARARI,
+      DUGME_CAGRI_KARARI_BAGLA,
     ],
     "gelen-giden-evrak": [
       GELEN_GIDEN_BASLIGI,
+      DOKUM_ADI,
+      CAGRI_YAZISI_ADI,
       DEFTER_YOK,
       DUGME_DEFTER,
       DUGME_YENI_KAYIT,
@@ -788,8 +887,19 @@ describe("KilavuzPage — bölüm içerikleri", () => {
       // F2: Denetleme Kurulunun genel kurul işi.
       DK_CAGRI_BOLUM_BASLIGI,
       DK_RAPORU_EKI_BASLIGI,
+      // F3a: toplantı ekranı, çağrı kararı ve çağrı yazısı.
+      DUGME_YK_TOPLANTILARI,
+      DUGME_CAGRI_KARARI_BAGLA,
+      CAGRI_YAZISI_ADI,
+      DUGME_EVRAK_KAYDI,
     ],
-    temsilciler: [TEMSILCILER_BASLIGI, CIZELGE_BASLIGI, DUGME_TEMSILCI_EKLE, E03_ADI],
+    temsilciler: [
+      TEMSILCILER_BASLIGI,
+      CIZELGE_BASLIGI,
+      DUGME_TEMSILCI_EKLE,
+      DUGME_KARAR_BAGLA,
+      E03_ADI,
+    ],
     "yedek-ve-geri-yukleme": [
       SIFRELI_YEDEK_KARTI_BASLIGI,
       SIFRELI_YEDEK_DUGMESI,
@@ -813,7 +923,21 @@ describe("KilavuzPage — bölüm içerikleri", () => {
     "programin-konumu": ["13/5", "23/2", "23/5"],
     "ilk-kurulum": ["9/1"],
     "okul-karti": ["9/1", "9/2", "17/1", "23/3"],
-    "genel-bakis": ["9/1", "9/2", "9/3", "11/1-ç", "12/3", "14/1", "23/5"],
+    "genel-bakis": [
+      "9/1",
+      "9/2",
+      "9/3",
+      "11/1-ç",
+      "12/3",
+      "13/3",
+      "13/6",
+      "13/8",
+      "14/1",
+      "23/2",
+      "23/5",
+    ],
+    "yk-toplantilari": ["7/2", "13/3", "13/5", "13/6", "13/8"],
+    defterler: ["13/5", "23/2"],
     "veli-listesi": ["9/3", "10/1-a"],
     "birlik-kisileri": ["12/1", "14/1"],
     "birlik-donemi": ["9/1", "12/2", "14/2"],
@@ -958,6 +1082,111 @@ describe("KilavuzPage — bölüm içerikleri", () => {
     expect(metin("birlik-donemi")).not.toContain(DUGME_SURUMU_GUNCELLE);
     expect(metin("organlar")).not.toContain(DK_CAGRI_BOLUM_BASLIGI);
     expect(metin("genel-bakis")).not.toContain(YAPILDI_PENCERESI_BASLIGI);
+  });
+
+  describe("F3a: yönetim kurulu toplantıları, kararlar ve defterler", () => {
+    function yetkisizMetin(id: string, kapali: readonly YetenekAdi[]): string {
+      const { container, unmount } = bas(
+        "/kilavuz",
+        hazirYetki(YETENEK_ADLARI.filter((ad) => !kapali.includes(ad))),
+      );
+      const metin = container.querySelector(`[id="${id}"]`)?.textContent ?? "";
+      unmount();
+      return metin;
+    }
+
+    it("konum her hesapta yazılıdır: program defterlerin yerine geçmez, karar el ile yazılır", () => {
+      for (const yetki of [BUTUN_YETENEKLER, HICBIR_YETENEK]) {
+        const bolumler = new Map(metinler(yetki).map(({ yer, metin }) => [yer, metin]));
+        const toplantilar = bolumler.get("yk-toplantilari") ?? "";
+        expect(toplantilar).toContain("karar defterinin yerine geçmez");
+        expect(toplantilar).toContain("karar deftere el ile yazılıp imzalanır");
+        expect(bolumler.get("defterler")).toContain(
+          "karar defterinin ve gelen-giden evrak defterinin yerine geçmez",
+        );
+        for (const id of ["yk-toplantilari", "defterler"]) {
+          expect((bolumler.get(id) ?? "").length, id).toBeGreaterThan(1000);
+        }
+      }
+    });
+
+    it("md. 7/2 toplantı, md. 13/8 karar yeter sayısına bağlanır; süre yalnız 13/8'dedir", () => {
+      const { container } = bas("/kilavuz", HICBIR_YETENEK);
+      const maddeler = Array.from(
+        container.querySelectorAll('[id="yk-toplantilari"] li'),
+        (li) => li.textContent ?? "",
+      );
+      const yedi = maddeler.find((m) => m.startsWith("Md. 7/2")) ?? "";
+      const onuc = maddeler.find((m) => m.startsWith("Md. 13/8")) ?? "";
+      expect(yedi).toContain("toplantı yeter sayısının altına");
+      expect(yedi).not.toContain("bir ay içinde");
+      expect(onuc).toContain("karar yeter sayısının altına");
+      expect(onuc).toContain("bir ay içinde");
+    });
+
+    it("karışan iki sıra no boş bir numara üzerinden düzeltilir", () => {
+      const { container } = bas("/kilavuz", BUTUN_YETENEKLER);
+      const liste = Array.from(container.querySelectorAll('[id="yk-toplantilari"] ol')).find((ol) =>
+        ol.textContent?.includes("boş bir numaraya"),
+      );
+      const adimlar = Array.from(liste?.querySelectorAll("li") ?? [], (li) => li.textContent);
+      expect(adimlar).toHaveLength(3);
+      expect(adimlar[0]).toContain("Birinci kararı");
+      expect(adimlar[1]).toContain("İkinci karara");
+    });
+
+    it("toplantı ve karar adımları yalnız yazabilen hesaba anlatılır", () => {
+      const metin = yetkisizMetin("yk-toplantilari", ["yk_toplanti_yazma"]);
+      for (const ad of [
+        DUGME_TOPLANTI_PLANLA,
+        DUGME_KATILIM,
+        DUGME_TASLAK_EKLE,
+        DUGME_KARAR_SONUCU,
+        DUGME_DUZELTME_KARARI,
+      ]) {
+        expect(metin, ad).not.toContain(ad);
+      }
+      expect(metin).toContain("program yöneticisine başvurun");
+    });
+
+    it("defterdeki yerin adımları yalnız sekreterin yeteneğiyle anlatılır", () => {
+      const metin = yetkisizMetin("yk-toplantilari", ["karar_defteri_yazma"]);
+      for (const ad of [DUGME_YER_DUZELT, DUGME_SAKAT, "boş bir numaraya"]) {
+        expect(metin, ad).not.toContain(ad);
+      }
+      expect(metin).toContain(DUGME_TOPLANTI_PLANLA);
+    });
+
+    it("defterlerin düğmeleri yazılabilen deftere göre anlatılır", () => {
+      const evrakci = yetkisizMetin("defterler", ["karar_defteri_yazma"]);
+      expect(evrakci).not.toContain(DUGME_KARAR_DEFTERI);
+      expect(evrakci).toContain(DUGME_DEFTER);
+      expect(evrakci).toContain(DUGME_DOLDU);
+
+      const okuyan = yetkisizMetin("defterler", ["karar_defteri_yazma", "evrak_kaydi"]);
+      for (const ad of [DUGME_KARAR_DEFTERI, DUGME_DEFTER, DUGME_DOLDU, DUGME_DEFTER_IPTAL]) {
+        expect(okuyan, ad).not.toContain(ad);
+      }
+      expect(okuyan).toContain("program yöneticisine başvurun");
+    });
+
+    it("karar bağının düğmeleri yalnız sekreterin yeteneğiyle anlatılır", () => {
+      for (const id of ["organlar", "genel-kurul"]) {
+        expect(yetkisizMetin(id, ["karar_bagi_yazma"]), id).not.toContain(DUGME_CAGRI_KARARI_BAGLA);
+      }
+      expect(yetkisizMetin("temsilciler", ["karar_bagi_yazma"])).not.toContain(DUGME_KARAR_BAGLA);
+    });
+
+    it("kararsız temsilci gerekçe istemez, kararsız yedek çağrısı ister", () => {
+      expect(bolumMetni("temsilciler")).toContain("gerekçe yazılmadan kaydedilir");
+      expect(bolumMetni("organlar")).toContain("Karar bağlanmadan yapılan çağrı gerekçe ister");
+    });
+
+    it("programda olmayan karar işlemleri anlatılmaz", () => {
+      const metin = bolumMetni("yk-toplantilari");
+      expect(metin).not.toMatch(/kabul edil(?:en|miş) karar(?:ı)? iptal/i);
+      expect(metin).not.toMatch(/reddedilen karar[^.]*deftere/i);
+    });
   });
 
   it("sihirbazın adımları ekrandaki sırayla sayılır; birlik dönemi adımı atlanabilir", () => {
