@@ -50,7 +50,11 @@ siteyi ve evrakı kapsar.
    madde numarasıyla `docs/mevzuat/` kanonik metnine dayanır. Doğrulanamayan hüküm koda,
    arayüze ve evraka girmez; kullanıcıya sorulur. `(Mülga:…)` hüküm yoktur; `(Değişik:…)`
    en güncel hâli esastır. **Özelge ve sirküler mevzuat değildir** — vergi konularında
-   yalnız bilgi/uyarı metni olur, hüküm diye basılmaz.
+   yalnız bilgi/uyarı metni olur, hüküm diye basılmaz. **Atıf yazarken** hükmü `docs/mevzuat/`'tan
+   oku; adsız "md. 9/2" OAB Yönetmeliğidir, başka mevzuat adıyla yazılır ("BSG Yön. md. 9/2-c").
+   Sına: `python scripts/mevzuat/mevzuat_atif.py --hepsi --uyari` (HATA kalamaz; CI kilidi
+   `packaging/tests/test_mevzuat_atiflari.py`). `docs/mevzuat/` ve `scripts/mevzuat/` çekirdeği elle
+   düzeltilmez, `mevzuat_esitle.py` ile yenilenir (ayrıntı: `docs/mevzuat/BENIOKU.md` §5, §8, §9).
 2. **Kural paketi.** Oranlar, süreler, çarpanlar ve sınırlar kodda sabit değil, sürümlü
    kural dosyasındadır; her birlik dönemi kendi kural sürümüyle hesaplanır.
 3. **Uyarı + gerekçe, sert engel değil** (OYS kullanıcı kararı 4): program doğrusunu
