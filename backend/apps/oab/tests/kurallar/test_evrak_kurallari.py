@@ -342,9 +342,9 @@ def test_katalog_kabul(kod: str, yakalanan: list[evrak.Belge]) -> None:
 
 def _kabul_e63(yakalanan: list[evrak.Belge]) -> None:
     """Tasarım §9.6 E63 "Kabul örneği": tanıtıcı, rol ve "bu programda sizin işiniz" matristen; ilk
-    giriş adımları (geçici parolayla giriş → parolayı değiştirme); parola kuralları (BSG 9/2-a, b,
+    giriş adımları (geçici parolayla giriş → parolayı değiştirme); parola kuralları (BSG Yön. md. 9/2-a, b,
     ç); kilitleme (boşta kilit, "Kilitle", yanlış denemede artan bekleme); parola alanı yok; kapalı
-    zarf cümlesi (9/2-e, 10/1); kişisel veri dipnotu; dosya saklanmaz. Plan: yalnız PDF, antet
+    zarf cümlesi (BSG Yön. md. 9/2-e, 10/1); kişisel veri dipnotu; dosya saklanmaz. Plan: yalnız PDF, antet
     okulun, imza blokları elle, RYUE unsurları ve konum cümlesi yok."""
     _okul(idle_lock_minutes=15)
     hesap = hesap_ac(AccountRole.MUHASIP, ad="Uydurma Muhasip")
@@ -465,7 +465,7 @@ def test_sayfa_butcesi(kod: str) -> None:
 def test_e63_punto_alt_siniri() -> None:
     """En uzun uydurma veriyle her rolün pusulasında PDF'teki yazı boyutları geri okunur (RYUE md.
     7/1; kullanıcı kararı 11.11.2026): yazı alanında 9 puntodan küçük metin yoktur; aydınlatma
-    metninin başlığı ve kişisel veri dipnotu 9 punto, altlık 12 punto (md. 7/1 esası; md. 27)."""
+    metninin başlığı ve kişisel veri dipnotu 9 punto, altlık 12 punto (RYUE md. 7/1 esası, 27)."""
     from shared import docx as cizici
     from shared.tests.test_evrak import pdf_yazi_boyutlari
 
@@ -1223,7 +1223,7 @@ def _pusulanin_atiflari() -> set[tuple[int, int, str | None]]:
 
 def test_e63_atiflari_korpusla_dogrulanir() -> None:
     """Pusuladaki her atıf (madde, fıkra, bent) kanonik metinde vardır ve o hüküm pusulanın dayandığı
-    şeyi söyler; atıf kümesi planın listesidir (md. 9/2-a, b, ç, c, e; 10/1, 10/2; 7/3, 7/4)."""
+    şeyi söyler; atıf kümesi planın listesidir (BSG Yön. md. 9/2-a, b, ç, c, e; 10/1, 10/2; 7/3, 7/4)."""
     assert _pusulanin_atiflari() == set(BEKLENEN_ATIFLAR)
     for (madde, fikra, bent), soz in BEKLENEN_ATIFLAR.items():
         hukum = _hukum(madde, fikra, bent)
@@ -3368,12 +3368,12 @@ def test_genel_kurul_evraki_ii_konum_cumlesi_dipnot_ve_taslak_ibaresi() -> None:
 
 @pytest.mark.parametrize("kod", ["E12"])
 def test_resmi_yazi_ryue_unsurlari(kod: str) -> None:
-    """Tasarım §9.1-4, §10.5 (RYUE md. 10-18): okul antedi (md. 10/3; birlik satırı yok), belgenin ilk
-    bloğu sayı, tarih (gg.aa.yyyy, md. 12), konu (sonunda noktalama yok, md. 13/1) ve muhatap (büyük
-    harf, birim parantezde — md. 14/2, 14/5; kullanıcı kararı S11 (a)); metin paragrafları 1,25 cm
-    içeriden ve iki yana yaslı (md. 16/4), son paragraf üst makama "arz ederim" (md. 16/12); imza
-    bölümünde ad "Ad SOYAD" (md. 17/2), üst unvan (Okul Müdürü) sağda (md. 17/11); "Ek:" imzadan sonra,
-    tek ekte yanında (md. 18/1-2). Word'de paragraf girintisi ve imzanın sağ hücresi sınanır."""
+    """Tasarım §9.1-4, §10.5 (RYUE md. 10-18): okul antedi (RYUE md. 10/3; birlik satırı yok), belgenin ilk
+    bloğu sayı, tarih (gg.aa.yyyy, RYUE md. 12), konu (sonunda noktalama yok, RYUE md. 13/1) ve muhatap (büyük
+    harf, birim parantezde — RYUE md. 14/2, 14/5; kullanıcı kararı S11 (a)); metin paragrafları 1,25 cm
+    içeriden ve iki yana yaslı (RYUE md. 16/4), son paragraf üst makama "arz ederim" (RYUE md. 16/12); imza
+    bölümünde ad "Ad SOYAD" (RYUE md. 17/2), üst unvan (Okul Müdürü) sağda (RYUE md. 17/11); "Ek:" imzadan sonra,
+    tek ekte yanında (RYUE md. 18/1-2). Word'de paragraf girintisi ve imzanın sağ hücresi sınanır."""
     kurul = gke_ortak.gorev_bolumlu(gke_ortak.yapilmis_tutanakli(ibra_edilmedi=True))
     kayit, _ = _gk_uret(kod, kurul, rol=AccountRole.YONETICI)
     belge = evrak_servisi.yeniden_ciz(kayit)
@@ -3409,8 +3409,8 @@ def test_resmi_yazi_ryue_unsurlari(kod: str) -> None:
 
 def test_resmi_yazi_ryue_unsurlari_kisiye() -> None:
     """E65 (birliğin gerçek kişiye yazısı): birlik antedi, sayı, tarih, konu (sonunda noktalama yok, md.
-    13/1), muhatap "Sayın Ad SOYAD" (md. 14/3; adres yok), bitiş "Bilgilerinize sunulur." (md. 16/12-e),
-    üst unvan (Birlik Başkanı) sağda (md. 17/11). Word'de paragraf girintisi 1,25 cm (md. 16/4)."""
+    13/1), muhatap "Sayın Ad SOYAD" (RYUE md. 14/3; adres yok), bitiş "Bilgilerinize sunulur." (RYUE md. 16/12-e),
+    üst unvan (Birlik Başkanı) sağda (RYUE md. 17/11). Word'de paragraf girintisi 1,25 cm (RYUE md. 16/4)."""
     k = yk_ortak.kurulum()
     kayit, _ = yk_ortak.uret("E65", k)
     belge = evrak_servisi.yeniden_ciz(kayit)
@@ -4021,9 +4021,9 @@ def test_e04_onayli_cumleler_on_yuzle_birebir(monkeypatch: pytest.MonkeyPatch) -
 
 def test_e04_kvkk_10_1_unsurlari_her_bolumde(monkeypatch: pytest.MonkeyPatch) -> None:
     """Tasarım §9.6 E04: her alt metinde KVKK md. 10/1 unsurları ayrı başlıkta — (a) veri sorumlusu,
-    (b) amaç, (c) aktarım, (ç) toplama yöntemi ve hukuki sebep, (d) md. 11'deki haklar (kanonik
-    metinde md. 10/1'in bentleri a-d'dir: a, b, c, ç, d). Hakların listesi md. 11/1'in dokuz bendidir;
-    başvuru ve şikâyet süreleri md. 13/2 ve 14/1'in lafzıyla aynıdır."""
+    (b) amaç, (c) aktarım, (ç) toplama yöntemi ve hukuki sebep, (d) KVKK md. 11'deki haklar (kanonik
+    metinde KVKK md. 10/1'in bentleri a-d'dir: a, b, c, ç, d). Hakların listesi KVKK md. 11/1'in dokuz bendidir;
+    başvuru ve şikâyet süreleri KVKK md. 13/2 ve 14/1'in lafzıyla aynıdır."""
     kvkk = _depo_dosyasi("docs/mevzuat/6698-kvkk.md")
     md10 = re.search(r"MADDE 10- \(1\)(.*)", kvkk)
     assert md10 is not None

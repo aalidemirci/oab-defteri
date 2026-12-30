@@ -8,8 +8,6 @@ kapsam: "tam metin"
 ilgili-moduller: [ogrenci_isleri, mali, okul-aile-birligi]
 etiketler: [kayit, bagis, okul-aile-birligi]
 son-guncelleme: 2026-08-18
-oab-kaynak: "evrakmotoru mevzuat/ogrenci-kayit-kabullerinde-bagis-alinmamasi-genelgesi-2011-40.md @ d5b9806 — 31.10.2026'da alındı"
-oab-teyit: "18.08.2026 — kaynak korpustaki teyit (mevzuat.meb.gov.tr PDF'inden aktarım); OAB Defteri F0'ında yeniden teyit edilmedi"
 ---
 
 # Öğrenci Kayıt ve Kabullerinde ve Diploma Karşılığı Bağış Alınmaması Genelgesi (2011/40)
@@ -69,6 +67,6 @@ B Planı &nbsp;&nbsp;&nbsp;&nbsp; A Planı
 - Kalın dizilmiş ibareler kaynak belgedeki vurgunun aynısıdır.
 - Belgenin 2. sayfasında yalnızca DAĞITIM bloğu ile kurum adres/iletişim dipnotu
   (Atatürk Bulvarı, 06648 Bakanlıklar/ANKARA) bulunmaktadır; dipnot aktarılmamıştır.
-- Bu genelgeye, kaynak korpustaki `lise-ve-dengi-okullar-denetim-rehberi.md` ve
+- Bu genelgeye, korpustaki `lise-ve-dengi-okullar-denetim-rehberi.md` ve
   `lise-ve-dengi-okullar-denetim-rehberi-yerel-yerlestirme.md` dosyalarında
   "20.07.2011 tarihli 2011/40 sayılı Genelge" olarak atıf yapılmaktadır; tarih tutmaktadır.

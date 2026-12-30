@@ -62,7 +62,7 @@ def test_vade_metni_odeme_yapildigini_varsaymaz(kid: str, gun: int) -> None:
 
 
 def test_kdv_istisnasi_yayim_gununde_baslar() -> None:
-    """7103 sayılı Kanun 27.03.2018'de yayımlandı, 30. maddesi o gün yürürlüğe girdi (md. 93/1-g)."""
+    """7103 sayılı Kanun 27.03.2018'de yayımlandı, 30. maddesi o gün yürürlüğe girdi (7103 sayılı Kanun md. 93/1-g)."""
     kid = "kantin.kdv_istisnasi"
     assert denetle(kid, False, tarih=date(2018, 3, 26), okul=KIRA)["durum"] == "denetlenmedi"
     assert denetle(kid, False, tarih=date(2018, 3, 27), okul=KIRA)["durum"] == "sert"

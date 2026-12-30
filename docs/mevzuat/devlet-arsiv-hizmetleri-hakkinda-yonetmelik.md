@@ -12,8 +12,6 @@ son-guncelleme: 2026-08-17
 # NOT: Okul evrakının saklama/ayıklama/imha ve birim arşivi işlemlerinin çerçevesidir;
 #   1988 tarihli önceki yönetmeliği yürürlükten kaldırmıştır. Saklama süreleri kurumsal
 #   Standart Dosya Planı ve saklama planlarıyla birlikte uygulanır.
-oab-kaynak: "evrakmotoru mevzuat/devlet-arsiv-hizmetleri-hakkinda-yonetmelik.md @ d5b9806 — 31.10.2026'da alındı"
-oab-teyit: "31.10.2026 — mevzuat.gov.tr konsolide metniyle (MevzuatNo 33899, Tür 7, Tertip 5) madde madde karşılaştırıldı; madde metinlerinde fark yok (EK-1…EK-5 formları karşılaştırılmadı)"
 ---
 
 ## BİRİNCİ BÖLÜM — Amaç, Kapsam, Dayanak ve Tanımlar

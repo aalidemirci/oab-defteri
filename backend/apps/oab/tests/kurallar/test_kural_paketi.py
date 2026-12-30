@@ -249,7 +249,7 @@ DEGER_TABLOSU: dict[str, B] = {
     "kira.yariyil_ayi_carpani": B("0.5", "oran", "carpan", HD, "yorum", ("E2 4/1",), _2023, "F3", giris="F3"),
     "kira.ay_sayisi": B([9, 12], "ay", "liste_icinde", None, "lafiz", ("E2 4/1", "Y 19/3"), _2023, "F3", giris="F3", olay_tarihi="imza_gunu"),
     "kira.dekont_teslimi": B(True, "mantiksal", "esit", None, "lafiz", ("E2 7/2", "E2 7/1"), _2023, "F3", giris="F3"),
-    # 7103 sayılı Kanunun 30. maddesi yayımı günü yürürlüğe girdi (RG 27.03.2018, 2. mükerrer; md. 93/1-g).
+    # 7103 sayılı Kanunun 30. maddesi yayımı günü yürürlüğe girdi (RG 27.03.2018, 2. mükerrer; 7103 sayılı Kanun md. 93/1-g).
     "kantin.kdv_istisnasi": B(True, "mantiksal", "esit", HD, "lafiz", ("KDVK 17/4-d",), "27.03.2018", "F3", kosul=_KIRA, giris="F3"),
     # §6.4.8 Kantin (Y:398)
     "kantin.isletmede_vergi_uyarisi": B(True, "mantiksal", "esit", None, "lafiz", ("Y 23/3",), _2012, kosul=_ISLETME),

@@ -7,8 +7,6 @@ kapsam: "tam metin"
 ilgili-moduller: [bilgi-guvenligi, kvkk, core]
 etiketler: [bilgi-guvenligi, kvkk, kisisel-veri, mebnet, mebbis, e-posta, sifre-politikasi, e-imza, sistem-odasi, siber-guvenlik]
 son-guncelleme: 2026-08-18
-oab-kaynak: "evrakmotoru mevzuat/meb-bilgi-ve-sistem-guvenligi-yonergesi.md @ d5b9806 — 31.10.2026'da alındı"
-oab-teyit: "18.08.2026 — kaynak korpustaki teyit (mevzuat.meb.gov.tr/dosyalar/1955.pdf'ten aktarım); OAB Defteri F0'ında yeniden teyit edilmedi"
 ---
 
 > **Kaynak notu:** Yönerge metni PDF'in metin katmanından birebir aktarılmıştır.

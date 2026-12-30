@@ -6,7 +6,7 @@
 // `guvenlik/KilitEkrani`, `guvenlik/KurtarmaIleAcma`, `oturum/parolaPolitikasi`, `oturum/useKilitle`,
 // `oturum/RolKapisi`, `butunluk/ParolaYenilenmeBildirimi`; sözlük §1 "Parola", "Hesap", "Kurtarma
 // anahtarı", "Kilit ve çıkış", §4.2; tasarım §4.4.3, §4.4.5, §4.4.6. Atıflar korpustan doğrulandı
-// (BSG Yön. md. 7, 9, 10); md. 7 ve 10/2 programa kıyasen anılır (sözlük §1 "Hesap teslim pusulası").
+// (BSG Yön. md. 7, 9, 10); BSG Yön. md. 7 ve 10/2 programa kıyasen anılır (sözlük §1 "Hesap teslim pusulası").
 
 import { YONERGE } from "../../../lib/mevzuat";
 import {
