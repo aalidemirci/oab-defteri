@@ -5,7 +5,7 @@
 **Onaylandı (16.11.2026): kullanıcı dört alt metni ve 20 sorunun varsayılanlarını onayladı** (kendi sözüyle
 "Varsayılanlarla onayla"). Basılacak tam metin F2 planının 10. adımının son işinde koda harfi harfine kuruldu
 (`backend/apps/oab/services/aydinlatma_metni.py`; ‹…› işaretlerinin varsayılanlarla çözülüşü modülün başlığında,
-birebirlik `test_e04_metni_onayli_taslakla_harfi_harfine` testinde). Soru 11'in açık biçimdeki hukuki sebep satırı (4. bölüm) taslaktaki gibi "KVKK md. 5/2-ç" basılır (kullanıcı kararı 12.12.2026, F2 açık soruları AS-70; önceki "………" ve basım uyarısı yorumu kalktı, harfi harfine kuralın istisnası yoktur). Ayar alanı F3'te gelir; o güne dek açık biçim basılmaz. Soru 7'nin varsayılanıyla Aydınlatma Tebliği OAB
+birebirlik `test_e04_metni_onayli_taslakla_harfi_harfine` testinde). Soru 11'in açık biçimdeki hukuki sebep satırı (4. bölüm) taslaktaki gibi "KVKK md. 5/2-ç" basılır (kullanıcı kararı 12.12.2026, F2 açık soruları AS-70; önceki "………" ve basım uyarısı yorumu kalktı, harfi harfine kuralın istisnası yoktur). Alt başlıkta Kanunun adı "Kişisel Verileri Koruma Kanunu" yazılmıştı; resmî adıyla "Kişisel Verilerin Korunması Kanunu" olarak düzeltildi (kullanıcı kararı 31.12.2026). Ayar alanı F3'te gelir; o güne dek açık biçim basılmaz. Soru 7'nin varsayılanıyla Aydınlatma Tebliği OAB
 korpusuna kopyalandı; aşağıdaki "Tb" atıfları ona çevrildi. "T:n", "P:n" ve `dosya:satır` atıfları taslağın yazıldığı
 günün (commit `1f02508`) satır numaralarıdır; sonraki değişikliklerle kayabilir.
 
@@ -37,7 +37,7 @@ Atıf kısaltmaları (yalnız bu belgede; basılan metne girmez): **K** = [6698 
 
 KİŞİSEL VERİ AYDINLATMA METNİ
 
-Okul-aile birliğinin işlerinde işlenen kişisel veriler · 6698 sayılı Kişisel Verileri Koruma Kanunu (KVKK) md. 10
+Okul-aile birliğinin işlerinde işlenen kişisel veriler · 6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) md. 10
 
 Okul-aile birliğinin işleri, okulun bilgisayarında çalışan OAB Defteri programıyla yürütülür. Program kişisel veriyi
 internete, buluta ya da başka bir kuruma göndermez. Bu metin, birliğin işlerinde kişisel verisi işlenen kişileri KVKK

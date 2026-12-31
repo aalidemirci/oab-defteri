@@ -111,8 +111,8 @@ BOS: Final = "………"
 # ---------------------------------------------------------------------------
 BELGE_ADI: Final = "Kişisel veri aydınlatma metni"
 ALT_BASLIK: Final = (
-    "Okul-aile birliğinin işlerinde işlenen kişisel veriler · 6698 sayılı Kişisel Verileri Koruma "
-    "Kanunu (KVKK) md. 10"
+    "Okul-aile birliğinin işlerinde işlenen kişisel veriler · 6698 sayılı Kişisel Verilerin "
+    "Korunması Kanunu (KVKK) md. 10"
 )
 GIRIS: Final = (
     "Okul-aile birliğinin işleri, okulun bilgisayarında çalışan OAB Defteri programıyla yürütülür. "
