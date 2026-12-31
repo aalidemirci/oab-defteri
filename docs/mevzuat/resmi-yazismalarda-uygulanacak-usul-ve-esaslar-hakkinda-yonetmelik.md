@@ -9,8 +9,6 @@ etiketler: [resmi-yazisma, ust-yazi, imza, sayi, konu, belge-standardi, edys]
 son-guncelleme: 2026-08-13
 # NOT: 01.07.2020'de yürürlüğe girdi (md.38); 2020 sonrası hiç değişiklik yok.
 #   Okul üst yazılarının (sayı, konu, imza blokları, paraf) tek dayanağı budur.
-oab-kaynak: "evrakmotoru mevzuat/resmi-yazismalarda-uygulanacak-usul-ve-esaslar-hakkinda-yonetmelik.md @ d5b9806 — 31.10.2026'da alındı"
-oab-teyit: "31.10.2026 — mevzuat.gov.tr konsolide metniyle (MevzuatNo 2646, Tür 21, Tertip 5) madde madde karşılaştırıldı; madde metinlerinde fark yok"
 ---
 
 ## BİRİNCİ BÖLÜM — Genel Hükümler

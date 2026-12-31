@@ -621,7 +621,7 @@ def test_resmi_imza_bir_ya_da_iki_imza_tasir(sayi: int) -> None:
 
 
 def test_tfb_tasarimdaki_metindir() -> None:
-    """Tasarım §9.2 TFB (md. 23/5) BİREBİR; konum cümlesi kalıbıyla imzanın hemen üstünde durur."""
+    """Tasarım §9.2 TFB (OAB Yön. md. 23/5) BİREBİR; konum cümlesi kalıbıyla imzanın hemen üstünde durur."""
     belge = evrak.Belge(
         kod="E13",
         antet=_antet(),

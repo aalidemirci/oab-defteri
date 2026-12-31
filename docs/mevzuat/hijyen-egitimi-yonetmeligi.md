@@ -6,8 +6,6 @@ kaynak: "mevzuat.gov.tr konsolide metin (MevzuatNo 18552, Tür 7, Tertip 5) — 
 kapsam: "tam metin"
 ilgili-moduller: [guvenlik, denetim, ogrenci_isleri]
 etiketler: [kantin, hijyen, hijyen-egitimi, gida-guvenligi, saglik, denetim]
-oab-kaynak: "evrakmotoru mevzuat/hijyen-egitimi-yonetmeligi.md @ d5b9806 — 31.10.2026'da alındı"
-oab-teyit: "31.10.2026 — mevzuat.gov.tr konsolide metniyle (MevzuatNo 18552, Tür 7, Tertip 5) madde madde karşılaştırıldı; madde metinlerinde fark yok"
 ---
 
 # Hijyen Eğitimi Yönetmeliği

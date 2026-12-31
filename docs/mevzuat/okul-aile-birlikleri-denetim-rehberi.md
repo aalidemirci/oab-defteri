@@ -11,8 +11,6 @@ sha256: {tkb: "7235b5eb9f2e8f0497b3d21203935ba49875f976400d06bd0149c76faa418832"
 son-guncelleme: 2026-10-19
 ilgili-moduller: [denetim, oab, kantin]
 etiketler: [denetim, teftis, okul-aile-birligi, gelir-gider, kriter]
-oab-kaynak: "evrakmotoru mevzuat/okul-aile-birlikleri-denetim-rehberi.md @ d5b9806 — 31.10.2026'da alındı"
-oab-teyit: "19.10.2026 — kaynak korpustaki teyit (TKB sitesindeki docx nüshası, sha256 frontmatter'da); OAB Defteri F0'ında yeniden teyit edilmedi"
 ---
 
 # Okul-Aile Birlikleri Denetim Rehberi (E.4)

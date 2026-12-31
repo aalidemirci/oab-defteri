@@ -16,8 +16,6 @@ etiketler: [okul-aile-birligi, kantin, bagis, gelir, veli, butce, denetim]
 #   md. 17 (EK-2). Uygulama genelgesi: okul-aile-birligi-yonetmeligi-degisikligi-genelgesi-2024-35.md
 #   (teklif/kabul/ihale; yirmi yılın hesabı). EK-2 tam metni:
 #   meb-okul-aile-birligi-yonetmeligi-ek-2-kantin-kiralama-sozlesmesi.md (Danıştay YD şerhiyle).
-oab-kaynak: "evrakmotoru mevzuat/meb-okul-aile-birligi-yonetmeligi.md @ d5b9806 — 31.10.2026'da alındı"
-oab-teyit: "31.10.2026 — mevzuat.gov.tr konsolide metniyle (MevzuatNo 15878, Tür 7, Tertip 5) madde madde karşılaştırıldı; madde metinlerinde fark yok (32 madde + 4 geçici madde; son değişiklik RG 01.12.2023/32386)"
 ---
 
 ## BİRİNCİ BÖLÜM

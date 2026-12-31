@@ -66,7 +66,7 @@ GENEL KURUL EVRAKI II (plan F2 §4.1, §7 U20-U22; tasarım §9.1-§9.3, §9.6):
   (adları elle; seçilen yeni kurul ya da görevdeki kurul — olağanüstü genel kurul Denetleme Kuruluna
   seçim yapmaz, S10 (a); `TESLIM_ALANLAR`). E12 RYUE biçimindedir (okul antedi, "Sayı:" yer tutucu, tarih üretim günü, konu, muhatap
   S11 (a) önerisi ya da basımda düzenlenen muhatap — boşsa yer tutucu ve uyarı, girintili metin
-  md. 16/4, imza bölümü md. 17/1, 17/11, ek E11 md. 18); taslağı program yöneticisi hazırlar
+  RYUE md. 16/4, imza bölümü RYUE md. 17/1, 17/11, ek E11 RYUE md. 18); taslağı program yöneticisi hazırlar
   (KE-19), müdür rolü üretmez; okul dışına gittiği için kişisel veri dipnotu basılmaz.
 - E13 — sonuç bildirimi (okul müdürlüğüne): sonuç, seçilenler, tarihli sonraki işler (görev
   bölümlerinin son günü kural paketinden); konum cümlesi TFB imzanın hemen üstünde; "Yönetmelik
@@ -88,7 +88,7 @@ KİŞİSEL VERİ AYDINLATMA METNİ (E04; plan F2 §4.1, §9 S6 (iv), S8 (i); tas
 - Bağışçının T.C. kimlik no'su (K9; `k9_acik`): ayar kapalıyken "T.C. kimlik no tutulmaz." satırı,
   açıkken açık biçimin satırları ve hukuki sebebin yerinde "………" ile basım uyarısı. Ayarın alanı
   (`SchoolConfig.donor_tckn_enabled`, tasarım §5.1) F3'te gelir; o güne dek ayar kapalıdır.
-- Basım uyarıları (onaylı ekran notu, md. 6/3'ün bendi, K9 açıkken hukuki sebep) belgeye basılmaz:
+- Basım uyarıları (onaylı ekran notu, KVKK md. 6/3'ün bendi, K9 açıkken hukuki sebep) belgeye basılmaz:
   üretimin yanıtında ve Hakkında'daki kartta (`e04_durumu`) gösterilir.
 
 Kişisel veri dipnotu (tasarım §9.1-5) yalnız kişi adı taşıyan iç belgelerdedir (E05, adlı E07 ve E08,
@@ -355,7 +355,7 @@ BICIM_GECERSIZ: Final = "Bu evrak bu biçimde verilmez."
 @dataclass(frozen=True)
 class Muhatap:
     """Resmî yazının (E12) basımda düzenlenen muhatabı (plan F2 §7 U20, kullanıcı kararı S11 (a)):
-    idarenin adı (büyük harfe çizici çevirir, RYUE md. 14/2) ve parantez içindeki birim (md. 14/5).
+    idarenin adı (büyük harfe çizici çevirir, RYUE md. 14/2) ve parantez içindeki birim (RYUE md. 14/5).
     Verilmezse muhatap okul kartından önerilir (`letterhead.mem_muhatabi`)."""
 
     idare: str
@@ -511,6 +511,8 @@ SATIR_YER: Final = "Toplantının yeri"
 SATIR_BIRINCI: Final = "Birinci toplantı: gün ve saat"
 SATIR_IKINCI: Final = "İkinci toplantı: gün ve saat"
 SATIR_YETER_SAYI: Final = "Toplantı yeter sayısı (md. 9/2)"
+#: Olağanüstü genel kurulun yeter sayısı kendi fıkrasındadır (md. 9/6; ilan fıkrası gibi, AS-6).
+SATIR_YETER_SAYI_OLAGANUSTU: Final = "Toplantı yeter sayısı (md. 9/6)"
 YETER_SAYI_DEGERI: Final = (
     "{sayi} (yönetim ve denetleme kurullarının asıl ve yedek üye sayısı {taban} × {carpan})"
 )
@@ -586,10 +588,14 @@ EK_BOS_SATIR: Final = 5
 BOS_VELI_SATIRI: Final = 40
 GOZLEMCI_SATIRI: Final = 10
 
-#: E64: yeter sayı tespit tutanağı (md. 9/2, 9/5; KE-10, KE-21).
+#: E64: yeter sayı tespit tutanağı (md. 9/2, 9/5; olağanüstüde 9/5, 9/6; KE-10, KE-21).
 E64_GIRIS: Final = (
     "Okul-Aile Birliğinin {tur} genel kurul toplantısının yeter sayısı aşağıdaki sayılarla tespit "
     "edilmiştir (Millî Eğitim Bakanlığı Okul-Aile Birliği Yönetmeliği (Yönetmelik) md. 9/2, 9/5)."
+)
+E64_GIRIS_OLAGANUSTU: Final = (
+    "Okul-Aile Birliğinin {tur} genel kurul toplantısının yeter sayısı aşağıdaki sayılarla tespit "
+    "edilmiştir (Millî Eğitim Bakanlığı Okul-Aile Birliği Yönetmeliği (Yönetmelik) md. 9/5, 9/6)."
 )
 ALT_SAGLANDI: Final = "Toplantı yeter sayısı sağlandı"
 ALT_SAGLANAMADI: Final = "Toplantı yeter sayısı sağlanamadı"
@@ -604,6 +610,9 @@ SATIR_GOZLEMCI: Final = "Gözlemci öğrenci sayısı (md. 9/5; katılım sayıs
 SATIR_SONUC: Final = "Sonuç"
 SONUC_SAGLANDI: Final = (
     "Toplantı yeter sayısı sağlandı; genel kurul birinci toplantıda toplandı (md. 9/2)."
+)
+SONUC_SAGLANDI_OLAGANUSTU: Final = (
+    "Toplantı yeter sayısı sağlandı; genel kurul birinci toplantıda toplandı (md. 9/6)."
 )
 SONUC_SAGLANAMADI: Final = (
     "Toplantı yeter sayısı sağlanamadı; ikinci toplantı çoğunluk aranmaksızın yapılır (md. 9/2)."
@@ -806,6 +815,22 @@ def _zaman_satirlari(
 def _fikra(kurul: GeneralAssembly) -> str:
     """İlan fıkrası (olağanda 9/3, olağanüstüde 9/6; `genel_kurul.ilan_fikrasi`, AS-6)."""
     return genel_kurul.ilan_fikrasi(str(kurul.kind))
+
+
+#: Yeter sayının dayanağını basan metinlerin olağanüstü genel kuruldaki karşılığı (md. 9/6). İkinci
+#: toplantının metinleri burada yoktur: olağanüstüde de md. 9/2 uygulanır (kullanıcı kararı A-1).
+_OLAGANUSTU_YETER_SAYI_METNI: Final[Mapping[str, str]] = {
+    SATIR_YETER_SAYI: SATIR_YETER_SAYI_OLAGANUSTU,
+    E64_GIRIS: E64_GIRIS_OLAGANUSTU,
+    SONUC_SAGLANDI: SONUC_SAGLANDI_OLAGANUSTU,
+}
+
+
+def _yeter_sayi_metni(kurul: GeneralAssembly, metin: str) -> str:
+    """Metnin genel kurulun türüne göre atıflı hâli (olağanda md. 9/2, olağanüstüde md. 9/6)."""
+    if kurul.kind != AssemblyKind.OLAGANUSTU:
+        return metin
+    return _OLAGANUSTU_YETER_SAYI_METNI[metin]
 
 
 def _davet_girisi(kurul: GeneralAssembly, toplanti: str) -> evrak.Paragraf:
@@ -1136,7 +1161,7 @@ def e05_belgesi(konu: models.Model, secim: Secim) -> tuple[evrak.Belge, tuple[st
         bilgi.append((SATIR_CAGRI_NEDENI, _cagri_nedeni(kurul, uyarilar)))
     bilgi += _cagri_bagi_satirlari(kurul, kol, uyarilar)
     bilgi += _zaman_satirlari(kurul, toplanti, uyarilar)
-    bilgi.append((SATIR_YETER_SAYI, _yeter_sayi(kurul, uyarilar)))
+    bilgi.append((_yeter_sayi_metni(kurul, SATIR_YETER_SAYI), _yeter_sayi(kurul, uyarilar)))
     en_az = _ilan_en_az_gun(kurul)
     gundem = _gundem(kurul, uyarilar)
     kanit = _kanit_tablosu(kurul, toplanti, uyarilar)
@@ -1456,7 +1481,7 @@ def e64_belgesi(konu: models.Model, secim: Secim) -> tuple[evrak.Belge, tuple[st
     if ikinci:
         alt, sonuc = ALT_COGUNLUK_ARANMAZ, SONUC_COGUNLUK_ARANMAZ
     elif saglandi:
-        alt, sonuc = ALT_SAGLANDI, SONUC_SAGLANDI
+        alt, sonuc = ALT_SAGLANDI, _yeter_sayi_metni(kurul, SONUC_SAGLANDI)
     else:
         alt, sonuc = ALT_SAGLANAMADI, SONUC_SAGLANAMADI
     bilgi: list[tuple[str, str]] = [
@@ -1469,7 +1494,7 @@ def e64_belgesi(konu: models.Model, secim: Secim) -> tuple[evrak.Belge, tuple[st
             ),
         ),
         (SATIR_MEVCUT, _sayi(kurul.student_count_snapshot)),
-        (SATIR_YETER_SAYI, _yeter_sayi(kurul, uyarilar)),
+        (_yeter_sayi_metni(kurul, SATIR_YETER_SAYI), _yeter_sayi(kurul, uyarilar)),
         (SATIR_KATILAN, str(toplantidaki)),
     ]
     if toplantidaki != katilan:
@@ -1497,7 +1522,9 @@ def e64_belgesi(konu: models.Model, secim: Secim) -> tuple[evrak.Belge, tuple[st
         antet=_antet(),
         bloklar=(
             _baslik(E64, kurul, alt),
-            evrak.Paragraf(E64_GIRIS.format(tur=TUR_ADLARI[str(kurul.kind)])),
+            evrak.Paragraf(
+                _yeter_sayi_metni(kurul, E64_GIRIS).format(tur=TUR_ADLARI[str(kurul.kind)])
+            ),
             evrak.Tablo(basliklar=KONU_BILGI, satirlar=tuple(bilgi), oranlar=(2, 3)),
             evrak.AltBaslik(DAGILIM_BOLUMU),
             evrak.Tablo(
@@ -2051,9 +2078,9 @@ def _toplanti_bilgisi(
                 BIRINCI_SONUCU_DEGERI.format(an=_an(kurul.first_meeting_at), katilan=_sayi(ilk)),
             )
         )
-        bilgi.append((SATIR_YETER_SAYI, COGUNLUK_ARANMAZ_DEGERI))
+        bilgi.append((_yeter_sayi_metni(kurul, SATIR_YETER_SAYI), COGUNLUK_ARANMAZ_DEGERI))
     else:
-        bilgi.append((SATIR_YETER_SAYI, _yeter_sayi(kurul, uyarilar)))
+        bilgi.append((_yeter_sayi_metni(kurul, SATIR_YETER_SAYI), _yeter_sayi(kurul, uyarilar)))
     if kurul.observer_count is None:
         uyarilar.ekle(UYARI_GOZLEMCI_YOK)
     bilgi += [
@@ -2416,11 +2443,11 @@ def _muhatap(secim: Secim, uyarilar: _Uyarilar) -> tuple[str, str]:
 
 def e12_belgesi(konu: models.Model, secim: Secim) -> tuple[evrak.Belge, tuple[str, ...]]:
     """E12'nin içerik modeli (tasarım §9.3 "Okul idaresinin resmî yazıları", §9.6 E12; RYUE md. 10-18):
-    okul antedi (md. 10/3), "Sayı:" yer tutucu ve tarih aynı satırda (md. 11, 12; U20: sayı okulun
-    yazışma sisteminde verilir), konu (md. 13/1), muhatap (md. 14; S11 (a), basımda düzenlenir),
-    girintili metin paragrafları (md. 16/4; üst makama "arz ederim", md. 16/12), imza bölümü (md. 17):
+    okul antedi (RYUE md. 10/3), "Sayı:" yer tutucu ve tarih aynı satırda (RYUE md. 11, 12; U20: sayı okulun
+    yazışma sisteminde verilir), konu (RYUE md. 13/1), muhatap (RYUE md. 14; S11 (a), basımda düzenlenir),
+    girintili metin paragrafları (RYUE md. 16/4; üst makama "arz ederim", RYUE md. 16/12), imza bölümü (RYUE md. 17):
     Yönetim Kurulu adına Birlik Başkanı (yeni; görev bölümünden önce "………", U21) solda, Okul Müdürü
-    (üst unvan) sağda (md. 17/11); ek E11 (md. 18). Taslağı program yöneticisi hazırlar, kâğıdı müdür
+    (üst unvan) sağda (RYUE md. 17/11); ek E11 (RYUE md. 18). Taslağı program yöneticisi hazırlar, kâğıdı müdür
     imzalar (KE-19). Tarih üretim günüdür. Yazı okul dışına gider: kişisel veri dipnotu basılmaz."""
     kurul = _ibra_edilmemis_kurul(konu)
     uyarilar = _Uyarilar()

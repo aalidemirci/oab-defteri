@@ -10,8 +10,6 @@ son-guncelleme: 2026-08-13
 # NOT: Bu yönetmelik 18.01.2007/26407 RG'li (2006/11545 BKK) eski Taşınır Mal
 #   Yönetmeliğinin YERİNE 10.10.2024'te yürürlüğe girmiştir — eski yönetmeliğe atıf yapılmaz.
 #   Okul tarafı: taşınır kayıt yetkilisi/taşınır kontrol yetkilisi görevleri, sayım-devir işlemleri.
-oab-kaynak: "evrakmotoru mevzuat/tasinir-mal-yonetmeligi.md @ d5b9806 — 31.10.2026'da alındı"
-oab-teyit: "31.10.2026 — mevzuat.gov.tr konsolide metniyle (MevzuatNo 9014, Tür 21, Tertip 5) madde madde karşılaştırıldı; madde metinlerinde fark yok"
 ---
 
 ## BİRİNCİ BÖLÜM — Başlangıç Hükümleri

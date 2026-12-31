@@ -11,8 +11,6 @@ etiketler: [kantin, hijyen, gida-guvenligi, denetim, yemekhane, kafeterya]
 #   Rehberlik ve Denetim Rehberi (18.02.2025) bu Yönetmeliğe atıf yapar. "Bakanlık" = Tarım ve
 #   Orman Bakanlığı (yönetmelik metninde eski adıyla "Gıda, Tarım ve Hayvancılık Bakanlığı").
 #   Ek-1 (eğitim katılım belgesi örneği) resmî PDF ekindedir, bu dosyaya alınmamıştır.
-oab-kaynak: "evrakmotoru mevzuat/okul-kantinlerine-dair-ozel-hijyen-kurallari-yonetmeligi.md @ d5b9806 — 31.10.2026'da alındı"
-oab-teyit: "31.10.2026 — mevzuat.gov.tr konsolide metniyle (MevzuatNo 17096, Tür 7, Tertip 5) madde madde karşılaştırıldı; madde metinlerinde fark yok"
 ---
 
 # Okul Kantinlerine Dair Özel Hijyen Kuralları Yönetmeliği

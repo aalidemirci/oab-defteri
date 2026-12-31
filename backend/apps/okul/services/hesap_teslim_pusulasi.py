@@ -17,10 +17,10 @@ BASILANLAR (planın lafzı):
 * ilk giriş adımları (geçici parolayla giriş → parolayı yenileme; kilit ekranının metinleriyle);
 * parola kuralları (BSG Yön. md. 9/2-a, b, ç); yönergenin adı ilk atıfta açık yazılır, kısaltma
   ardından parantez içindedir (sözlük §3 "Kısaltma", RYUE md. 16/11; dipnotta değil);
-* kilitleme: boşta kilit (md. 10/2), "Kilitle" (md. 7/4), hatalı denemede artan bekleme ve 10.
-  hatada askı, askıyı program yöneticisi kaldırır (md. 7/3, 9/2-c; programa kıyasen). Program
+* kilitleme: boşta kilit (BSG Yön. md. 10/2), "Kilitle" (BSG Yön. md. 7/4), hatalı denemede artan bekleme ve 10.
+  hatada askı, askıyı program yöneticisi kaldırır (BSG Yön. md. 7/3, 9/2-c; programa kıyasen). Program
   yöneticisi hesabı askıya alınmaz (`app_password` "HATALI DENEME"): onun pusulası bunu söyler;
-* "İlk parolanız ayrı kapalı zarftadır…" cümlesi (md. 9/2-e, 10/1);
+* "İlk parolanız ayrı kapalı zarftadır…" cümlesi (BSG Yön. md. 9/2-e, 10/1);
 * dipnotlar (`shared.evrak.Dipnot`), imza bloklarından sonra: program kullanıcısının aydınlatma
   metni (KVKK md. 10/1; tasarım §3.4; plan "F1b-6 uygulama kararları"; veri sorumlusu okul kartındaki
   bilgidir, `data_controller_text`, boşsa yerini söyler) ve kişisel veri dipnotu (tasarım §9.1-5).
@@ -28,8 +28,8 @@ BASILANLAR (planın lafzı):
 ATIFLARIN DOĞRULAMASI (altın kural 1; `docs/mevzuat/meb-bilgi-ve-sistem-guvenligi-yonergesi.md`):
 9/2-a "en az 8 karakter", 9/2-b "küçük harf, büyük harf, rakam ve simgelerin kullanıldığı karışık
 yapı", 9/2-ç "en geç altı ayda bir değiştirilir", 9/2-e "herhangi bir kişi ile paylaşılmaz", 10/1
-"herkes tarafından görülebilecek yerlere yazılmaz" doğrudan uygulamalara da bağlanır (md. 9/1:
-"her türlü uygulama"; md. 10/1: "sistemlerde kullanılan şifreler"). 10/2 personelin bilgisayarının
+"herkes tarafından görülebilecek yerlere yazılmaz" doğrudan uygulamalara da bağlanır (BSG Yön. md. 9/1:
+"her türlü uygulama"; BSG Yön. md. 10/1: "sistemlerde kullanılan şifreler"). 10/2 personelin bilgisayarının
 kendiliğinden kilitlenmesini, 7/4 bilgisayar başından ayrılırken oturumun kilitlenmesini, 7/3 ve
 9/2-c Bakanlık hesaplarının hatalı denemede geçersiz kılınmasını ve üst yetkilinin yeniden etkin
 kılmasını düzenler: dördü programa KIYASEN anılır. "Artan bekleme", 180 günlük yenileme isteği ve

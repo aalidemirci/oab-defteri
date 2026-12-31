@@ -734,7 +734,7 @@ def test_e05_olaganustu_cagri_nedeni_basvuru_ve_gundeme_baglilik() -> None:
     assert bilgi[gke.SATIR_CAGRI_NEDENI] == gko.OLAGANUSTU_NEDEN
     assert bilgi[gke.SATIR_BASVURU] == "10 / 100"
     assert bilgi[gke.SATIR_EVRAK] == gke.BOS_YER
-    assert bilgi[gke.SATIR_YETER_SAYI] == gke.BOS_YER
+    assert bilgi[gke.SATIR_YETER_SAYI_OLAGANUSTU] == gke.BOS_YER
     assert gke.SATIR_KARAR not in bilgi
     for uyari in (gke.UYARI_EVRAK_KAYDI_YOK, gke.UYARI_YETER_SAYI_YOK, gke.UYARI_ILAN_YOK):
         assert uyari in sonuc.uyarilar
@@ -1097,6 +1097,7 @@ def _genel_kurul_evraki_i_metinleri() -> list[str]:
         g.SATIR_BIRINCI,
         g.SATIR_IKINCI,
         g.SATIR_YETER_SAYI,
+        g.SATIR_YETER_SAYI_OLAGANUSTU,
         g.YETER_SAYI_DEGERI.format(sayi="N", taban="N", carpan="N"),
         g.GUNDEM_BOLUMU,
         *g.GUNDEM_BASLIKLARI,
@@ -1128,6 +1129,7 @@ def _genel_kurul_evraki_i_metinleri() -> list[str]:
         g.GOZLEMCI_BOLUMU,
         *g.GOZLEMCI_BASLIKLARI,
         g.E64_GIRIS.format(tur="<tür>"),
+        g.E64_GIRIS_OLAGANUSTU.format(tur="<tür>"),
         g.ALT_SAGLANDI,
         g.ALT_SAGLANAMADI,
         g.ALT_COGUNLUK_ARANMAZ,
@@ -1139,6 +1141,7 @@ def _genel_kurul_evraki_i_metinleri() -> list[str]:
         g.SATIR_GOZLEMCI,
         g.SATIR_SONUC,
         g.SONUC_SAGLANDI,
+        g.SONUC_SAGLANDI_OLAGANUSTU,
         g.SONUC_SAGLANAMADI,
         g.SONUC_COGUNLUK_ARANMAZ,
         g.DAGILIM_BOLUMU,
@@ -1429,6 +1432,27 @@ def test_e09_sonraki_genel_kurulun_secilmesi_eski_listeye_girmez() -> None:
     assert _sayac_hucresi(sonra, aday) == "2"
     yeni, _ = gke.e09_belgesi(GeneralAssembly.objects.get(pk=sonraki.pk), gke.Secim())
     assert _sayac_hucresi(yeni, yeni_aday) == "2"
+
+
+def test_olaganustu_yeter_sayi_kendi_fikrasiyla_anilir() -> None:
+    """Olağanüstü genel kurulun toplantı yeter sayısı md. 9/6'dadır; E10 ve E64 olağan genel kurulun
+    fıkrasını (md. 9/2) anmaz. Sayı değişmez: iki fıkra aynı hesabı yazar."""
+    ortak.gorev_bolumlu(ortak.yapilmis_tutanakli())
+    kurul = gk.planla(
+        kind="OLAGANUSTU", first_meeting_at=gko.an(date(2026, 11, 12)), venue=ortak.YER
+    ).kurul
+    kurul = gko.olaganustu_cagir(kurul)
+    gk.ilan_et(kurul, kanallar=gko.kanallar(date(2026, 10, 27)))
+    kurul = ortak.birinci_toplantida_yapilmis(GeneralAssembly.objects.get(pk=kurul.pk))
+    e10, _ = gke.e10_belgesi(kurul, gke.Secim())
+    with o.rol_olarak(AccountRole.SEKRETER):
+        e64 = evrak_servisi.yeniden_ciz(gke.uret("E64", kurul, toplanti=_BIRINCI).kayit)
+    for belge in (e10, e64):
+        bilgi = _bilgi_satirlari(belge)
+        assert gke.SATIR_YETER_SAYI not in bilgi
+        assert bilgi[gke.SATIR_YETER_SAYI_OLAGANUSTU].startswith(str(kurul.quorum_required))
+    assert _bilgi_satirlari(e64)[gke.SATIR_SONUC] == gke.SONUC_SAGLANDI_OLAGANUSTU
+    assert "md. 9/2" not in " ".join(evrak.metin_akisi(e64))
 
 
 def test_e10_ikinci_toplantida_yapilan_genel_kurul() -> None:

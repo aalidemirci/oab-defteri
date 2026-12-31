@@ -30,14 +30,18 @@ geçici madde `gecici-madde-N`, ekler `ek-1`, `ek-2`. **Çapalar değişmez** �
 alanı `<dosya>#<çapa>` biçiminde buraya bağlanır ve F1 kural testleri çapanın varlığını denetler (atıf kilidi).
 Fıkra ve bent, çapadan ayrı alanda tutulur (ör. `meb-okul-aile-birligi-yonetmeligi.md#madde-9`, fıkra 2).
 
-Kaynak korpusun alanlarına ek olarak her dosyada (Aydınlatma Tebliği hariç; bkz. §5) iki alan vardır:
+Dosyalar kaynak korpustan AYNEN gelir (§8). Yalnız bu depoda tutulan dokuz yerel dosyada (§5) iki ek alan vardır:
 
 | Alan | Anlamı |
 |---|---|
 | `oab-kaynak` | Metnin nereden, hangi sürümden, ne zaman alındığı |
 | `oab-teyit` | Resmî kaynakla son karşılaştırmanın tarihi ve yöntemi |
 
-## 3. Teyit yöntemi (31.10.2026)
+## 3. Teyit yöntemi
+
+**30.12.2026:** kaynak korpusun `56ac90d` commit'iyle karşılaştırıldı. Hiçbir dosyada hüküm farkı çıkmadı; 18 dosya
+kaynaktan aynen yenilendi, yedisi (2429, 4857, 5510, 6331, OKY, SEY, RPD) kısmiden tam metne geçti. Bu tarihte resmî
+siteden yeniden indirme yapılmadı; kaynak dosyadaki teyit notları geçerlidir. Aşağıdaki yöntem 31.10.2026 turunundur.
 
 - **mevzuat.gov.tr'deki metinler:** konsolide metin (`MevzuatFihristDetayIframe`) tarayıcıda açıldı; metin
   `MADDE N` / `GEÇİCİ MADDE N` başlıklarından madde madde bölündü, yalnız harf ve rakam bırakılarak normalize edildi,
@@ -74,35 +78,34 @@ Kaynak korpusun alanlarına ek olarak her dosyada (Aydınlatma Tebliği hariç; 
 | `6698-kvkk.md` | tam | MG | KVKK: veri en aza, saklama, aydınlatma |
 | `kvkk-aydinlatma-yukumlulugu-tebligi.md` | tam | `kaynak` satırındaki mevzuat.gov.tr teyidi 23.08.2026 (Kütüphane Defteri korpusundan 16.11.2026'da değiştirilmeden kopyalandı; `oab-kaynak` ve `oab-teyit` alanları yoktur, bkz. §5) | kişisel veri aydınlatma metni (E04): aydınlatmanın usulü (md. 4), içeriği (md. 5/1), veri sorumlusu temsilcisi (md. 3/1-ğ) |
 | `meb-bilgi-ve-sistem-guvenligi-yonergesi.md` | tam | 18.08.2026 | güvenlik çekirdeği, parola, yedek |
-| `5510-sosyal-sigortalar-ve-genel-saglik-sigortasi-kanunu.md` | kısmi: md. 11, 12, 86 | MG | birlik işveren sayılır; SGK belgeleri on yıl saklanır (personel, sürüm 2) |
-| `4857-is-kanunu.md` | kısmi: md. 2, 17, 53-60, 120 | MG | yıllık izin kaydı, ihbar ve kıdem karşılığı (personel, sürüm 2) |
-| `is-sagligi-ve-guvenligi-kanunu-6331.md` | kısmi: md. 2-4 | MG | birlik personel çalıştırırsa işveren yükümlülüğü |
-| `ortaogretim-kurumlari-yonetmeligi.md` | kısmi: md. 4 (f, g, p bentleri), 25, 78, 105, 185, 186 | MG; md. 4 22.12.2026'da aynı yöntemle | ders yılı, dönem ve eğitim-öğretim yılı tanımları (md. 4; YK'nin aylık toplantısı); temsilciler: kontenjan komisyonu (25), ödül ve disiplin kurulu (185-186); müdürün OAB sorumluluğu (78/4-ü); kantin (105) |
+| `5510-sosyal-sigortalar-ve-genel-saglik-sigortasi-kanunu.md` | tam | 30.12.2026'da kaynak korpustan; md. 11, 12, 86 MG | birlik işveren sayılır; SGK belgeleri on yıl saklanır (personel, sürüm 2) |
+| `4857-is-kanunu.md` | tam | 30.12.2026'da kaynak korpustan; md. 2, 17, 53-60, 120 MG | yıllık izin kaydı, ihbar ve kıdem karşılığı (personel, sürüm 2) |
+| `is-sagligi-ve-guvenligi-kanunu-6331.md` | tam | 30.12.2026'da kaynak korpustan; md. 2-4 MG | birlik personel çalıştırırsa işveren yükümlülüğü |
+| `ortaogretim-kurumlari-yonetmeligi.md` | tam | 30.12.2026'da kaynak korpustan; md. 25, 78, 105, 185, 186 MG, md. 4 22.12.2026'da aynı yöntemle | ders yılı, dönem ve eğitim-öğretim yılı tanımları (md. 4; YK'nin aylık toplantısı); temsilciler: kontenjan komisyonu (25), ödül ve disiplin kurulu (185-186); müdürün OAB sorumluluğu (78/4-ü); kantin (105) |
 | `meb-okul-oncesi-egitim-ve-ilkogretim-kurumlari-yonetmeligi.md` | kısmi: md. 57 | 31.10.2026, doğrudan aktarım | temsilciler: ortaokulda öğrenci davranışlarını değerlendirme kurulu |
-| `meb-egitim-kurumlari-sosyal-etkinlikler-yonetmeligi.md` | kısmi: md. 5, 6 | MG | etkinlik gelir-gideri birlikçe yürütülür (5/8); sosyal etkinlikler kurulunda veli (6/1) |
-| `meb-rehberlik-ve-psikolojik-danisma-hizmetleri-yonetmeligi.md` | kısmi: md. 16 | MG | temsilciler: RPD yürütme komisyonu (16/2-e) |
+| `meb-egitim-kurumlari-sosyal-etkinlikler-yonetmeligi.md` | tam | 30.12.2026'da kaynak korpustan; md. 5, 6 MG | etkinlik gelir-gideri birlikçe yürütülür (5/8); sosyal etkinlikler kurulunda veli (6/1) |
+| `meb-rehberlik-ve-psikolojik-danisma-hizmetleri-yonetmeligi.md` | tam | 30.12.2026'da kaynak korpustan; md. 16 MG | temsilciler: RPD yürütme komisyonu (16/2-e) |
 | `3065-katma-deger-vergisi-kanunu.md` | kısmi: md. 17/4-d | 31.10.2026, doğrudan aktarım | kantin kirasında KDV hesaplanmaz |
-| `2429-ulusal-bayram-ve-genel-tatiller-hakkinda-kanun.md` | kısmi: md. 1, 2 | 22.12.2026, mevzuat.gov.tr konsolide metniyle madde madde karşılaştırıldı, fark yok | elden bağışın beş iş gününde sayılmayan genel tatiller (OAB Yön. md. 16/3) |
+| `2429-ulusal-bayram-ve-genel-tatiller-hakkinda-kanun.md` | tam | 30.12.2026'da kaynak korpustan; md. 1, 2 22.12.2026'da MG | elden bağışın beş iş gününde sayılmayan genel tatiller (OAB Yön. md. 16/3) |
 | `193-gelir-vergisi-kanunu.md` | kısmi: md. 89/1-4-5, 94 (bentler) | 31.10.2026, doğrudan aktarım | **yalnız bilgi metni:** bağışçıya vergi indirimi, tevkifat sorumluluğu |
 | `2886-devlet-ihale-kanunu.md` | kısmi: md. 51/g, 75, 83, 84 | 31.10.2026, doğrudan aktarım | kantin kiralamasında pazarlık usulü, tahliye, yasaklama (OAB Yön. md. 20/2, 22) |
 
-## 5. Kaynak korpustan alırken yapılan ayıklamalar
+## 5. Kaynak korpustan farklı tutulan dosyalar
 
-Kaynak korpus (yazarın evrak çalışması, `evrakmotoru/mevzuat`, commit `d5b9806`) okulun kendi işleri için tutulur.
-Mevzuat metinlerine dokunulmadan yalnız şu korpus notları değiştirildi:
+Kaynak korpus yazarın evrak çalışmasıdır (`evrakmotoru/mevzuat`). Dokuz dosya buradan aynen alınmaz; liste ve gerekçe
+`scripts/mevzuat/mevzuat_proje.py` `YEREL` sözlüğündedir, eşitleme betiği bunlara dokunmaz:
 
-| Dosya | Değişiklik |
+| Dosya | Neden yerel |
 |---|---|
-| EK-2 | İç iş numarası çıkarıldı; okula özel doldurulmuş sözleşme nüshasına ve üretici betiğe yapılan atıf silindi |
-| Genelge 2024/35 | Kaynak PDF'in yerel dosya yolu silindi (indirme adresi `kaynak` alanında) |
-| Okul Servis Araçları Yön. | Şoför yaş sınırı geçici düzenlemesinin ilçe yazışma zincirine ve korpustaki dosyasına yapılan atıf, "korpusa alınmadı" notuyla değiştirildi |
-| Genelge 2011/40 | "korpustaki" → "kaynak korpustaki" (atıf yapılan denetim rehberleri bu korpusta yok) |
+| 193, 2886, 3065 sayılı Kanunlar, OAB Yön. EK-1 | Kaynak korpusta yok |
+| EK-2, Genelge 2024/35, Okul Servis Araçları Yön. | Madde metni aynı; kaynak nüshanın notları kurum içi bilgi (iç iş numarası, yerel dosya yolu, ilçe yazışması) taşır, açık depoya girmez |
+| Genelge 2020/8 | Metin aynı; yayımlanmış kural paketinin bağlandığı `bolum-a-1-a`, `-b`, `-c` çapaları yalnız burada |
+| OÖEİKY | Kaynak nüsha yalnız md. 78'i içerir; temsilci kuralı md. 57'ye dayanır |
 
-2429 sayılı Kanun ve OKY md. 4, 22.12.2026'da aynı kaynak korpusun `6155910` commit'inden alındı (F3 0. adım; plan F3 §9 S7, S8).
-
-Kısmi dosyalar kaynak tam metinden betikle kesildi; frontmatter'ları yeniden yazıldı, madde gövdeleri birebirdir.
-
-`kvkk-aydinlatma-yukumlulugu-tebligi.md` (Aydınlatma Tebliği) bu kaynak korpustan değil, Kütüphane Defteri'nin mevzuat korpusundan alındı (F2 10. adım, kullanıcı onayı 16.11.2026, E04 taslağının sorusu 7): dosya içeriği değiştirilmeden kopyalandı, frontmatter'ı o korpusun biçimindedir (`kaynak` satırı teyidi taşır); `oab-kaynak` ve `oab-teyit` alanları eklenmedi.
+**2429 sayılı Kanun için not:** OAB Yönetmeliği md. 16/3'ün "en geç beş iş günü" süresinde hangi günlerin ulusal bayram
+ve genel tatil olduğu bu Kanundan okunur (plan F3 §9 S8, kullanıcı kararı 12.12.2026). Kanun "iş günü"nü tanımlamaz:
+cumartesi ile idari izin gününün iş günü sayılmaması, arifenin ve öğrenciye kapalı günün iş günü sayılması programın
+kararıdır, "mevzuat gereği" diye basılmaz.
 
 ## 6. Alınmayanlar ve bekleyenler
 
@@ -119,14 +122,48 @@ Kısmi dosyalar kaynak tam metinden betikle kesildi; frontmatter'ları yeniden y
 
 ## 7. Kaynak korpusta görülen kusurlar (bilgi için)
 
-- Sosyal Etkinlikler Yön.: md. 5/A'nın çapası `madde-5` ile mükerrer (kısmi dosyaya yalnız md. 5 alındı).
-- RPD Yön.: md. 16'nın başlığı önceki maddenin son satırına yapışık; kısmi dosyada başlık ayrı satıra alındı.
+- Sosyal Etkinlikler Yön.: md. 5/A'nın çapası `madde-5` ile mükerrer; `#madde-5` ilk çapaya, yani md. 5'e gider.
+- RPD Yön.: md. 16'nın başlığı önceki maddenin son satırına yapışık (madde metni etkilenmez).
 - Okul Servis Araçları Yön.: md. 15'teki dipnot imi yalın "1" olarak kalmış, dipnot metni md. 17'nin sonuna karışmış
   (madde metinleri resmî metinle aynı).
 
 ## 8. Eşitleme
 
-Mevzuat değişince ya da kaynak korpus güncellenince: dosya yeniden alınır, §5'teki ayıklamalar tekrarlanır,
-`oab-kaynak` ve `oab-teyit` yenilenir, §3'teki yöntemle resmî metinle karşılaştırılır. Değişen bir madde kural
-paketine dayanak oluyorsa yeni kural sürümü açılır; kapanmış dönemlerin hesabı eski sürümle kalır (CLAUDE.md altın
-kural 2).
+```powershell
+python scripts/mevzuat/mevzuat_esitle.py
+```
+
+Kaynak korpusla farkı listeler (betiğin seçenekleri kendi başlığında). Fark varsa önce hüküm okunur: değişen madde kural
+paketine dayanak oluyorsa yeni kural sürümü açılır, kapanmış dönemlerin hesabı eski sürümle kalır (CLAUDE.md altın
+kural 2). Yerel dosyalar (§5) §3'teki yöntemle resmî metinle karşılaştırılır, `oab-kaynak` ve `oab-teyit` yenilenir.
+`scripts/mevzuat/` içindeki çekirdek (`mevzuat_atif.py`, `mevzuat_kutugu.py`, `mevzuat_esitle.py`,
+`mevzuat_adlari.json`) burada değiştirilmez; kusuru kaynakta düzeltilir. Projeye özel ayar `mevzuat_proje.py`'dedir.
+
+## 9. Atıf denetimi
+
+Depodaki her "md. X/Y-z" bu dizindeki metinde karşılığını bulmak zorundadır. İki kilit vardır, işleri ayrıdır:
+
+| Kilit | Neyi denetler | Esas olduğu yer |
+|---|---|---|
+| `backend/apps/oab/tests/kurallar/atif_ortak.py`, `test_kural_paketi.py` | Kural paketindeki her kuralın değeri, çapası, fıkrası, bendi ve kısa adı | **kural paketi** |
+| `packaging/tests/test_mevzuat_atiflari.py` (CI: `gates.sh`, "desktop + packaging") | Evrak kurucuları, şablonlar, ön yüz, kılavuz, yorumlar, plan ve tasarımdaki serbest atıf; mevzuat bağlantılarının çapası; kılavuz alıntılarının birebirliği | **geri kalan her metin** |
+
+```powershell
+python scripts/mevzuat/mevzuat_atif.py --hepsi --uyari
+```
+
+```powershell
+python scripts/mevzuat/mevzuat_atif.py --dokum backend/apps/oab/services/genel_kurul_evraki.py
+```
+
+İlki bütün depoyu denetler, ikincisi bir belgedeki atıfları hükmüyle yan yana basar. **Denetçi atfın var olduğunu
+sınar, doğru hükme gittiğini sınamaz:** yeni atıf yazılırken döküm okunur.
+
+- Adsız "md. 9/2" OAB Yönetmeliğidir (genel tasarım §6.4); `backend/shared/` içinde RYUE'dir. Başka mevzuat adıyla
+  yazılır: "BSG Yön. md. 9/2-c", "KVKK md. 6/3", "RYUE md. 18".
+- HATA kalamaz. Program kodunda ve ekranda UYARI da kalamaz. HATA susturmak için VARSAYILAN ya da ISTISNA eklenmez.
+- `docs/kesif/` tarihî kayıttır, taranmaz.
+- Testlerde, planlarda ve tasarımda kalan 28 UYARI 30.12.2026'da tek tek okundu, yanlış atıf yok. Üç türdür: mevzuatın
+  adı bağlantının hedefinde ya da cümlenin başında yazılı (bağlantı testi bunları ayrıca doğrular); korpusta bilerek
+  bulunmayan hüküm (6183 md. 51, 7103 md. 93/1-g, 5018 md. 40, 2886 md. 42); mülga ya da başka metinden alıntılanan
+  atıf (OAB Yön. md. 20/10, KDVK md. 17/4-d).

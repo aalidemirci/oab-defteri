@@ -12,8 +12,6 @@ kanoniklestirme: 2026-08-23  # kullanıcı onayıyla .draft- öneki kaldırıld�
 ilgili-moduller: [oab, ogrenci_isleri]
 etiketler: [okul-servisi, tasimaci-tespit-komisyonu, sartname, sozlesme, puanlama, ek-3, denetim, ucret]
 kapsam: "tam metin — ana metin + EK-1 (tip şartname) + EK-2 (sözleşme) + EK-3 (puanlama kriterleri)"
-oab-kaynak: "evrakmotoru mevzuat/okul-servisi-calistirma-usul-esaslari.md @ d5b9806 — 31.10.2026'da alındı"
-oab-teyit: "17.08.2026 — kaynak korpustaki teyit (mevzuat.meb.gov.tr/dosyalar/1959.pdf yeniden indirildi, yürürlükteki sürüm); OAB Defteri F0'ında yeniden teyit edilmedi"
 ---
 
 # Okul Servis Araçlarının Çalıştırılmasına İlişkin Usul ve Esaslar

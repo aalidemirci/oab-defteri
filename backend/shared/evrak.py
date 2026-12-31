@@ -70,7 +70,7 @@ F2 EKLERİ (plan F2 §4.2, 8. adım):
   yarıda) ortalanır (md. 17/1); iki imzada üst unvan sağdadır (md. 17/11, birinci cümle; kurucu
   sahipleri soldan sağa verir, üst unvan sonda). İkiden çok imza bu blokta yoktur (md. 17/11'in
   ikinci cümlesi sıralamayı tersine çevirir; onu gerektiren belgenin fazında eklenir).
-- **Konum cümlesi TFB** (tasarım §9.2; md. 23/5): `TFB` sabiti BİREBİR (F2'de E13).
+- **Konum cümlesi TFB** (tasarım §9.2; OAB Yön. md. 23/5): `TFB` sabiti BİREBİR (F2'de E13).
 
 F3 EKLERİ (plan F3 §4.2, F3a-4a): konum cümlesi `DFT` (E23, sonra E17) ve gerçek kişi muhataplı resmî
 yazı (`KisiyeResmiYazi`; RYUE md. 14/3; E65). İkincisi ayrı blok türüdür: `ResmiYazi`'nın alanları ve
@@ -100,7 +100,7 @@ GENIS_TABLO_PUNTO = 10
 DAR_TABLO_EN_COK = 4
 GENIS_TABLO_EN_COK = 7
 
-#: Karar taslağının konum cümlesi (tasarım §9.2 KDT; Yönetmelik md. 13/5, 23/2). BİREBİR.
+#: Karar taslağının konum cümlesi (tasarım §9.2 KDT; OAB Yön. md. 13/5, 23/2). BİREBİR.
 KDT = (
     "Bu metin yönetim kurulu karar taslağıdır. Kararlar noterce tasdikli yönetim kurulu karar "
     "defterine el ile yazılarak imzalanır; bu belge karar defterinin yerine geçmez."
@@ -108,7 +108,7 @@ KDT = (
 #: KDT taşıyan belgenin başlığındaki ibare (tasarım §9.2); "deftere işlendi" işaretinden sonra da
 #: kalkmaz.
 TASLAK_IBARESI = "TASLAK — karar defterine geçirilecek metin"
-#: TEFBİS konum cümlesi (tasarım §9.2 TFB; Yönetmelik md. 23/5). BİREBİR.
+#: TEFBİS konum cümlesi (tasarım §9.2 TFB; OAB Yön. md. 23/5). BİREBİR.
 TFB = (
     "Birliğin gelir ve gider kayıtları ile diğer mali işlemleri TEFBİS'e okul idaresince "
     "kaydedilir; bu belge TEFBİS kaydının yerine geçmez."
