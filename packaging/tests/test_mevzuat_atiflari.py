@@ -11,6 +11,7 @@ Backend imajında git yoktur: git'siz ortamda dizin yürünür (`_belgeler`), ka
 
 from __future__ import annotations
 
+import ast
 import functools
 import html
 import importlib
@@ -191,15 +192,26 @@ def test_kilavuz_alintilari_hukumle_birebir() -> None:
     assert not kusurlar, "\n".join(kusurlar)
 
 
+def _kisa_adlar() -> dict[str, str]:
+    """`erisim._KISA_ADLAR` kaynaktan okunur: içe aktarmak Django'yu bu sürece yüklerdi, üstelik
+    kapı bu testleri backend'i yola koymadan koşar (`gates.sh`, "desktop + packaging: pytest")."""
+    kaynak = (KOK / "backend/apps/oab/kurallar/erisim.py").read_text(encoding="utf-8")
+    for dugum in ast.parse(kaynak).body:
+        if isinstance(dugum, ast.AnnAssign) and ast.unparse(dugum.target) == "_KISA_ADLAR":
+            assert dugum.value is not None
+            return dict(ast.literal_eval(dugum.value))
+    raise AssertionError("erisim.py içinde _KISA_ADLAR bulunamadı")
+
+
 def test_kisa_adlar_kural_paketiyle_ayni() -> None:
     """Kural paketinin bastığı kısa ad (`erisim._KISA_ADLAR`) denetçide aynı metne gider: biri
     değişir öteki kalırsa ekrandaki atıf yanlış mevzuatta sınanırdı."""
-    from apps.oab.kurallar import erisim
-
-    for dosya, kisa in erisim._KISA_ADLAR.items():
+    kisa_adlar = _kisa_adlar()
+    assert len(kisa_adlar) >= 13
+    for dosya, kisa in kisa_adlar.items():
         assert (KORPUS / dosya).is_file(), dosya
         if kisa in KT.KISALTMA:
             assert KT.KISALTMA[kisa] == dosya, kisa
     assert KT.varsayilan("backend/apps/oab/services/genel_kurul.py") == next(
-        d for d, k in erisim._KISA_ADLAR.items() if not k
+        d for d, k in kisa_adlar.items() if not k
     )
